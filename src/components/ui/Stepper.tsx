@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { Icon } from "./icons/Icon";
 import { focusOnHover } from "@/components/menu/focus-hover";
 import { useRowControl, type ControlA11yProps } from "./SettingRow";
+import { RollingText } from "./NumberMotion";
 import { cx, MOTION } from "./styles";
 
 export interface StepperProps extends ControlA11yProps {
@@ -19,14 +20,17 @@ export interface StepperProps extends ControlA11yProps {
 }
 
 const HOLD_DELAY_MS = 400;
-const HOLD_RATE_MS = 90;
+/** A held button repeats at this pace at first, then quickens to `HOLD_FASTEST_MS`, so a long way is quick and a short one exact */
+const HOLD_RATE_MS = 140;
+const HOLD_FASTEST_MS = 45;
+const HOLD_QUICKEN = 0.86;
 
 /**
  * Minus, the value, plus: for small integer ranges that are cheap to change (laps, cars drawn in full; the AI field is a
  * list, as a new one restarts a running race). The part that takes the focus is a range input laid over the whole
  * control, so left / right step it from the keyboard and the D-pad alike
  * (the menu navigation adjusts range inputs), and a screen reader hears one slider. The two round buttons are for the
- * mouse and touch; they hold to repeat.
+ * mouse and touch; they hold to repeat, quickening the longer they are held. The value rolls a notch each step.
  */
 export function Stepper({ value, onChange, min, max, step = 1, format, forceCursor, className, ...a11yProps }: StepperProps) {
   const { row, disabled, navDefault, a11y } = useRowControl(a11yProps);
@@ -65,7 +69,7 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
           timer.current = null;
           return;
         }
-        repeat(HOLD_RATE_MS);
+        repeat(Math.max(HOLD_FASTEST_MS, delay === HOLD_DELAY_MS ? HOLD_RATE_MS : delay * HOLD_QUICKEN));
       }, delay);
     };
     stopHold();
@@ -86,8 +90,9 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
         onPointerLeave={stopHold}
         onPointerCancel={stopHold}
         className={cx(
-          "relative z-10 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-lc-fog",
+          "relative z-10 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lc-knob text-lc-fog",
           "hover:bg-white/6 hover:text-lc-chalk active:bg-lc-titanium disabled:cursor-not-allowed disabled:opacity-30",
+          "active:scale-[calc(1-0.08*var(--lc-motion-travel))] motion-reduce:active:scale-100 disabled:active:scale-100",
           "pointer-coarse:size-11 pointer-fine:after:absolute pointer-fine:after:-inset-1",
           MOTION,
         )}
@@ -112,7 +117,7 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
         }
       }}
       className={cx(
-        "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-lc-void p-1 inset-ring inset-ring-lc-line pointer-coarse:h-12",
+        "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-lc-track bg-lc-void p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove pointer-coarse:h-12 [--lc-cut:11px]",
         // On its own the control rings itself; in a row the row does
         row ? undefined : "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lc-volt",
         row ? undefined : "data-cursor:outline-2 data-cursor:outline-offset-2 data-cursor:outline-lc-volt",
@@ -124,10 +129,10 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
       {stepButton(-1)}
       <span
         aria-hidden
-        className="lc-data text-center text-[15px] text-lc-chalk"
+        className="lc-data inline-flex justify-center text-[15px] text-lc-chalk"
         style={{ minWidth: `${Math.max(2, width) + 1}ch` }}
       >
-        {text}
+        <RollingText text={text} value={value} decorative />
       </span>
       {stepButton(1)}
       <input

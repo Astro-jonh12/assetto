@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "use-intl/react";
 import { focusOnHover } from "@/components/menu/focus-hover";
 import { Icon } from "./icons/Icon";
-import { CHOSEN_TILE, CURSOR_TILE, cx, DISABLED, IDLE_TILE, MOTION } from "./styles";
+import { CHOSEN_TILE, CURSOR_TILE, cx, DISABLED, IDLE_TILE, MOTION, TILE_PRESS } from "./styles";
+import { useChangedSinceMount } from "./use-changed";
 
 interface CommonProps {
   /** The picture: an <img>, an outline, a render. It fills the frame; give it `object-cover` or `object-contain` */
@@ -58,7 +59,8 @@ const ASPECT = { video: "aspect-video", wide: "aspect-[2/1]", square: "aspect-sq
 /**
  * A picture tile: a car, a circuit, a livery. The whole tile is one button (or one link) with a picture frame, a
  * title, a line of facts and a row of badges; a second control goes in `action`. Chosen is the white edge with a check, the cursor
- * the volt edge and halo, as on `OptionTile`.
+ * the volt edge and halo, as on `OptionTile`. Under the pointer or the cursor the picture leans in a little (a picture
+ * given as an <img> or <svg>); a press sinks the tile a touch.
  */
 export function MediaTile(props: MediaTileProps) {
   const {
@@ -79,10 +81,12 @@ export function MediaTile(props: MediaTileProps) {
     className,
   } = props;
   const tx = useTranslations("common.mediaTile");
+  const picked = useChangedSinceMount(Boolean(chosen));
   const classes = cx(
     "group relative flex h-full w-full min-w-0 cursor-pointer overflow-hidden rounded-lc-tile border-[1.5px] text-start",
     horizontal ? "flex-col sm:flex-row" : "flex-col",
     "active:bg-white/2",
+    TILE_PRESS,
     MOTION,
     DISABLED,
     chosen ? CHOSEN_TILE : IDLE_TILE,
@@ -93,6 +97,10 @@ export function MediaTile(props: MediaTileProps) {
       <span
         className={cx(
           "relative block shrink-0 overflow-hidden bg-lc-well [&>img]:size-full [&>svg]:size-full",
+          // The picture leans in under the pointer or the cursor (at once on a key or pad move, as the cursor lands)
+          "[&>:is(img,svg)]:transition-[scale] [&>:is(img,svg)]:duration-lc-slow [&>:is(img,svg)]:ease-lc",
+          "in-data-[input=keyboard]:[&>:is(img,svg)]:transition-none in-data-[input=pad]:[&>:is(img,svg)]:transition-none",
+          "group-hover:[&>:is(img,svg)]:scale-[calc(1+0.03*var(--lc-motion-travel))] group-focus:[&>:is(img,svg)]:scale-[calc(1+0.03*var(--lc-motion-travel))]",
           ASPECT[aspect],
           horizontal ? "w-full sm:w-2/5" : "w-full",
         )}
@@ -110,7 +118,9 @@ export function MediaTile(props: MediaTileProps) {
           >
             {title}
           </span>
-          {chosen ? <Icon name="success" label={tx("chosen")} className="mt-px shrink-0 text-lc-chalk" /> : null}
+          {chosen ? (
+            <Icon name="success" label={tx("chosen")} className={cx("mt-px shrink-0 text-lc-chalk", picked ? "lc-pop-spring" : undefined)} />
+          ) : null}
         </span>
         {meta ? <span className="lc-hint line-clamp-2">{meta}</span> : null}
         {badges ? <span className="mt-1 flex flex-wrap items-center gap-1">{badges}</span> : null}

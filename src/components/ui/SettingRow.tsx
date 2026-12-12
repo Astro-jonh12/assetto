@@ -6,6 +6,7 @@ import { IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
 import { LiveRegion, type LivePoliteness } from "./LiveRegion";
 import { cx } from "./styles";
+import { useChangedSinceMount } from "./use-changed";
 
 /**
  * What a row tells the control inside it: the id its label points at, the ids that name and describe it, whether it
@@ -143,6 +144,8 @@ export function SettingRow({
   const labelId = `${autoId}-label`;
   const shownHint = disabled && disabledReason ? disabledReason : hint;
   const hintId = shownHint ? `${autoId}-hint` : undefined;
+  // The changed dot springs in when a change makes it, and simply stands on a screen that opens with it
+  const freshChange = useChangedSinceMount(Boolean(changed));
   useReportAdvanced(Boolean(advanced));
   if (advanced && detail === "simple") return null;
   return (
@@ -168,7 +171,7 @@ export function SettingRow({
             </label>
             {changed ? (
               <span className="inline-flex shrink-0 items-center" title={tx("changed")}>
-                <span aria-hidden className="size-1.5 rounded-full bg-lc-cyan" />
+                <span aria-hidden className={cx("size-1.5 rounded-full bg-lc-cyan", freshChange ? "lc-pop-spring" : undefined)} />
                 <span className="sr-only">{tx("changed")}</span>
               </span>
             ) : null}

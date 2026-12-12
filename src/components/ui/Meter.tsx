@@ -21,7 +21,11 @@ export interface MeterProps {
   className?: string;
 }
 
-/** A labelled 0..1 bar: the label, an 8 px titanium track, the fill in its tone, the value in `lc-data` */
+/**
+ * A labelled 0..1 bar: the label, an 8 px titanium track, the fill in its tone, the value in `lc-data`. A change slides
+ * the fill on the house curve (never a spring: a reading must not overshoot what it reads); a fill under way carries a
+ * thin lit leading edge, so the point it has reached reads at a glance.
+ */
 export function Meter({ label, value, tone = "good", detail, labelClassName = "w-20", stacked, role = "meter", className }: MeterProps) {
   const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
   const pct = Math.round(v * 100);
@@ -39,13 +43,18 @@ export function Meter({ label, value, tone = "good", detail, labelClassName = "w
     <span
       aria-hidden
       className={cx(
-        "relative block h-2 min-w-0 overflow-hidden rounded-full bg-lc-titanium [&:dir(rtl)]:-scale-x-100",
+        "relative block h-2 min-w-0 overflow-hidden rounded-lc-nub bg-lc-titanium inset-shadow-lc-groove [--lc-cut:4px] [&:dir(rtl)]:-scale-x-100",
         stacked ? "w-full" : "flex-1",
       )}
     >
       <span
         // Slid in by transform (no layout while shaders compile on the main thread); the track clips it, the right end stays round
-        className={cx("absolute inset-0 rounded-full transition-transform duration-lc-base ease-lc motion-reduce:transition-none", TONE_FILL[tone])}
+        className={cx(
+          "absolute inset-0 rounded-lc-nub transition-transform duration-lc-slow ease-lc motion-reduce:transition-none",
+          TONE_FILL[tone],
+          // The leading edge (the track mirrors right to left, so its right is always the end)
+          pct > 0 && pct < 100 ? "after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:bg-white/45" : undefined,
+        )}
         style={{ transform: `translateX(${pct - 100}%)` }}
       />
     </span>

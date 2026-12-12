@@ -15,7 +15,7 @@ export type ButtonSize = "lg" | "md" | "sm" | "xs";
  */
 const VARIANT: Record<ButtonVariant, string> = {
   primary: cx(
-    "bg-lc-volt text-lc-void shadow-lc-focus hover:bg-lc-volt-hi active:bg-lc-volt-dim",
+    "bg-lc-volt text-lc-void shadow-lc-focus inset-shadow-lc-volt-edge hover:bg-lc-volt-hi active:bg-lc-volt-dim active:inset-shadow-none",
     "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-lc-volt",
     "in-data-[input=pad]:focus:outline-2 in-data-[input=pad]:focus:outline-offset-3 in-data-[input=pad]:focus:outline-lc-volt",
     "data-cursor:outline-2 data-cursor:outline-solid data-cursor:outline-offset-3 data-cursor:outline-lc-volt",
@@ -24,7 +24,7 @@ const VARIANT: Record<ButtonVariant, string> = {
     "aria-disabled:bg-lc-titanium aria-disabled:text-lc-slate aria-disabled:shadow-none aria-disabled:inset-ring aria-disabled:inset-ring-lc-line",
   ),
   secondary: cx(
-    "bg-lc-titanium text-lc-chalk inset-ring inset-ring-lc-line hover:bg-lc-line hover:inset-ring-lc-keyline active:bg-lc-carbon",
+    "bg-lc-titanium text-lc-chalk inset-ring inset-ring-lc-line inset-shadow-lc-edge hover:bg-lc-line hover:inset-ring-lc-keyline active:bg-lc-carbon active:inset-shadow-lc-groove",
     "outline-none focus-visible:outline-none",
     "focus:bg-lc-volt focus:text-lc-void focus:inset-ring-transparent focus:shadow-lc-focus focus:active:bg-lc-volt-dim",
     "data-cursor:bg-lc-volt data-cursor:text-lc-void data-cursor:inset-ring-transparent data-cursor:shadow-lc-focus",
@@ -57,11 +57,15 @@ const WITH_REASON = cx(
   "data-cursor:outline-2 data-cursor:outline-solid data-cursor:outline-offset-3 data-cursor:outline-lc-volt",
 );
 
+/** How far a press sinks it; none when the system asks for less motion (the dial is 0 there) */
+const PRESS = "active:scale-[calc(1-0.025*var(--lc-motion-travel))] motion-reduce:active:scale-100";
+const PRESS_HEAVY = "active:scale-[calc(1-0.035*var(--lc-motion-travel))] motion-reduce:active:scale-100";
+
 const SIZE: Record<ButtonSize, { box: string; label: string; withPrompt: string; icon: string }> = {
-  lg: { box: "h-13 gap-3 px-6.5 phone:h-11 phone:px-5", label: "text-[20px] phone:text-[17px]", withPrompt: "ps-2.5", icon: "[&_svg]:size-5" },
+  lg: { box: "h-13 gap-3 px-6.5 phone:h-11 phone:px-5 [--lc-cut:13px]", label: "text-[20px] phone:text-[17px]", withPrompt: "ps-2.5", icon: "[&_svg]:size-5" },
   md: { box: "h-11 gap-2.5 px-5", label: "text-[16px]", withPrompt: "ps-2", icon: "[&_svg]:size-5" },
-  sm: { box: "h-9 gap-2 px-4 pointer-coarse:h-11", label: "text-[14px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-4" },
-  xs: { box: "h-8 gap-1.5 px-2.5", label: "text-[12px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-3.5" },
+  sm: { box: "h-9 gap-2 px-4 pointer-coarse:h-11 [--lc-cut:9px]", label: "text-[14px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-4" },
+  xs: { box: "h-8 gap-1.5 px-2.5 [--lc-cut:7px]", label: "text-[12px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-3.5" },
 };
 
 interface CommonProps {
@@ -120,7 +124,11 @@ const Dots: React.FC = () => (
 
 /**
  * The one button: `primary` (the screen's main action), `secondary`, `ghost` and `danger`, in `lg` 52, `md` 44 and
- * `sm` 36 px pills. With `href` it is a link with the same look.
+ * `sm` 36 px pills (or the shape direction's action shape). With `href` it is a link with the same look.
+ *
+ * States: rest (raised: a lit top edge), hover (a step lighter), cursor (volt; on the main action the volt edge and
+ * halo), pressed (a short detent in, released on the spring; the edge turns to a groove), disabled (greyed, or slate
+ * on titanium with a reason), loading (three dots in place of the label, the width kept).
  */
 export function Button(props: ButtonProps) {
   const {
@@ -141,8 +149,10 @@ export function Button(props: ButtonProps) {
   // A link has no disabled state; a button greyed out with a reason wears the readable recipe
   const withReason = Boolean(disabledReason) && rest.href === undefined;
   const classes = cx(
-    "relative inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center rounded-full whitespace-nowrap select-none",
-    "active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
+    "relative inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center rounded-lc-action whitespace-nowrap select-none",
+    // The press: a short detent in, then the spring lets it go (MOTION); the main action sinks a little further
+    variant === "primary" && !withReason ? PRESS_HEAVY : PRESS,
+    "disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
     MOTION,
     withReason ? WITH_REASON : VARIANT[variant],
     s.box,
@@ -242,7 +252,7 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   tooltip?: React.ReactNode;
 }
 
-/** A round button holding one icon, in the same variants as `Button` */
+/** A round button holding one icon, in the same variants as `Button`; a press sinks it further, as it is smaller */
 export function IconButton({
   icon,
   variant = "ghost",
@@ -257,10 +267,11 @@ export function IconButton({
 }: IconButtonProps) {
   const tip = tooltip ?? title;
   const look = cx(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full active:scale-[0.96] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lc-action",
+    "active:scale-[calc(1-0.06*var(--lc-motion-travel))] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
     MOTION,
     VARIANT[variant],
-    size === "md" ? "size-11 [&_svg]:size-5" : "size-9 pointer-coarse:size-11 [&_svg]:size-4",
+    size === "md" ? "size-11 [&_svg]:size-5" : "size-9 pointer-coarse:size-11 [&_svg]:size-4 [--lc-cut:9px]",
     className,
   );
   if (href !== undefined) {

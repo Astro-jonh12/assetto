@@ -31,7 +31,8 @@ export interface TextFieldProps
 
 /**
  * A 44 px text field (or, with `multiline`, a text area) on a well: the label above in `lc-field-label` (sentence case), the hint or the error
- * under it. Focus is the volt edge and halo. Esc or B leaves the field (the menu navigation moves the cursor on).
+ * under it. Focus is the volt edge and halo, and the label above lights up with it. Esc or B leaves the field (the menu
+ * navigation moves the cursor on).
  */
 export function TextField({
   label,
@@ -55,14 +56,21 @@ export function TextField({
   const hintId = hint ? `${auto}-hint` : undefined;
   const errorId = error ? `${auto}-error` : undefined;
   return (
-    <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={fieldId} className={hideLabel ? "sr-only" : "lc-field-label"}>
+    <div className={cx("group/field flex min-w-0 flex-col gap-1.5", className)}>
+      <label
+        htmlFor={fieldId}
+        className={
+          hideLabel
+            ? "sr-only"
+            : "lc-field-label transition-colors duration-lc-fast ease-lc group-focus-within/field:text-lc-chalk group-has-[[data-cursor]]/field:text-lc-chalk"
+        }
+      >
         {label}
       </label>
       <div
         data-cursor={forceCursor ? "" : undefined}
         className={cx(
-          "flex min-w-0 gap-2.5 rounded-lc-row border bg-lc-well px-3.5 transition-[border-color,box-shadow] duration-lc-base ease-lc in-data-[input=keyboard]:transition-none in-data-[input=pad]:transition-none",
+          "flex min-w-0 gap-2.5 rounded-lc-row border bg-lc-well px-3.5 inset-shadow-lc-groove transition-[border-color,box-shadow] duration-lc-base ease-lc in-data-[input=keyboard]:transition-none in-data-[input=pad]:transition-none",
           multiline ? "items-start py-2.5" : "h-11 items-center",
           "focus-within:border-lc-volt focus-within:shadow-lc-focus data-cursor:border-lc-volt data-cursor:shadow-lc-focus",
           error ? "border-lc-loss" : "border-lc-line hover:border-lc-keyline",

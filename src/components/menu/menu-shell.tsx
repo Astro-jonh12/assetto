@@ -37,7 +37,7 @@ const ROW_SIZE: Record<RailRowSize, { box: string; label: string; icon: "lg" | "
   },
   // The links under the title screen's grid
   sm: {
-    box: "w-auto min-h-11 gap-2 rounded-full px-3",
+    box: "w-auto min-h-11 gap-2 rounded-lc-pill px-3",
     label: "text-[13px] font-semibold",
     icon: "sm",
     top: "",
@@ -70,10 +70,15 @@ export interface RailRowProps {
    * title screen), so their labels line up across the grid.
    */
   align?: "center" | "top";
+  /** Shows the cursor without the focus (the kit's state sheets) */
+  forceCursor?: boolean;
   className?: string;
 }
 
-/** One entry of a menu rail: icon, label, an optional line under it; the cursor fills it volt */
+/**
+ * One entry of a menu rail: icon, label, an optional line under it; the cursor fills it volt. A press sinks it a touch
+ * and the spring lets it go; its corners follow the shape direction.
+ */
 export const RailRow: React.FC<RailRowProps> = ({
   id,
   label,
@@ -87,6 +92,7 @@ export const RailRow: React.FC<RailRowProps> = ({
   badge,
   tone = "chalk",
   align = "center",
+  forceCursor,
   className,
 }) => {
   const tx = useTranslations("menu.shell");
@@ -128,7 +134,7 @@ export const RailRow: React.FC<RailRowProps> = ({
         {detail ? (
           // Up to two lines, never cut mid-number ("5.8…") or, right to left, from its start
           <span
-            className="line-clamp-2 text-lc-caption leading-snug break-words text-lc-slate group-focus:text-lc-void/75 phone:text-lc-micro"
+            className="line-clamp-2 text-lc-caption leading-snug break-words text-lc-slate group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-lc-micro"
             title={detail}
           >
             {detail}
@@ -143,11 +149,28 @@ export const RailRow: React.FC<RailRowProps> = ({
     </>
   );
   return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" data-rail-id={id} onPointerEnter={focusOnHover} onClick={onClick} className={classes}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-rail-id={id}
+      data-cursor={forceCursor ? "" : undefined}
+      onPointerEnter={focusOnHover}
+      onClick={onClick}
+      className={classes}
+    >
       {inner}
     </a>
   ) : (
-    <button type="button" data-rail-id={id} onPointerEnter={focusOnHover} onClick={onClick} aria-expanded={expanded} className={classes}>
+    <button
+      type="button"
+      data-rail-id={id}
+      data-cursor={forceCursor ? "" : undefined}
+      onPointerEnter={focusOnHover}
+      onClick={onClick}
+      aria-expanded={expanded}
+      className={classes}
+    >
       {inner}
     </button>
   );
@@ -185,7 +208,8 @@ const HERO_SIZE: Record<HeroSize, { box: string; disc: string; icon: "sm" | "md"
 
 /**
  * The rail's main action (Drive on the title screen, Resume in pause): the one volt thing at rest, a play disc and a
- * display label, where the focus starts.
+ * display label, where the focus starts. Under the pointer the play mark nudges forward; a press sinks the whole
+ * action a touch (the disc a little more) and the spring lets it go.
  */
 export const HeroAction: React.FC<{
   id: string;
@@ -193,7 +217,9 @@ export const HeroAction: React.FC<{
   detail?: string;
   onClick: () => void;
   size?: HeroSize;
-}> = ({ id, label, detail, onClick, size = "hero" }) => {
+  /** Shows the cursor without the focus (the kit's state sheets) */
+  forceCursor?: boolean;
+}> = ({ id, label, detail, onClick, size = "hero", forceCursor }) => {
   const { mode, family } = useInputMode();
   const s = HERO_SIZE[size];
   return (
@@ -201,12 +227,15 @@ export const HeroAction: React.FC<{
       type="button"
       data-rail-id={id}
       data-nav-default=""
+      data-cursor={forceCursor ? "" : undefined}
       onPointerEnter={focusOnHover}
       onClick={onClick}
       className={cx(
         "group flex w-full min-w-0 cursor-pointer items-center border-0 text-start text-lc-chalk",
+        "active:scale-[calc(1-0.012*var(--lc-motion-travel))] motion-reduce:active:scale-100",
         MOTION,
         "outline-none focus-visible:outline-none focus:bg-lc-volt focus:text-lc-void focus:shadow-lc-focus focus:inset-ring-transparent active:bg-lc-volt-dim",
+        "data-cursor:bg-lc-volt data-cursor:text-lc-void data-cursor:shadow-lc-focus data-cursor:inset-ring-transparent",
         "in-data-[input=keyboard]:focus:transition-none in-data-[input=pad]:focus:transition-none",
         s.box,
       )}
@@ -214,19 +243,25 @@ export const HeroAction: React.FC<{
       <span
         aria-hidden
         className={cx(
-          "inline-flex shrink-0 items-center justify-center rounded-full bg-lc-volt text-lc-void",
+          "inline-flex shrink-0 items-center justify-center rounded-lc-knob bg-lc-volt text-lc-void inset-shadow-lc-volt-edge",
           MOTION,
-          "group-focus:bg-lc-void group-focus:text-lc-volt",
+          "group-active:scale-[calc(1-0.06*var(--lc-motion-travel))] motion-reduce:group-active:scale-100",
+          "group-focus:bg-lc-void group-focus:text-lc-volt group-focus:inset-shadow-none",
+          "group-data-cursor:bg-lc-void group-data-cursor:text-lc-volt group-data-cursor:inset-shadow-none",
           "in-data-[input=keyboard]:group-focus:transition-none in-data-[input=pad]:group-focus:transition-none",
           s.disc,
         )}
       >
-        <Icon name="play" size={s.icon} className="translate-x-px" />
+        <Icon
+          name="play"
+          size={s.icon}
+          className="translate-x-px transition-[translate] duration-lc-base ease-lc-spring group-hover:translate-x-[calc(1px+2px*var(--lc-motion-travel))] in-data-[input=keyboard]:transition-none in-data-[input=pad]:transition-none"
+        />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0.5">
         <span className={cx("lc-disp leading-none", s.label)}>{label}</span>
         {detail && s.detail ? (
-          <span className="truncate text-[14px] font-semibold text-lc-fog group-focus:text-lc-void/75 phone:text-[12px]">{detail}</span>
+          <span className="truncate text-[14px] font-semibold text-lc-fog group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-[12px]">{detail}</span>
         ) : null}
       </span>
       {s.prompt ? (

@@ -3,7 +3,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { focusZone, useMoveHandler } from "@/components/menu/useFocusNav";
 import { edgeFadeStyle, NO_EDGES, sameEdges, stripEdges, type StripEdges } from "./edge-fade";
-import { CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "./styles";
+import { useSlidingIndicator } from "./sliding-indicator";
+import { CHOSEN_INK, CHOSEN_MARK, CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "./styles";
 
 export interface NavListItem<T extends string> {
   id: T;
@@ -50,6 +51,9 @@ function zoneRoot(el: Element | null, zone: string): Element | null {
  * The left column of a settings-style screen: categories with an icon, a label and a count or state. Up / down move
  * and choose; right enters the pane. The current category is chosen (white), the cursor volt. Hovering does not move
  * the cursor, since that would switch the pane under the pointer. On phones it turns into a row that scrolls sideways.
+ *
+ * The chosen fill is one marker, with a thin bar on its leading edge in the column, that glides to a category chosen
+ * by a click or a shoulder button (useSlidingIndicator); up / down put it under the cursor at once.
  */
 export function NavList<T extends string>({
   items,
@@ -65,6 +69,12 @@ export function NavList<T extends string>({
 }: NavListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null);
   const pointing = useRef(false);
+  const { indicatorRef, ready } = useSlidingIndicator(
+    listRef,
+    '[role="tab"][aria-selected="true"]',
+    value,
+    items.map((it) => `${it.id}:${it.label}`).join("|"),
+  );
 
   // On a phone the list is one sideways row: the ends with categories scrolled past them fade, so a cut-off label
   // reads as more to scroll rather than a clipped word (a column never scrolls sideways, so it never fades)
@@ -160,12 +170,29 @@ export function NavList<T extends string>({
         pointing.current = false;
       }}
       className={cx(
-        "flex min-w-0 flex-col gap-1",
+        "relative flex min-w-0 flex-col gap-1",
         !iconRail && "phone:flex-row phone:overflow-x-auto phone:[scrollbar-width:none]",
         className,
       )}
       style={edgeFadeStyle(edges)}
     >
+      <span
+        ref={indicatorRef}
+        aria-hidden
+        data-chosen=""
+        className={cx(
+          "lc-indicator",
+          CHOSEN_MARK,
+          iconRail
+            ? "rounded-lc-pill"
+            : cx(
+                "rounded-lc-row phone:rounded-lc-pill",
+                // The leading bar of a timing tower's current line; not on a phone's sideways row
+                "before:absolute before:inset-y-3 before:start-1 before:w-0.75 before:rounded-full before:bg-lc-chalk/70 phone:before:hidden",
+              ),
+          ready ? undefined : "invisible",
+        )}
+      />
       {items.map((it) => {
         const chosen = it.id === value;
         return (
@@ -186,14 +213,14 @@ export function NavList<T extends string>({
             }}
             className={cx(
               iconRail
-                ? "group flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full"
+                ? "group relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lc-pill"
                 : cx(
-                    "group flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lc-row px-3.5 text-start",
-                    "phone:min-h-11 phone:w-auto phone:shrink-0 phone:rounded-full phone:px-4",
+                    "group relative flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lc-row px-3.5 text-start",
+                    "phone:min-h-11 phone:w-auto phone:shrink-0 phone:rounded-lc-pill phone:px-4",
                   ),
               "[&_svg]:size-5 [&_svg]:shrink-0",
               MOTION,
-              chosen ? CHOSEN_PILL : cx("text-lc-slate", HOVER_PILL),
+              chosen ? (ready ? CHOSEN_INK : CHOSEN_PILL) : cx("text-lc-slate", HOVER_PILL),
               PRESSED_PILL,
               CURSOR_PILL,
             )}
@@ -221,7 +248,7 @@ export function NavList<T extends string>({
             ) : it.count ? (
               <span
                 className={cx(
-                  "lc-chip-text inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 tabular-nums",
+                  "lc-chip-text inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-lc-pill px-1.5 tabular-nums [--lc-cut:5px]",
                   "bg-lc-titanium text-lc-fog group-focus:bg-lc-void/15 group-focus:text-lc-void group-data-cursor:bg-lc-void/15 group-data-cursor:text-lc-void",
                 )}
               >
