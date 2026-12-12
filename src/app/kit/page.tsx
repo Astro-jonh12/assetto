@@ -4,6 +4,7 @@ import { LibreCorsaLogo } from "@/components/ui/LibreCorsaLogo";
 import { CoreSection } from "./sections/CoreSection";
 import { LogoSection } from "./sections/LogoSection";
 import { SymbolsSection } from "./sections/SymbolsSection";
+import { TokensSection } from "./sections/TokensSection";
 
 export const metadata: Metadata = {
   title: "UI kit",
@@ -14,6 +15,7 @@ const SECTIONS = [
   { id: "controls", label: "Controls" },
   { id: "symbols", label: "Symbols and badges" },
   { id: "logo", label: "Logo" },
+  { id: "tokens", label: "Tokens" },
 ] as const;
 
 /** The UI standard as it is built: every part, size and state on one page. Development only. */
@@ -30,7 +32,7 @@ export default function KitPage() {
               <a
                 key={s.id}
                 href={`#${s.id}`}
-                className="lc-row-label text-lc-slate transition-colors duration-200 ease-lc hover:text-lc-chalk"
+                className="lc-row-label text-lc-slate transition-colors duration-lc-base ease-lc hover:text-lc-chalk"
               >
                 {s.label}
               </a>
@@ -47,6 +49,9 @@ export default function KitPage() {
         </section>
         <section id="logo" className="scroll-mt-20">
           <LogoSection />
+        </section>
+        <section id="tokens" className="scroll-mt-20">
+          <TokensSection />
         </section>
       </main>
     </div>

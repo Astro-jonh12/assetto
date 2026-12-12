@@ -1,6 +1,6 @@
 # LibreCorsa design: "Racing Line"
 
-This document defines the visual language across every LibreCorsa screen: site pages, title menu, Settings, pause menu, first-run setup, Garage, results, and the in-race HUD. Tokens and role classes live in `src/app/globals.css`, semantic colours in `src/app/palette.css`, and shared components in `src/components/ui/` (every component, size, and state is previewed on the development-only `/kit` page). `node scripts/site/check-ui.mjs` catches what typechecking cannot: raw hex values in classes, hand-typed glyphs used as icons, text below the minimum size, and off-scale border radii. When the code and this document disagree, fix one of them rather than introducing a third style.
+This document defines the visual language across every LibreCorsa screen: site pages, title menu, Settings, pause menu, first-run setup, Garage, results, and the in-race HUD. Tokens and role classes live in `src/app/globals.css`, semantic colours in `src/app/palette.css`, and shared components in `src/components/ui/` (every component, size, and state is previewed on the development-only `/kit` page). `npm run check-ui` (advisory, not part of CI) catches what typechecking cannot: raw hex values in classes, hand-typed glyphs used as icons, text below the minimum size, off-scale border radii, raw z values on fixed layers, arbitrary text sizes in menus, and durations off the motion scale. When the code and this document disagree, fix one of them rather than introducing a third style.
 
 ## 1. Principles
 
@@ -74,6 +74,17 @@ Fonts are loaded in `src/app/layout.tsx` and self-hosted via `next/font/local` (
 | Data | `lc-data`, `lc-mono` | Geist Mono with tabular figures: lap times, gaps, speeds, values |
 | HUD label | `lc-hud-lbl` | Geist Mono 700, 9 px, 0.18em, caps, slate |
 
+When a part needs a plain size without a role's family, weight or colour, it takes a size role. A size role sets the font size and a default line height; a `leading-*` on the same element wins over that default.
+
+| Size role | Class | Size / line height |
+|---|---|---|
+| UI | `text-lc-ui` | 14 px / 1.375 |
+| Small UI | `text-lc-ui-sm` | 13 px / 1.375 |
+| Caption | `text-lc-caption` | 12 px / 1.4 |
+| Micro | `text-lc-micro` | 11 px / 1.3 |
+
+Menu text takes a role class or a size role, not an arbitrary `text-[Npx]`; `npm run check-ui` lists the ones left. The HUD keeps its own sizes.
+
 Size floors: nothing below 11 px in menus or pages, and nothing below 9 px in the HUD. Because Geist has no true italic, never italicise Geist copy. Write copy in sentence case; display classes apply capitals rather than typing in uppercase. The wordmark's letters are outlined paths (`src/components/ui/logo/geometry.ts`), not a font.
 
 ## 4. Shape
@@ -89,7 +100,23 @@ Size floors: nothing below 11 px in menus or pages, and nothing below 9 px in th
 
 Standard heights: buttons 52 / 44 / 36 px (`lg` / `md` / `sm`), setting rows 52 px, tabs and segments 40 px (36 px small), badges 28 / 24 / 20 px (16 px in the HUD), key caps 22 px, switches 30 px. Every touch target must be at least 44 px regardless of its visual size.
 
-Layers, lowest to highest (`--z-lc-*`): HUD, touch pads, toasts, overlays, menus, results, loading, notices.
+Layers, lowest to highest (`--z-lc-*`, written `z-(--z-lc-menu)` or taken from `Z` in `styles.ts`):
+
+| Tier | z | What sits there |
+|---|---|---|
+| `hud` | 10 | The driving HUD |
+| `touch` | 20 | Touch pads |
+| `toast` | 30 | Toasts, the camera and drive mode calls |
+| `overlay` | 40 | The seat panel, the replay bar |
+| `shell` | 40 | The title menu, pause menu and showroom |
+| `prompt` | 45 | Pairing, seat, stall and triple screen prompts, the sound hint |
+| `menu` | 50 | Settings, setup, career, the HUD layout editor |
+| `results` | 60 | The podium, the pre-race show, now playing, the car rule notice |
+| `loading` | 70 | The loading screen, a compile in progress |
+| `broadcast` | 75 | A broadcast feed's card between races |
+| `notice` | 80 | Dialogs and errors that must sit over everything |
+
+A fixed layer always takes a tier. A raw `z-*` only orders siblings inside one part.
 
 ## 5. Surfaces
 
@@ -99,6 +126,10 @@ Layers, lowest to highest (`--z-lc-*`): HUD, touch pads, toasts, overlays, menus
 - **HUD plates** come in two families:
   - **Hard plates** (Blade, the default; Trackside, Pit wall, Endurance, Racing line): void at ~90%, no radius, no border, no blur, at most one 45° outer corner cut, and the logo's 12° slant on tags, tabs, and the gear tile. Readouts may sit directly on the scene with a text shadow or soft scrim where a plate would feel too heavy (Trackside).
   - **Glass plates** (Telemetry, Minimal, GT-like, F1-like): void at 84%, `white/10` border, `blur(8px)`, `shadow-lc-pop`.
+- **Scrims** dim and blur the scene behind a layer that covers the whole screen. There are two, each a utility that carries its dim and its blur together (`SCRIM` in `styles.ts`):
+  - `lc-scrim-dialog`: void at 72%, `blur(6px)`. Behind a modal or a confirmation, where the screen underneath stays readable.
+  - `lc-scrim-menu`: void at 88%, `blur(12px)`. Behind a full-screen menu over the live scene.
+  - Take one of these rather than a hand-picked void opacity and blur. The race results draw an opaque screen and take neither.
 - Use the `white/9`–`white/10` hairline directly over the scene, and `lc-line` inside a sheet.
 
 ## 6. Components (`src/components/ui/`)
@@ -161,10 +192,29 @@ One component per job: screens never draw bespoke buttons, chips, toggles, tabs,
 
 ## 10. Motion
 
-- Focus, hover, and value changes: 200 ms `ease-lc` (`cubic-bezier(0.2, 0.8, 0.2, 1)`). Animate `transform` and `opacity`, never `width` or `height`.
-- Panel entrances: `lc-panel-in` (180 ms, 10 px slide).
-- Status loops (`lc-ping`, `lc-breathe`, `lc-alert`, `lc-listen`) are reserved for live states.
-- `prefers-reduced-motion` turns off all loops and entrance animations.
+Durations come from one scale (`--transition-duration-lc-*`, written `duration-lc-base`, or `DURATION` and `DURATION_MS` in `styles.ts`):
+
+| Token | Duration | Use |
+|---|---|---|
+| `instant` | 100 ms | A state that must feel immediate, such as a press |
+| `fast` | 150 ms | Focus, hover, and value changes on a control (`MOTION`), popovers (`lc-pop-in`) |
+| `base` | 200 ms | Parts that change shape or reveal (switches, meters, disclosures), panel entrances, toasts |
+| `slow` | 300 ms | Larger moves across a screen |
+| `scene` | 400 ms | Whole-screen changes and short entrance sequences |
+
+Curves (`EASE` in `styles.ts`):
+
+- Enter, `ease-lc`: `cubic-bezier(0.2, 0.8, 0.2, 1)`, the house curve for anything arriving or changing.
+- Exit, `ease-lc-exit`: `cubic-bezier(0.4, 0, 1, 1)`, for anything leaving; it starts slowly and then gets out of the way.
+- Spring, `ease-lc-spring`: a `linear()` spring that overshoots by about 3% and settles. Browsers without `linear()` get `cubic-bezier(0.3, 1.3, 0.5, 1)`.
+
+Rules:
+
+- Animate `transform` and `opacity`, never `width` or `height`.
+- A keyboard or pad cursor move is never animated: `MOTION` turns transitions off under keyboard and pad, so the cursor lands at once.
+- Panel entrances: `lc-panel-in` (`base`, 10 px slide).
+- Status loops (`lc-ping`, `lc-breathe`, `lc-alert`, `lc-listen`) are reserved for live states and keep their own timing. So do choreographed sequences (the pre-race show, the podium, a broadcast's cards), which are timed to the camera rather than to the scale.
+- `prefers-reduced-motion` turns off all loops and entrance animations. On iOS, menu screens take no entrance animations or transitions at all.
 
 ## 11. Don't
 
