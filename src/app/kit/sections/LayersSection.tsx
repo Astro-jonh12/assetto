@@ -340,19 +340,19 @@ function PopoverStage({ framed = false }: { framed?: boolean }) {
       )}
       <div className={cx("relative rounded-lc-tile border border-dashed border-white/15", framed ? "min-h-0 flex-1" : "h-72")}>
         {CORNERS.map((c) => (
-          <Button
-            key={c.id}
-            ref={(el: HTMLButtonElement | null) => {
-              anchors.current[c.id] = el;
-            }}
-            size="sm"
-            aria-haspopup="dialog"
-            aria-expanded={openId === c.id}
-            className={cx("absolute", c.place)}
-            onClick={() => setOpenId((o) => (o === c.id ? null : c.id))}
-          >
-            {c.label}
-          </Button>
+          <div key={c.id} className={cx("absolute", c.place)}>
+            <Button
+              ref={(el: HTMLButtonElement | null) => {
+                anchors.current[c.id] = el;
+              }}
+              size="sm"
+              aria-haspopup="dialog"
+              aria-expanded={openId === c.id}
+              onClick={() => setOpenId((o) => (o === c.id ? null : c.id))}
+            >
+              {c.label}
+            </Button>
+          </div>
         ))}
         <div className="absolute end-2 top-1/2 -translate-y-1/2">
           <Select aria-label="Track" compact options={TRACKS} value={track} onChange={setTrack} />
@@ -525,7 +525,7 @@ function TripleFrame({ onClose }: { onClose: () => void }) {
         boxShadow: "0 0 0 100vmax color-mix(in srgb, var(--color-lc-void) 80%, transparent)",
       }}
     >
-      <div className="flex h-full flex-col gap-3 border-x border-dashed border-lc-volt/40 bg-lc-void/70 p-4">
+      <div className="flex h-full flex-col gap-3 border-x border-dashed border-lc-volt/40 bg-lc-void p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="lc-row-label">Centre screen</span>
           <div className="flex flex-wrap gap-2">
