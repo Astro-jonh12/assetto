@@ -11,8 +11,10 @@ import { useUiPortalRoot } from "@/lib/display/ui-frame";
  *
  * Each layer listens on window in the capture phase while it is open, ahead of the game's own keys (in a race Esc is
  * also the pause key, drive-session.ts). Listeners fire in the order they were added, so the layer underneath hears a
- * key first: it lets the key pass on to the newest. A dialog drawn outside the kit (AccountDialog, the career screen)
- * is not in the stack; a layer also lets a key pass while one of those sits after it in the page, as Modal did.
+ * key first: it lets the key pass on to the newest. A modal dialog drawn outside the kit (AccountDialog, the career
+ * screen) is not in the stack; a layer also lets a key pass while one of those sits after it in the page, as Modal did.
+ * A panel that only calls itself a dialog without being modal (the browser advice notice, the seat panel, the lap
+ * summary) never holds a layer's keys.
  */
 
 const stack: object[] = [];
@@ -37,11 +39,13 @@ export const topLayerSurface = (): Element | null => {
 /** Marks a layer's surface, so the layers know each other from dialogs drawn outside the kit */
 export const LAYER_ATTR = "data-lc-layer";
 
-/** The layer is the newest open one, and no dialog outside the kit has opened over `el` */
+/** The layer is the newest open one, and no modal dialog outside the kit has opened over `el` */
 export function isTopLayer(token: object, el: Element | null): boolean {
   if (stack[stack.length - 1] !== token) return false;
   if (!el || typeof document === "undefined") return true;
-  const others = document.querySelectorAll(`[role="dialog"]:not([${LAYER_ATTR}]), [role="alertdialog"]:not([${LAYER_ATTR}])`);
+  const others = document.querySelectorAll(
+    `[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`,
+  );
   for (const other of others) {
     if (el.contains(other) || other.contains(el)) continue;
     if (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) return false;
