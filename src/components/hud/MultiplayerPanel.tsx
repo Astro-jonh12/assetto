@@ -1495,7 +1495,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     onChange={(v) => setRoomPassword(v.slice(0, ROOM_PASSWORD_MAX))}
                     maxLength={ROOM_PASSWORD_MAX}
                     autoComplete="new-password"
-                    hint={tx("room.passwordHint")}
+                    hint={`${tx("room.passwordHint")} ${tx("room.passwordCaseHint")}`}
                   />
                 </div>
               </Disclosure>
@@ -1548,6 +1548,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                 maxLength={ROOM_PASSWORD_MAX}
                 autoComplete="current-password"
                 enterKeyHint="go"
+                hint={tx("room.passwordCaseHint")}
               />
             ) : null}
           </form>

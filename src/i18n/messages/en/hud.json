@@ -354,6 +354,7 @@
       "customCodeInvalid": "Use 3 to 6 letters or numbers.",
       "password": "Password (optional)",
       "passwordHint": "Drivers type it to join. It isn't in the invite link.",
+      "passwordCaseHint": "Passwords are case-sensitive.",
       "joinPassword": "Room password",
       "passwordSet": "This room has a password. Drivers need it to join; it isn't in the invite link.",
       "watchOnly": "Join as a spectator",

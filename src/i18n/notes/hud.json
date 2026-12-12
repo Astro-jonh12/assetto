@@ -1228,6 +1228,7 @@
   "multiplayerPanel.room.customCodeInvalid": "Error under the room code field when the code isn't 3 to 6 letters or numbers.",
   "multiplayerPanel.room.password": "Field label: an optional password for the private room.",
   "multiplayerPanel.room.passwordHint": "Hint under the room password field: drivers must type the password; the invite link doesn't contain it.",
+  "multiplayerPanel.room.passwordCaseHint": "Hint under both room password fields (the host's when making the room, a guest's when joining): capital and small letters are different in a room's password.",
   "multiplayerPanel.room.joinPassword": "Field label when joining a private room that asks for a password.",
   "multiplayerPanel.room.passwordSet": "Line under the room code while hosting a room with a password.",
   "careerRound.pause.label": "Screen-reader name of the career panel in the pause menu during a career round.",

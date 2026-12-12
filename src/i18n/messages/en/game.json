@@ -1060,7 +1060,8 @@
     "passwordUnsupported": "Room passwords need the game's secure (https) address. Open it from there, or play without a password.",
     "passwordNeedsServer": "Room passwords need the room server, which isn't available right now. Try again later, or play without a password.",
     "roomPasswordNeeded": "Room {code} has a password. Enter it and press Join.",
-    "roomPasswordWrong": "That password is wrong for room {code}."
+    "roomPasswordWrong": "That password is wrong for room {code}.",
+    "passwordCaseSensitive": "Passwords are case-sensitive: check the capital letters."
   },
   "downloads": {
     "windowsZipNote": "Unzip to any writable folder (not Program Files) and run LibreCorsa.exe inside the LibreCorsa folder. Until SignPath Foundation code signing is approved, SmartScreen may warn you: click More info, then Run anyway.",

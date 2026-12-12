@@ -495,6 +495,15 @@ const REJOIN_ANSWER_MS = 2000;
 
 const BROKER_UNREACHABLE = () => tx('game.connection.roomServerUnreachable');
 
+/**
+ * What a guest is told when a room refused its join for the password: it needs one, or the one typed is wrong. A
+ * wrong one also says passwords are case-sensitive (room-key.ts hashes the password as typed), the usual slip
+ */
+export function roomPasswordRefusalText(wrong: boolean, roomCode: string): string {
+  if (!wrong) return tx('game.connection.roomPasswordNeeded', { code: roomCode });
+  return `${tx('game.connection.roomPasswordWrong', { code: roomCode })} ${tx('game.connection.passwordCaseSensitive')}`;
+}
+
 const GOOGLE_STUN_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -1373,7 +1382,7 @@ export class MultiplayerSyncManager {
           this.emitStatus({
             state: 'error',
             roomCode: '',
-            statusText: tx(wrong ? 'game.connection.roomPasswordWrong' : 'game.connection.roomPasswordNeeded', { code: roomCode }),
+            statusText: roomPasswordRefusalText(wrong, roomCode),
             passwordRefused: wrong ? 'wrong' : 'needed',
             passwordRoom: roomCode,
           });
