@@ -27,6 +27,9 @@ const loadBootModules = () =>
     import("@/lib/cars/car-registry"),
     import("@/lib/mods/mod-loader"),
   ]).then(([tracks, cars, mods]) => ({ tracks, cars, mods })));
+/** `?perf=1`: the load report (render/load-profiler.ts), loaded only then, so TrackGate's own script stays as it was */
+const perfRequested = () => new URLSearchParams(window.location.search).getAll("perf").includes("1");
+const loadProfiler = () => import("@/lib/render/load-profiler");
 import { Button, Toast } from "@/components/ui";
 import {
   beginTrackLoad,
@@ -200,6 +203,11 @@ export const TrackGate: React.FC = () => {
   const requestRef = useRef(0);
   const select = useCallback(async (id: string, opts?: { remember?: boolean }) => {
     const req = ++requestRef.current;
+    // `?perf=1`: another circuit picked while one is mounted starts a new load report, timed from the pick
+    if (trackIdRef.current !== null && id !== trackIdRef.current && perfRequested()) {
+      const pickedAtMs = performance.now();
+      void loadProfiler().then((p) => p.noteCircuitPick(pickedAtMs));
+    }
     // A new pick replaces the last one's notice
     setError(null);
     const { tracks } = await loadBootModules();
@@ -246,6 +254,8 @@ export const TrackGate: React.FC = () => {
   }, [select]);
 
   useEffect(() => {
+    // `?perf=1`: the load report starts first (its long frames from the page's start are buffered by the browser)
+    if (perfRequested()) void loadProfiler().then((p) => p.startLoadProfiler());
     // Before anything loads: a browser without WebGL 2 or WebAssembly is told what's missing (#12)
     const support = assessBrowser(readBrowserEnv());
     if (support.xbox) askForControllerInput();

@@ -162,6 +162,7 @@ import { ToastRegion, useToasts } from "@/components/ui/Toast";
 import { GpuLostNotice } from "@/components/menu/GpuLostNotice";
 import { BrowserAdviceNotice } from "@/components/menu/BrowserAdviceNotice";
 import { markAdviceSaid } from "@/lib/render/browser-advice";
+import { noteLoadMilestone, noteShell, noteSimulatorMounted } from "@/lib/render/load-profiler";
 import { NowPlayingToast } from "@/components/hud/NowPlayingToast";
 import {
   browserStore,
@@ -460,6 +461,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   }, [session]);
   /** The loading screen stays mounted while it fades out over the title menu */
   const [loadingVisible, setLoadingVisible] = useState(true);
+  // `?perf=1`: the load report's milestones, each loading screen and phase as it shows (render/load-profiler.ts;
+  // without `?perf=1` these return at once)
+  useEffect(() => noteSimulatorMounted(), []);
+  useEffect(() => noteShell(phase, loadingVisible, trackId, carId), [phase, loadingVisible, trackId, carId]);
   /**
    * The menus show in the garage as soon as the car is in, while the circuit still loads behind them. A drive asked for
    * before the circuit is ready brings the loading screen back (where its warm-up runs) and goes out once it is done
@@ -476,6 +481,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         run();
         return;
       }
+      noteLoadMilestone("driveWaitsForCircuit");
       pendingDriveRef.current = run;
       setDrivePending(true);
       setLoadingVisible(true);
@@ -2307,6 +2313,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   /** Title "Drive" / "Race AI": the first time through, the setup comes first */
   const handleTitleStart = useCallback(
     (race: boolean) => {
+      noteLoadMilestone("driveClicked");
       void loadTelemetryHud();
       if (onboarded) {
         whenCircuitReady(() => startDriving(race));
@@ -2327,6 +2334,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
 
   const finishWizard = useCallback(() => {
     if (wizardMode === "first-run") {
+      noteLoadMilestone("wizardFinished");
       saveOnboarded();
       setOnboarded(true);
       const race = pendingRaceRef.current;

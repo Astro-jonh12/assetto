@@ -25,6 +25,7 @@ import { isCircuitWater, registerCircuitWater, resetCircuitWater } from "@/lib/r
 import { trackColliders } from "@/lib/sim/track-colliders";
 import { fitVisualRoad, inheritedTag } from "@/lib/render/fit-visual-road";
 import { fillRoadSeams, type SeamFillOptions } from "@/lib/render/seam-fill";
+import { noteLoadStep } from "@/lib/render/load-profiler";
 import type { GroundQuery } from "@/lib/sim/f12026-car/TrackColliderQuery";
 import { createRacingLineVisual, type RacingLineVisual } from "@/lib/render/racing-line-visual";
 import { createTrackEdgeVisual, type TrackEdgeVisual } from "@/lib/render/track-edge-visual";
@@ -395,6 +396,8 @@ function loadTrackGlb(
         throw new SupersededLoad();
       }
       root.name = "CircuitTrack";
+      // `?perf=1`: the circuit's own steps once parsed, in the load report (render/load-profiler.ts)
+      noteLoadStep("circuit parsed: colliders");
       const box = new THREE.Box3();
       const size = new THREE.Vector3();
       root.updateMatrixWorld(true);
@@ -406,6 +409,7 @@ function loadTrackGlb(
       }
       if (colliders.conformSurfaces && colliders.ground) {
         if (!isTrackModelsBaked(root, "roadFitted")) {
+          noteLoadStep("circuit: road fitted to the ground (not baked)");
           fitVisualRoad(root, colliders.ground, roadMaterials);
           await yieldCpuSlice();
           if (!current()) {
@@ -416,6 +420,7 @@ function loadTrackGlb(
         // The mod's gaps between the asphalt and the terrain beside it, fitted with their heights kept, open onto the
         // sky's ground: filled with the terrain's own surface (seam-fill.ts)
         if (!isTrackModelsBaked(root, "seamsFilled")) {
+          noteLoadStep("circuit: road seams filled (not baked)");
           fillRoadSeams(root, roadMaterials, { lap });
           await yieldCpuSlice();
           if (!current()) {
@@ -424,6 +429,7 @@ function loadTrackGlb(
           }
         }
       }
+      noteLoadStep("circuit: meshes set up");
       const nodes: THREE.Object3D[] = [];
       root.traverse((obj) => nodes.push(obj));
       let sliceStart = performance.now();
