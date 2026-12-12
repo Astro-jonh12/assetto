@@ -65,8 +65,10 @@ function sidesOf(direction: TransitionDirection, delta: number): { from: Side; t
  * while it goes, and laid over the box rather than in the flow, so nothing below moves. With less motion asked for it
  * is a plain fade; on iOS, a plain swap.
  *
- * For about 100 ms both contents are in the page: an `id` written into the content (a label's `htmlFor` target) is
- * there twice meanwhile, so prefer `useId`-made ids, which differ between the two.
+ * For about 100 ms both contents are in the page: an `id` in the content (a label's `htmlFor` target) is there twice
+ * meanwhile, whether written out or made by a `useId` outside the content and passed in. Put such an id on a box
+ * outside the ScreenTransition, or make it with `useId` inside the content that changes (a component of its own), so
+ * the old and the new each have their own.
  */
 export function ScreenTransition({
   id,

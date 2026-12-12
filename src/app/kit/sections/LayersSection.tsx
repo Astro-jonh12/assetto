@@ -470,28 +470,29 @@ function TransitionDemo() {
           <Toggle aria-label="Stagger" checked={stagger} onChange={setStagger} hideState />
         </label>
       </div>
-      <ScreenTransition
-        id={step}
-        index={index}
-        direction={way}
-        stagger={stagger}
-        className="min-h-80"
-        layerClassName="flex flex-col gap-1.5"
-      >
-        <span id={panelId} className="lc-field-label">
-          {current.label}: choose one
-        </span>
-        {current.rows.map((r, i) => (
-          <Button key={r} size="sm" variant="secondary" className="justify-start" data-nav-default={i === 0 ? "" : undefined}>
-            {r}
-          </Button>
-        ))}
-        {STEPS[index + 1] ? (
-          <Button size="sm" variant="primary" className="self-end" onClick={() => go(1)}>
-            Continue to {STEPS[index + 1].label}
-          </Button>
-        ) : null}
-      </ScreenTransition>
+      {/* The panel's id sits outside the content that changes, so it is never in the page twice */}
+      <div id={panelId} role="tabpanel" aria-label={current.label}>
+        <ScreenTransition
+          id={step}
+          index={index}
+          direction={way}
+          stagger={stagger}
+          className="min-h-80"
+          layerClassName="flex flex-col gap-1.5"
+        >
+          <span className="lc-field-label">{current.label}: choose one</span>
+          {current.rows.map((r, i) => (
+            <Button key={r} size="sm" variant="secondary" className="justify-start" data-nav-default={i === 0 ? "" : undefined}>
+              {r}
+            </Button>
+          ))}
+          {STEPS[index + 1] ? (
+            <Button size="sm" variant="primary" className="self-end" onClick={() => go(1)}>
+              Continue to {STEPS[index + 1].label}
+            </Button>
+          ) : null}
+        </ScreenTransition>
+      </div>
       <div className="flex justify-between gap-2">
         <Button size="sm" variant="ghost" icon={<Icon name="previous" />} disabledReason={index === 0 ? "This is the first step" : undefined} onClick={() => go(-1)}>
           Back
