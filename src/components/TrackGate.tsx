@@ -27,7 +27,11 @@ const loadBootModules = () =>
     import("@/lib/cars/car-registry"),
     import("@/lib/mods/mod-loader"),
   ]).then(([tracks, cars, mods]) => ({ tracks, cars, mods })));
-/** `?perf=1`: the load report (render/load-profiler.ts), loaded only then, so TrackGate's own script stays as it was */
+/**
+ * `?perf=1`: the load report (render/load-profiler.ts). It ships inert in the simulator's chunks (drive-session,
+ * scene-builder, the simulator shell and PerfReportCard import it); imported here on demand so TrackGate's own script
+ * stays as it was and, under `?perf=1`, the report starts before those chunks arrive
+ */
 const perfRequested = () => new URLSearchParams(window.location.search).getAll("perf").includes("1");
 const loadProfiler = () => import("@/lib/render/load-profiler");
 import { Button, Toast } from "@/components/ui";
@@ -203,18 +207,18 @@ export const TrackGate: React.FC = () => {
   const requestRef = useRef(0);
   const select = useCallback(async (id: string, opts?: { remember?: boolean }) => {
     const req = ++requestRef.current;
-    // `?perf=1`: another circuit picked while one is mounted starts a new load report, timed from the pick
-    if (trackIdRef.current !== null && id !== trackIdRef.current && perfRequested()) {
-      const pickedAtMs = performance.now();
-      void loadProfiler().then((p) => p.noteCircuitPick(pickedAtMs));
-    }
+    const pickedAtMs = performance.now();
     // A new pick replaces the last one's notice
     setError(null);
+    // `?perf=1`: the load report's module in hand before the pick lands, so its new run starts before the remount
+    const profiler = perfRequested() ? await loadProfiler() : null;
     const { tracks } = await loadBootModules();
     if (req !== requestRef.current) return;
     try {
       const info = await tracks.activateTrack(id, opts);
       if (req !== requestRef.current) return;
+      // `?perf=1`: the mounted circuit is about to change, so a new load report starts, timed from the pick
+      if (profiler && trackIdRef.current !== null && info.id !== trackIdRef.current) profiler.noteCircuitPick(pickedAtMs);
       if (info.id !== trackIdRef.current) beginTrackLoad(browserStore(), info.id, Date.now());
       trackIdRef.current = info.id;
       setTrackId(info.id);

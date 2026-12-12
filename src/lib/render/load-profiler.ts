@@ -330,13 +330,19 @@ export function startLoadProfiler(): void {
   on();
 }
 
-/** A circuit picked while another is mounted: a new run, timed from `atMs` (TrackGate's select) */
+/**
+ * Another circuit is about to replace the mounted one (TrackGate's select, once the pick's circuit data is in and no
+ * later pick replaced it): a new run, timed from the pick at `atMs`. The long frames since the pick come with it: from
+ * the run before while it was still recording, else from the browser's buffer as far as it still holds them
+ */
 export function noteCircuitPick(atMs: number): void {
   if (!on()) return;
-  stopObserving();
   if (endTimer) window.clearTimeout(endTimer);
   endTimer = 0;
+  const before = run;
   run = newRun("circuit pick", atMs);
+  if (before && !before.complete) run.tasks = before.tasks.filter((task) => task.t >= atMs);
+  // Still running if the run before was recording; stopped (and started again here, buffered) if it had ended
   observe();
 }
 
