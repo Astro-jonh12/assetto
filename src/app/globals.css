@@ -269,9 +269,10 @@ html:lang(ar) * {
   --z-lc-overlay: 40; /* in-session panels: seat panel, replay bar */
   --z-lc-shell: 40; /* the screens the rest opens over: title menu, pause menu, showroom */
   --z-lc-prompt: 45; /* one-time prompts and hints over the shell: pairing, seat, stall, triple screens */
-  --z-lc-menu: 50; /* screens opened from the shell: Settings, setup, career, the HUD layout editor */
+  --z-lc-menu: 50; /* screens opened from the shell: Settings, setup, career, the HUD layout editor, and the compile
+                     cover a choice there brings up ("Preparing the lights"), over them by page order */
   --z-lc-results: 60; /* podium, the pre-race show, status over a race (now playing, a car rule) */
-  --z-lc-loading: 70; /* the loading screen, a compile in progress ("Preparing the lights") */
+  --z-lc-loading: 70; /* the loading screen */
   --z-lc-broadcast: 75; /* a broadcast feed's own graphics (its card between races), over everything the game draws */
   --z-lc-notice: 80; /* dialogs and errors that must sit over everything */
 

@@ -110,9 +110,9 @@ Layers, lowest to highest (`--z-lc-*`, written `z-(--z-lc-menu)` or taken from `
 | `overlay` | 40 | The seat panel, the replay bar |
 | `shell` | 40 | The title menu, pause menu and showroom |
 | `prompt` | 45 | Pairing, seat, stall and triple screen prompts, the sound hint |
-| `menu` | 50 | Settings, setup, career, the HUD layout editor |
+| `menu` | 50 | Settings, setup, career, the HUD layout editor, and the compile cover a choice there brings up |
 | `results` | 60 | The podium, the pre-race show, now playing, the car rule notice |
-| `loading` | 70 | The loading screen, a compile in progress |
+| `loading` | 70 | The loading screen |
 | `broadcast` | 75 | A broadcast feed's card between races |
 | `notice` | 80 | Dialogs and errors that must sit over everything |
 

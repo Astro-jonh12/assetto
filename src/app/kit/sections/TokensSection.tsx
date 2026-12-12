@@ -49,9 +49,9 @@ const Z_USE: Record<ZTier, string> = {
   overlay: "The seat panel, the replay bar",
   shell: "The title menu, pause menu and showroom",
   prompt: "Pairing, seat, stall and triple screen prompts, the sound hint",
-  menu: "Settings, setup, career, the HUD layout editor",
+  menu: "Settings, setup, career, the HUD layout editor, the compile cover",
   results: "The podium, the pre-race show, now playing, the car rule notice",
-  loading: "The loading screen, a compile in progress",
+  loading: "The loading screen",
   broadcast: "A broadcast feed's card between races",
   notice: "Dialogs and errors that must sit over everything",
 };
