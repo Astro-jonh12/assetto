@@ -121,7 +121,7 @@ export function LeaderboardRow({
       </span>
       {change !== undefined ? <PositionChange change={change} className="shrink-0" /> : null}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cx("truncate text-[15px] leading-tight font-semibold", player ? "text-lc-chalk" : "text-lc-fog")}>{name}</span>
+        <span className={cx("truncate text-lc-ui leading-tight font-semibold", player ? "text-lc-chalk" : "text-lc-fog")}>{name}</span>
         {detail ? <span className="truncate text-lc-caption leading-snug text-lc-slate">{detail}</span> : null}
       </span>
       {time !== undefined ? (
@@ -145,6 +145,7 @@ export interface MedalBadgeProps {
   className?: string;
 }
 
+// ui-allow: text-arbitrary a medal's place is a display numeral sized to its disc; the text roles stop at 14 px
 const MEDAL_SIZE = { sm: "size-6 text-lc-micro", md: "size-8 text-lc-ui-sm", lg: "size-12 text-[18px]" } as const;
 
 /**
@@ -216,7 +217,7 @@ export function AchievementTile({ icon, title, description, unlocked, progress, 
         <Icon name={unlocked ? icon : "locked"} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={cx("text-[15px] leading-tight font-semibold", unlocked ? "text-lc-chalk" : "text-lc-fog")}>
+        <span className={cx("text-lc-ui leading-tight font-semibold", unlocked ? "text-lc-chalk" : "text-lc-fog")}>
           {title}
           {unlocked ? null : <span className="sr-only">, {tx("locked")}</span>}
         </span>
@@ -264,6 +265,7 @@ export function StreakTile({ value, label, history, detail, className }: StreakT
   return (
     <div className={cx("flex min-w-0 flex-col gap-2 rounded-lc-tile border-[1.5px] border-lc-line p-3.5 inset-shadow-lc-edge", className)}>
       <span className="flex items-baseline gap-2.5">
+        {/* ui-allow: text-arbitrary the streak's count is a display numeral, as a results screen's; the text roles stop at 14 px */}
         <CountingNumber value={value} from={0} duration="scene" className="lc-disp text-[36px] leading-none text-lc-chalk" />
         <span className="text-lc-ui-sm font-semibold text-lc-fog">{label}</span>
       </span>

@@ -1742,7 +1742,9 @@ html[data-bmc-code] #bmc-iframe {
   --radius-lc-row: 12px;
   --radius-lc-nub: 8px;
   --radius-lc-action: 8px;
-  --radius-lc-pill: 7px;
+  /* Its round corners follow the round groove it sits in (4 px inside a 44 to 48 px track), so nothing pokes past the
+     groove's end; not 9999px, which would scale the cut corners away with it */
+  --radius-lc-pill: 18px;
   --radius-lc-track: 9999px;
   --radius-lc-cap: 9999px;
   --radius-lc-knob: 9999px;
@@ -1827,12 +1829,13 @@ html[data-bmc-code] #bmc-iframe {
   }
 }
 
-/* B's rows read as a timing tower: a hairline between rows, in the gap, so nothing moves */
+/* B's rows read as a timing tower: a hairline above every row after the first, in the gap, so nothing moves (also
+   past a disclosure or a note between two rows) */
 @scope ([data-shape="b"]) to ([data-shape], .lc-safe-frame) {
   [data-setting-row] {
     position: relative;
   }
-  [data-setting-row] + [data-setting-row]::before {
+  [data-setting-row] ~ [data-setting-row]::before {
     content: "";
     position: absolute;
     inset-inline: 8px;
