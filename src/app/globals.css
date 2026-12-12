@@ -1148,6 +1148,7 @@ body {
 }
 .lc-show-cut {
   opacity: 0;
+  /* ui-allow: off-token-duration the pre-race show's cuts are timed to the camera, not to the scale */
   animation: lc-show-cut 400ms cubic-bezier(0.32, 0, 0.18, 1) forwards;
 }
 @keyframes lc-show-cut-light {
@@ -1165,6 +1166,7 @@ body {
 }
 .lc-show-cut-light {
   opacity: 0;
+  /* ui-allow: off-token-duration the pre-race show's cuts are timed to the camera, not to the scale */
   animation: lc-show-cut-light 320ms cubic-bezier(0.32, 0, 0.18, 1) forwards;
 }
 /* Emerge cleanly out of black right after the wheel-hub dive */
@@ -1192,6 +1194,7 @@ body {
   }
 }
 .lc-show-tyres-out {
+  /* ui-allow: off-token-duration the pre-race show's cuts are timed to the camera, not to the scale */
   animation: lc-show-tyres-out 380ms ease-in forwards;
 }
 @keyframes lc-show-dive {
@@ -1311,6 +1314,7 @@ body {
   }
 }
 .lc-cast-out {
+  /* ui-allow: off-token-duration the broadcast card leaves in step with CARD_OUT_MS in RaceBroadcast.tsx */
   animation: lc-cast-out 340ms ease-in forwards;
 }
 @media (prefers-reduced-motion: reduce) {
