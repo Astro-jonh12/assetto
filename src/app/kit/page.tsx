@@ -4,6 +4,9 @@ import { LibreCorsaLogo } from "@/components/ui/LibreCorsaLogo";
 import { CoreSection } from "./sections/CoreSection";
 import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
+import { PolishSection } from "./sections/PolishSection";
+import { ShapeSwitcher } from "./sections/ShapeSwitcher";
+import { ShapesSection } from "./sections/ShapesSection";
 import { SymbolsSection } from "./sections/SymbolsSection";
 import { TokensSection } from "./sections/TokensSection";
 
@@ -13,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 const SECTIONS = [
+  { id: "shapes", label: "Shapes and the cursor" },
+  { id: "polish", label: "Motion and feedback" },
   { id: "controls", label: "Controls" },
   { id: "layers", label: "Motion and layers" },
   { id: "symbols", label: "Symbols and badges" },
@@ -40,9 +45,16 @@ export default function KitPage() {
               </a>
             ))}
           </nav>
+          <ShapeSwitcher />
         </div>
       </header>
       <main className="mx-auto flex max-w-[1320px] flex-col gap-20 px-[max(1.5rem,env(safe-area-inset-left))] pt-10 pb-24">
+        <section id="shapes" className="scroll-mt-28">
+          <ShapesSection />
+        </section>
+        <section id="polish" className="scroll-mt-28">
+          <PolishSection />
+        </section>
         <section id="controls" className="scroll-mt-20">
           <CoreSection />
         </section>
