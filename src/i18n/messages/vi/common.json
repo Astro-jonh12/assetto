@@ -50,6 +50,14 @@
     "position": "Vị trí {position}",
     "qualityDescription": ": {description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, other {Tăng # bậc}}",
+    "placesLost": "{places, plural, other {Giảm # bậc}}",
+    "placesHeld": "Không đổi",
+    "medal": "{place, select, 1 {Huy chương vàng} 2 {Huy chương bạc} other {Huy chương đồng}}",
+    "locked": "Đã khóa",
+    "progress": "{done}/{total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {Ngang bằng} faster {Nhanh hơn {seconds} giây} other {Chậm hơn {seconds} giây}}{best, select, yes {, tốt nhất} other {}}",
     "best": "Tốt nhất"

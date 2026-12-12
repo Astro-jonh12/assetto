@@ -50,6 +50,14 @@
     "position": "第 {position} 名",
     "qualityDescription": "：{description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, other {上升 # 位}}",
+    "placesLost": "{places, plural, other {下降 # 位}}",
+    "placesHeld": "名次不變",
+    "medal": "{place, select, 1 {金牌} 2 {銀牌} other {銅牌}}",
+    "locked": "未解鎖",
+    "progress": "{done}/{total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {持平} faster {快 {seconds} 秒} other {慢 {seconds} 秒}}{best, select, yes {，最佳} other {}}",
     "best": "最佳"

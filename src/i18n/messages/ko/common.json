@@ -50,6 +50,14 @@
     "position": "{position}위",
     "qualityDescription": ": {description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, other {#계단 상승}}",
+    "placesLost": "{places, plural, other {#계단 하락}}",
+    "placesHeld": "변동 없음",
+    "medal": "{place, select, 1 {금메달} 2 {은메달} other {동메달}}",
+    "locked": "잠김",
+    "progress": "{done}/{total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {동일} faster {{seconds}초 빠름} other {{seconds}초 느림}}{best, select, yes {, 최고 기록} other {}}",
     "best": "최고"

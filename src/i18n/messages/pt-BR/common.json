@@ -50,6 +50,14 @@
     "position": "Posição {position}",
     "qualityDescription": ": {description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, one {# posição ganha} other {# posições ganhas}}",
+    "placesLost": "{places, plural, one {# posição perdida} other {# posições perdidas}}",
+    "placesHeld": "Sem mudança",
+    "medal": "{place, select, 1 {Medalha de ouro} 2 {Medalha de prata} other {Medalha de bronze}}",
+    "locked": "Bloqueado",
+    "progress": "{done} de {total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {Igual} faster {{seconds} segundos mais rápido} other {{seconds} segundos mais lento}}{best, select, yes {, melhor} other {}}",
     "best": "Melhor"

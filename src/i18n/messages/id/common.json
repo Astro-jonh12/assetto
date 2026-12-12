@@ -50,6 +50,14 @@
     "position": "Posisi {position}",
     "qualityDescription": ": {description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, other {Naik # posisi}}",
+    "placesLost": "{places, plural, other {Turun # posisi}}",
+    "placesHeld": "Tidak berubah",
+    "medal": "{place, select, 1 {Medali emas} 2 {Medali perak} other {Medali perunggu}}",
+    "locked": "Terkunci",
+    "progress": "{done} dari {total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {Sama} faster {{seconds} detik lebih cepat} other {{seconds} detik lebih lambat}}{best, select, yes {, terbaik} other {}}",
     "best": "Terbaik"

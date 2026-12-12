@@ -46,3 +46,32 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Skeleton, SkeletonText, type SkeletonProps } from "./Skeleton";
 export { Meter, type MeterProps } from "./Meter";
 export * from "./styles";
+
+// ---- Kit polish: motion primitives, standings, the shape directions (docs/DESIGN.md §4, §10) ----
+export { CountingNumber, RollingText, type CountingNumberProps, type RollingTextProps } from "./NumberMotion";
+export {
+  AchievementTile,
+  LeaderboardRow,
+  MedalBadge,
+  PositionChange,
+  Stagger,
+  StreakTile,
+  type AchievementTileProps,
+  type LeaderboardRowProps,
+  type MedalBadgeProps,
+  type Podium,
+  type PositionChangeProps,
+  type StaggerProps,
+  type StreakTileProps,
+} from "./Standings";
+export { useSlidingIndicator } from "./sliding-indicator";
+export { useChangedSinceMount } from "./use-changed";
+export {
+  SHAPE_DIRECTIONS,
+  cornerShapeSupported,
+  currentShape,
+  setCornerFallback,
+  setShape,
+  type ShapeDirection,
+} from "./shape";
+// ---- end of kit polish ----

@@ -50,6 +50,14 @@
     "position": "Pozisyon {position}",
     "qualityDescription": ": {description}"
   },
+  "standings": {
+    "placesGained": "{places, plural, other {# sıra kazanıldı}}",
+    "placesLost": "{places, plural, other {# sıra kaybedildi}}",
+    "placesHeld": "Değişmedi",
+    "medal": "{place, select, 1 {Altın madalya} 2 {Gümüş madalya} other {Bronz madalya}}",
+    "locked": "Kilitli",
+    "progress": "{done}/{total}"
+  },
   "delta": {
     "spoken": "{trend, select, level {Eşit} faster {{seconds} saniye daha hızlı} other {{seconds} saniye daha yavaş}}{best, select, yes {, en iyi} other {}}",
     "best": "En iyi"
