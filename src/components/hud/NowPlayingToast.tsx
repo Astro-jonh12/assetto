@@ -3,11 +3,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NowPlaying } from "@/lib/audio/bgm-controller";
 import { Icon } from "@/components/ui/icons/Icon";
+import { DURATION_MS } from "@/components/ui/styles";
 import { uiFrame } from "@/lib/display/ui-frame";
 
 /** How long each track's card stays, and its slide out at the end (ms) */
 const SHOW_MS = 4000;
-const LEAVE_MS = 220;
+/** As long as lc-np-out, so the card has left before it unmounts */
+const LEAVE_MS = DURATION_MS.base;
 /** How often the card looks again for a clear spot while it shows (a screen opened under it) */
 const RECHECK_MS = 400;
 /** Its least margin from the screen's edges (px); a notch or home indicator's safe area can make it more */

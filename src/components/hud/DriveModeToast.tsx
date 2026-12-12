@@ -3,10 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import { Icon } from "@/components/ui/icons/Icon";
+import { DURATION_MS } from "@/components/ui/styles";
 import { HUD_GLASS } from "./hud-format";
 
 const SHOW_MS = 1800;
-const LEAVE_MS = 220;
+/** As long as lc-np-out, so the card has left before it unmounts */
+const LEAVE_MS = DURATION_MS.base;
 
 export interface DriveModeToastProps {
   /** The car's drive modes (`LiveTunerState.driveModes`), as its maker named them; none on a car without */

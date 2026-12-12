@@ -5,11 +5,13 @@ import { useTranslations } from "use-intl/react";
 import type { CameraMode } from "@/types/f1";
 import { CAMERA_MODES } from "@/lib/render/camera-modes";
 import { Icon } from "@/components/ui/icons/Icon";
+import { DURATION_MS } from "@/components/ui/styles";
 import { HUD_GLASS } from "./hud-format";
 
 const SHOW_MS = 2200;
 const FREE_SHOW_MS = 4600;
-const LEAVE_MS = 220;
+/** As long as lc-np-out, so the card has left before it unmounts */
+const LEAVE_MS = DURATION_MS.base;
 
 export interface CameraToastProps {
   cameraMode: CameraMode;
