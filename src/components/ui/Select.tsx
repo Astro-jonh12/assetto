@@ -113,7 +113,7 @@ export function Select<T extends string>({
           }
         }}
         className={cx(
-          "group inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-full text-start",
+          "group inline-flex max-w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lc-action text-start",
           compact ? "h-8 w-auto pe-2 ps-3" : "h-10 w-48 pe-3 ps-4 pointer-coarse:h-11 phone:w-full",
           "bg-lc-titanium text-lc-chalk inset-ring inset-ring-lc-line hover:bg-lc-line hover:inset-ring-lc-keyline",
           open ? "bg-lc-line inset-ring-lc-keyline" : undefined,

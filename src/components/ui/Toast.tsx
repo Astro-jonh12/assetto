@@ -31,7 +31,7 @@ export function Toast({ tone = "neutral", icon, children, action, className }: T
   return (
     <div
       className={cx(
-        "lc-toast-in pointer-events-auto flex min-h-11 max-w-full items-center gap-2.5 rounded-full bg-lc-carbon/95 py-1.5 ps-3.5 shadow-lc-pop",
+        "lc-toast-in pointer-events-auto flex min-h-11 max-w-full items-center gap-2.5 rounded-lc-action bg-lc-carbon/95 py-1.5 ps-3.5 shadow-lc-pop",
         action ? "pe-1.5" : "pe-5",
         TONE_HAIRLINE[tone],
         className,

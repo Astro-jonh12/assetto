@@ -50,7 +50,7 @@ export function PositionChange({ change, className }: PositionChangeProps) {
       role="img"
       aria-label={label}
       className={cx(
-        "lc-data inline-flex min-w-8 items-center justify-center gap-0.5 text-[12px] leading-none",
+        "lc-data inline-flex min-w-8 items-center justify-center gap-0.5 text-lc-caption leading-none",
         change > 0 ? "text-lc-gain" : change < 0 ? "text-lc-loss" : "text-lc-slate",
         moved ? "lc-pop-spring" : undefined,
         className,
@@ -113,7 +113,7 @@ export function LeaderboardRow({
         aria-label={tx("position", { position: String(position) })}
         role="img"
         className={cx(
-          "lc-data inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-lc-nub px-1 text-[14px] leading-none [--lc-cut:5px]",
+          "lc-data inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-lc-nub px-1 text-lc-ui leading-none [--lc-cut:5px]",
           player ? "bg-lc-volt text-lc-void" : "text-lc-chalk",
         )}
       >
@@ -125,11 +125,11 @@ export function LeaderboardRow({
         {detail ? <span className="truncate text-lc-caption leading-snug text-lc-slate">{detail}</span> : null}
       </span>
       {time !== undefined ? (
-        <span className={cx("lc-data shrink-0 text-end text-[14px] leading-none", fastest ? "text-lc-best-ink" : "text-lc-chalk")}>
+        <span className={cx("lc-data shrink-0 text-end text-lc-ui leading-none", fastest ? "text-lc-best-ink" : "text-lc-chalk")}>
           {time}
         </span>
       ) : null}
-      {gap !== undefined ? <span className="lc-data w-16 shrink-0 text-end text-[12px] leading-none text-lc-slate">{gap}</span> : null}
+      {gap !== undefined ? <span className="lc-data w-16 shrink-0 text-end text-lc-caption leading-none text-lc-slate">{gap}</span> : null}
     </Tag>
   );
 }
@@ -145,7 +145,7 @@ export interface MedalBadgeProps {
   className?: string;
 }
 
-const MEDAL_SIZE = { sm: "size-6 text-[11px]", md: "size-8 text-[13px]", lg: "size-12 text-[18px]" } as const;
+const MEDAL_SIZE = { sm: "size-6 text-lc-micro", md: "size-8 text-lc-ui-sm", lg: "size-12 text-[18px]" } as const;
 
 /**
  * A podium medal: the place on a disc of its metal (gold, silver, bronze), with a lit rim. Locked, it is an empty
@@ -230,7 +230,7 @@ export function AchievementTile({ icon, title, description, unlocked, progress, 
                 style={{ transform: `translateX(${(share - 1) * 100}%)` }}
               />
             </span>
-            <span className="lc-data shrink-0 text-[12px] leading-none text-lc-fog">
+            <span className="lc-data shrink-0 text-lc-caption leading-none text-lc-fog">
               {/* The count rolls; the words are said once, whole */}
               <span aria-hidden>
                 <CountingNumber value={progress.done} decorative />/{progress.total}

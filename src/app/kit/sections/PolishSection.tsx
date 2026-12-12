@@ -256,7 +256,7 @@ export function PolishSection() {
 
       <Group
         title="Fills, arrivals, loading"
-        caption="A meter slides to its new reading on the house curve, never a spring (a reading must not overshoot), with a thin lit leading edge. A message rises a few pixels into place with a bar in its tone. Revealed rows come in one after another; the layout snaps open, so nothing below slides. A skeleton carries a faint sheen, moved on transform only and still under reduced motion."
+        caption="A meter slides to its new reading on the house curve, never a spring (a reading must not overshoot), with a thin lit leading edge. A message rises a few pixels into place. Revealed rows come in one after another; the layout snaps open, so nothing below slides. A skeleton carries a faint sheen, moved on transform only and still under reduced motion."
       >
         <div className="grid gap-4 lg:grid-cols-3">
           <Card title="Meters and switches" bodyClassName="gap-3">

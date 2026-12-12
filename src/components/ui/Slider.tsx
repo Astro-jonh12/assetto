@@ -146,7 +146,7 @@ export function Slider({
         >
           <span
             className={cx(
-              "lc-data rounded-lc-nub bg-lc-chalk px-1.5 py-0.5 text-[12px] leading-none whitespace-nowrap text-lc-void",
+              "lc-data rounded-lc-nub bg-lc-chalk px-1.5 py-0.5 text-lc-caption leading-none whitespace-nowrap text-lc-void",
               "translate-y-1 transition-[translate] duration-lc-fast ease-lc in-[.peer:active~*]:translate-y-0 motion-reduce:translate-y-0",
             )}
           >
