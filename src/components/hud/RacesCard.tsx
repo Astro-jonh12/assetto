@@ -227,7 +227,7 @@ export const RacesCard: React.FC<RacesCardProps> = ({
             <p className="lc-hint m-0">{tx(canJoin ? "gridRule" : "unavailable")}</p>
           )}
           {entry.state === "error" && entry.text ? (
-            <p role="alert" className="m-0 flex items-start gap-2 text-[13px] leading-snug font-medium text-lc-loss">
+            <p role="alert" className="m-0 flex items-start gap-2 text-lc-ui-sm leading-snug font-medium text-lc-loss">
               <Icon name="error" size="xs" className="mt-0.5" />
               {entry.text}
             </p>
@@ -286,7 +286,7 @@ const bold = (chunks: React.ReactNode) => <span className="font-semibold text-lc
 const SeatsLine: React.FC<{ split: number; count: number; seats: number }> = ({ split, count, seats }) => {
   const tx = useTranslations("hud.racesCard");
   return (
-    <p className="lc-mono m-0 text-[13px] leading-snug text-lc-fog" aria-live="polite">
+    <p className="lc-mono m-0 text-lc-ui-sm leading-snug text-lc-fog" aria-live="polite">
       {split > 1 ? tx.rich("inSplit", { split, count, seats, b: bold }) : tx.rich("seatsTaken", { count, seats, b: bold })}
     </p>
   );
@@ -298,7 +298,7 @@ const OpenSplitLine: React.FC<{ waiting: RaceWaiting; seats: number }> = ({ wait
   const splits = w.splits && w.splits.length > 0 ? w.splits : [w.waiting];
   const open = splits.length;
   return (
-    <p className="lc-mono m-0 text-[13px] leading-snug text-lc-fog">
+    <p className="lc-mono m-0 text-lc-ui-sm leading-snug text-lc-fog">
       {open > 1
         ? tx.rich("splitOpen", { full: open - 1, split: open, count: splits[open - 1], seats, b: bold })
         : tx.rich("seatsTaken", { count: splits[0], seats, b: bold })}
@@ -318,7 +318,7 @@ const WaitingLine: React.FC<{ waiting: RaceWaiting }> = ({ waiting: w }) => {
     b: (chunks: React.ReactNode) => <span className="font-semibold text-lc-chalk">{chunks}</span>,
   };
   return (
-    <p className="m-0 flex items-center gap-2.5 text-[14px] leading-snug" aria-live="polite">
+    <p className="m-0 flex items-center gap-2.5 text-lc-ui leading-snug" aria-live="polite">
       <StatusDot tone={w.waiting > 0 ? "good" : "neutral"} />
       {w.waiting === 0 ? (
         <span className="text-lc-slate">{tx("nobodyWaiting")}</span>

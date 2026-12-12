@@ -687,7 +687,7 @@ export const BadgeLegend: React.FC<BadgeLegendProps> = ({ badges, context, class
               );
             })}
           </span>
-          <span className="text-[12px] leading-none text-lc-fog">{t("board.driverBadges.legend.weekly", { medals: weeklyGroup(weekly) })}</span>
+          <span className="text-lc-caption leading-none text-lc-fog">{t("board.driverBadges.legend.weekly", { medals: weeklyGroup(weekly) })}</span>
         </li>
       ) : null}
       {others.map((type) => {
@@ -702,7 +702,7 @@ export const BadgeLegend: React.FC<BadgeLegendProps> = ({ badges, context, class
                 {short ? <bdi>{short}</bdi> : null}
               </Badge>
             </span>
-            <span className="text-[12px] leading-none text-lc-fog">{t(MEANING[type])}</span>
+            <span className="text-lc-caption leading-none text-lc-fog">{t(MEANING[type])}</span>
           </li>
         );
       })}

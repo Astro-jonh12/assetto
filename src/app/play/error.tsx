@@ -26,7 +26,7 @@ export default function ErrorBoundary({
 
         {error.message ? (
           <Well className="max-w-[600px] px-4 py-3.5">
-            <p className="lc-mono m-0 text-[12px] leading-[1.6] break-words whitespace-pre-wrap text-lc-slate" aria-label={t("detail")}>
+            <p className="lc-mono m-0 text-lc-caption leading-[1.6] break-words whitespace-pre-wrap text-lc-slate" aria-label={t("detail")}>
               {error.message}
             </p>
           </Well>

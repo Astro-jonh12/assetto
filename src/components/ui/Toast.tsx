@@ -40,7 +40,7 @@ export function Toast({ tone = "neutral", icon, children, action, className }: T
       <span aria-hidden className={cx("inline-flex shrink-0", TONE_TEXT[tone])}>
         {icon ?? TONE_ICON[tone]}
       </span>
-      <span className="min-w-0 text-[14px] leading-snug font-semibold text-lc-chalk">{children}</span>
+      <span className="min-w-0 text-lc-ui leading-snug font-semibold text-lc-chalk">{children}</span>
       {action ? <span className="ms-1 inline-flex shrink-0">{action}</span> : null}
     </div>
   );

@@ -25,7 +25,7 @@ export const StatusPill: React.FC<{ children: React.ReactNode; tone?: "live" | "
 
 /** Body copy under a control */
 export const Hint: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = "" }) => (
-  <p className={`m-0 text-[12px] leading-[1.45] text-lc-slate ${className}`}>{children}</p>
+  <p className={`m-0 text-lc-caption leading-[1.45] text-lc-slate ${className}`}>{children}</p>
 );
 
 /**

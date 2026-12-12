@@ -54,7 +54,7 @@ export function Meter({ label, value, tone = "good", detail, labelClassName = "w
     return (
       <div {...aria} className={cx("flex min-w-0 flex-col gap-1.5", className)}>
         <span aria-hidden className="flex min-w-0 items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate text-[14px] leading-tight font-medium text-lc-chalk">{label}</span>
+          <span className="min-w-0 truncate text-lc-ui leading-tight font-medium text-lc-chalk">{label}</span>
           <span className="lc-data shrink-0 text-[12px] text-lc-fog">{text}</span>
         </span>
         {track}

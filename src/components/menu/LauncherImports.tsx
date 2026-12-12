@@ -213,7 +213,7 @@ const JobLog: React.FC<{ tx: Tx; job: LauncherJob }> = ({ tx, job }) => {
   return (
     <Disclosure moreLabel={tx("details")} lessLabel={tx("hideDetails")}>
       <pre
-        className="lc-mono m-0 max-h-72 overflow-auto rounded-lc-row bg-black/30 p-3 text-[12px] leading-snug whitespace-pre-wrap text-lc-fog"
+        className="lc-mono m-0 max-h-72 overflow-auto rounded-lc-row bg-black/30 p-3 text-lc-caption leading-snug whitespace-pre-wrap text-lc-fog"
         aria-label={tx("logLabel")}
       >
         {earlier > 0 ? `${tx("logEarlier", { count: earlier })}\n` : ""}

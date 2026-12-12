@@ -347,7 +347,7 @@ const RaceResultsView: React.FC<RaceResultsProps> = ({ race, trackName, onClose,
                               <span className={`lc-mono text-[13px] font-bold ${timeTone(r, final)}`}><bdi>{timeOrGap(r, final)}</bdi></span>
                             </span>
                             {rowReason ? (
-                              <span className="text-[11px] leading-tight text-lc-fog" title={rowReason}>
+                              <span className="text-lc-micro leading-tight text-lc-fog" title={rowReason}>
                                 {rowReason}
                               </span>
                             ) : null}

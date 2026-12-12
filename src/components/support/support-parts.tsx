@@ -236,7 +236,7 @@ export function SupporterCodeBox({ className }: { className?: string }) {
   return (
     <div className={cx("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-center gap-2.5 self-start rounded-lc-nub border border-lc-line bg-lc-well/60 px-3 py-2">
-        <span className="lc-body text-[14px] font-semibold text-lc-chalk">Your driver name</span>
+        <span className="lc-body font-semibold text-lc-chalk">Your driver name</span>
         <Badge tone={{ color: "green" }} variant="soft" size="sm" icon="support">
           Supporter
         </Badge>

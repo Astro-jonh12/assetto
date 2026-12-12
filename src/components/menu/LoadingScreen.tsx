@@ -87,7 +87,7 @@ const MakersLines: React.FC<{ trackId: string; trackName: string; carId: CarId }
   const anySupport = !store && lines.some((l) => l.maker.support);
   return (
     <div className="flex flex-col gap-2 border-t border-lc-line pt-3.5 short:pt-2.5">
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[14px] leading-snug text-lc-slate short:text-[12px]">
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-lc-ui leading-snug text-lc-slate short:text-lc-caption">
         {lines.map((l) => (
           <li key={l.key}>
             {l.text}
@@ -108,7 +108,7 @@ const MakersLines: React.FC<{ trackId: string; trackName: string; carId: CarId }
         ))}
       </ul>
       {anySupport ? (
-        <p className="m-0 flex items-start gap-1.5 text-[13px] leading-snug text-lc-fog short:hidden">
+        <p className="m-0 flex items-start gap-1.5 text-lc-ui-sm leading-snug text-lc-fog short:hidden">
           <Icon name="support" className="mt-px shrink-0 text-lc-volt" />
           {tx("donateHint")}
         </p>
@@ -337,7 +337,7 @@ export const LoadingScreen: React.FC<{
               />
               <LiveRegion politeness="assertive" className={progress.anyFailed ? undefined : "-mt-2.5"}>
                 {progress.anyFailed ? (
-                  <p className="m-0 flex items-start gap-2 text-[13px] leading-snug text-lc-caution">
+                  <p className="m-0 flex items-start gap-2 text-lc-ui-sm leading-snug text-lc-caution">
                     <Icon name="warning" className="mt-px" />
                     {/* A build that can't open the sealed hosted models at all (no key, an older build) says so; one damaged file doesn't */}
                     {sealedContentProblem() && sealedContentProblem() !== "damaged" ? tx("contentLocked") : tx("assetsFailed")}
@@ -346,11 +346,11 @@ export const LoadingScreen: React.FC<{
               </LiveRegion>
               {/* The graphics being prepared for this GPU, past a moment: what the wait is, and that it is shorter next time */}
               <LiveRegion politeness="polite" className={graphicsNote && preparing ? undefined : "-mt-2.5"}>
-                {graphicsNote && preparing ? <p className="m-0 text-[13px] leading-snug text-lc-fog">{tx("preparingGraphicsNote")}</p> : null}
+                {graphicsNote && preparing ? <p className="m-0 text-lc-ui-sm leading-snug text-lc-fog">{tx("preparingGraphicsNote")}</p> : null}
               </LiveRegion>
               {/* The shaders step running long without parallel compile (Firefox): said once, quietly */}
               <LiveRegion politeness="polite" className={progress.hint === "slowShaders" && !ready ? undefined : "-mt-2.5"}>
-                {progress.hint === "slowShaders" && !ready ? <p className="m-0 text-[13px] leading-snug text-lc-fog">{tx("slowShaders")}</p> : null}
+                {progress.hint === "slowShaders" && !ready ? <p className="m-0 text-lc-ui-sm leading-snug text-lc-fog">{tx("slowShaders")}</p> : null}
               </LiveRegion>
             </div>
 

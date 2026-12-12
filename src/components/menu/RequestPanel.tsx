@@ -170,7 +170,7 @@ const FieldSelect: React.FC<{
 
 /** A problem with the request, said in the loss colour on the form itself */
 const Problem: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="m-0 flex items-start gap-2 text-[13px] leading-snug font-medium text-lc-loss">
+  <p className="m-0 flex items-start gap-2 text-lc-ui-sm leading-snug font-medium text-lc-loss">
     <Icon name="error" size="xs" className="mt-0.5" />
     <span>{children}</span>
   </p>
@@ -423,7 +423,7 @@ const AddedRow: React.FC<{ label: string; value: string; locked?: boolean; on: b
     </>
   );
   const tx = useTranslations("menu.feedback");
-  const grid = "grid grid-cols-[84px_minmax(0,1fr)_16px] items-start gap-x-3 py-1 text-start text-[13px] leading-snug";
+  const grid = "grid grid-cols-[84px_minmax(0,1fr)_16px] items-start gap-x-3 py-1 text-start text-lc-ui-sm leading-snug";
   if (locked)
     // Sent like a ticked line, but it can't be left out: a lock where the others have their tick or dash
     return (
@@ -724,7 +724,7 @@ export const RequestPanel: React.FC<{
             </ul>
             {logShown ? (
               <Disclosure moreLabel={tx("showLog")} lessLabel={tx("hideLog")}>
-                <pre className="lc-mono m-0 max-h-48 overflow-auto rounded-lc-row bg-lc-well p-2.5 text-[11px] leading-relaxed whitespace-pre-wrap text-lc-fog">
+                <pre className="lc-mono m-0 max-h-48 overflow-auto rounded-lc-row bg-lc-well p-2.5 text-lc-micro leading-relaxed whitespace-pre-wrap text-lc-fog">
                   {errorLogText(LOG_STEPS[0], log)}
                 </pre>
               </Disclosure>
@@ -979,7 +979,7 @@ export const RequestPanel: React.FC<{
               options={permissionOptions(tx)}
             />
             {showPermCaution && !permCheck.ok ? (
-              <p className="m-0 flex items-start gap-2 text-[13px] leading-snug font-medium text-lc-caution">
+              <p className="m-0 flex items-start gap-2 text-lc-ui-sm leading-snug font-medium text-lc-caution">
                 <Icon name="warning" size="xs" className="mt-0.5" />
                 {permCheck.problem === "proof"
                   ? tx("rippedNeedProof")

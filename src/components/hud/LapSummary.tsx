@@ -602,7 +602,7 @@ const ToastNote: React.FC<{ text: string; end?: boolean }> = ({ text, end = fals
         role="status"
         tone="caution"
         cut="sm"
-        className={`mt-1.5 ms-auto flex w-fit max-w-full items-center gap-1.5 px-3 py-1 text-[12px] leading-snug font-medium ${centre}`}
+        className={`mt-1.5 ms-auto flex w-fit max-w-full items-center gap-1.5 px-3 py-1 text-lc-caption leading-snug font-medium ${centre}`}
       >
         <Icon name="offline" size="xs" className="shrink-0" />
         {text}
@@ -612,7 +612,7 @@ const ToastNote: React.FC<{ text: string; end?: boolean }> = ({ text, end = fals
   return (
     <p
       role="status"
-      className={`mt-1.5 ms-auto flex w-fit max-w-full items-center gap-1.5 rounded-lc-row border border-white/10 bg-lc-void/84 px-3 py-1 text-[12px] leading-snug font-medium text-lc-amber shadow-lc-pop backdrop-blur-[8px] in-data-[phone-hud]:backdrop-blur-none ${HUD_GLASS_FLAT} ${centre}`}
+      className={`mt-1.5 ms-auto flex w-fit max-w-full items-center gap-1.5 rounded-lc-row border border-white/10 bg-lc-void/84 px-3 py-1 text-lc-caption leading-snug font-medium text-lc-amber shadow-lc-pop backdrop-blur-[8px] in-data-[phone-hud]:backdrop-blur-none ${HUD_GLASS_FLAT} ${centre}`}
     >
       <Icon name="offline" size="xs" className="shrink-0" />
       {text}
@@ -638,7 +638,7 @@ const SignInNote: React.FC<{ place: "toast" | "card"; end?: boolean; tappable?: 
   // Drawn under the HUD, which re-renders every frame: the words are read once per language
   const words = useMemo(() => ({ hint: tx("signInHint"), signIn: tx("signIn") }), [tx]);
   // One row: the words wrap beside the button, which stays in view at the row's end
-  const row = "flex items-center gap-2 text-[12px] leading-snug";
+  const row = "flex items-center gap-2 text-lc-caption leading-snug";
   const text = <span className="min-w-0 text-balance">{words.hint}</span>;
   if (skin !== null) {
     const button = (
@@ -688,7 +688,7 @@ const Stat: React.FC<{ value: React.ReactNode; label: string; className?: string
     return (
       <div className={`flex min-w-0 flex-col gap-0.5 px-3 py-2.5 short:py-2 ${skinCss.deepBox} ${className}`}>
         <span className={`lc-mono truncate text-[18px] leading-tight font-bold ${skinCss.readout} ${skinCss.ink}`}>{value}</span>
-        <span className={`text-[12px] leading-tight text-balance ${skinCss.inkDim}`}>{label}</span>
+        <span className={`text-lc-caption leading-tight text-balance ${skinCss.inkDim}`}>{label}</span>
       </div>
     );
   }
@@ -864,7 +864,7 @@ const LapCard: React.FC<
                 <span className={`lc-mono text-[18px] leading-tight font-bold ${skinCss.readout}`} style={{ color: mark.color }}>
                   {formatSectorTime(t)}
                 </span>
-                <span className={`text-[11px] leading-tight break-words ${skinCss.inkDim}`}>{words.sectors[idx]}</span>
+                <span className={`text-lc-micro leading-tight break-words ${skinCss.inkDim}`}>{words.sectors[idx]}</span>
               </div>
             );
           })}
@@ -930,12 +930,12 @@ const LapCard: React.FC<
         </div>
 
         {submitState === "error" && submitError ? (
-          <p role="alert" className={`-mt-1.5 flex items-start justify-end gap-1.5 text-end text-[12px] leading-snug font-medium ${skinCss.inkLoss}`}>
+          <p role="alert" className={`-mt-1.5 flex items-start justify-end gap-1.5 text-end text-lc-caption leading-snug font-medium ${skinCss.inkLoss}`}>
             <Icon name="error" size="xs" className="mt-px" />
             {submitError}
           </p>
         ) : submitState === "waiting" && submitError ? (
-          <p className={`-mt-1.5 flex items-start justify-end gap-1.5 text-end text-[12px] leading-snug font-medium ${skinCss.inkCaution}`}>
+          <p className={`-mt-1.5 flex items-start justify-end gap-1.5 text-end text-lc-caption leading-snug font-medium ${skinCss.inkCaution}`}>
             <Icon name="offline" size="xs" className="mt-px" />
             {submitError}
           </p>
@@ -1045,13 +1045,13 @@ const LapCard: React.FC<
         </Button>
       </div>
       {submitState === "error" && submitError ? (
-        <p role="alert" className="-mt-1.5 flex items-start justify-end gap-1.5 text-end text-[12px] leading-snug font-medium text-lc-loss">
+        <p role="alert" className="-mt-1.5 flex items-start justify-end gap-1.5 text-end text-lc-caption leading-snug font-medium text-lc-loss">
           <Icon name="error" size="xs" className="mt-px" />
           {submitError}
         </p>
       ) : submitState === "waiting" && submitError ? (
         // Not a refusal: the board didn't answer, and the lap goes up by itself once it does
-        <p className="-mt-1.5 flex items-start justify-end gap-1.5 text-end text-[12px] leading-snug font-medium text-lc-amber">
+        <p className="-mt-1.5 flex items-start justify-end gap-1.5 text-end text-lc-caption leading-snug font-medium text-lc-amber">
           <Icon name="offline" size="xs" className="mt-px" />
           {submitError}
         </p>
@@ -1099,7 +1099,7 @@ const DriverNameLine: React.FC<{ name: string; onBoard: boolean; onRename: (name
   if (!editing) {
     if (skin !== null) {
       return (
-        <p className={`-mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-end text-[12px] leading-snug ${skinCss.inkDim}`}>
+        <p className={`-mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-end text-lc-caption leading-snug ${skinCss.inkDim}`}>
           {words.driver}
           <SkinButton
             onClick={() => {
@@ -1115,7 +1115,7 @@ const DriverNameLine: React.FC<{ name: string; onBoard: boolean; onRename: (name
       );
     }
     return (
-      <p className="-mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-end text-[12px] leading-snug text-lc-slate">
+      <p className="-mt-1 flex flex-wrap items-center justify-end gap-x-1.5 text-end text-lc-caption leading-snug text-lc-slate">
         {words.driver}
         <Button
           size="sm"
@@ -1243,7 +1243,7 @@ const CornerChart: React.FC<{ corners: CornerStat[]; units: UnitSettings }> = ({
     <>
       <div className="flex items-baseline justify-between gap-3">
         {/* The heading may wrap to a second line so the picked corner's name keeps its room */}
-        <span id={titleId} className={`min-w-0 text-[13px] leading-tight font-semibold ${skin !== null ? skinCss.inkSoft : "text-lc-fog"}`}>
+        <span id={titleId} className={`min-w-0 text-lc-ui-sm leading-tight font-semibold ${skin !== null ? skinCss.inkSoft : "text-lc-fog"}`}>
           {words.title}
         </span>
         {cur && curDelta ? (

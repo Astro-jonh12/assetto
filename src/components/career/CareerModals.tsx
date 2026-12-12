@@ -849,7 +849,7 @@ export const CircuitPickerModal: React.FC<{
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[14px] leading-snug font-semibold text-lc-chalk">{info.name}</span>
+                  <span className="text-lc-ui leading-snug font-semibold text-lc-chalk">{info.name}</span>
                   <span className="lc-hint">{info.layout || info.country}</span>
                 </div>
                 {chosen ? (

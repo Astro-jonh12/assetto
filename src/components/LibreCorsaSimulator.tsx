@@ -4501,7 +4501,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         <p
           role="status"
           // Bottom centre, over the footer's row and clear of the pairing prompts under it
-          className="lc-ui-zoom pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-(--z-lc-prompt) mx-auto my-0 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 border border-lc-line bg-lc-carbon/95 px-3 py-1.5 text-[13px] leading-snug text-lc-fog"
+          className="lc-ui-zoom pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-(--z-lc-prompt) mx-auto my-0 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 border border-lc-line bg-lc-carbon/95 px-3 py-1.5 text-lc-ui-sm leading-snug text-lc-fog"
         >
           <Icon name="volume" className="shrink-0 text-lc-volt" />
           {tx("soundOnFirstInput")}
@@ -4565,7 +4565,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         >
           <div
             key={mpCarNotice.seq}
-            className="lc-toast-in flex items-center gap-2.5 rounded-lc-tile border border-lc-caution/40 bg-lc-carbon/95 px-4 py-2.5 text-[13px] leading-snug font-semibold text-lc-chalk shadow-lc-pop"
+            className="lc-toast-in flex items-center gap-2.5 rounded-lc-tile border border-lc-caution/40 bg-lc-carbon/95 px-4 py-2.5 text-lc-ui-sm leading-snug font-semibold text-lc-chalk shadow-lc-pop"
           >
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-lc-caution" />
             <span>{mpCarNotice.text}</span>

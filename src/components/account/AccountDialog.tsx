@@ -206,7 +206,7 @@ export function ErrorLine({
   return (
     <LiveRegion politeness="assertive" className={error ? className : emptyClassName}>
       {error ? (
-        <p className="m-0 flex items-start gap-1.5 text-[13px] leading-[1.4] font-medium text-lc-loss">
+        <p className="m-0 flex items-start gap-1.5 text-lc-ui-sm leading-[1.4] font-medium text-lc-loss">
           <Icon name="error" size="sm" className="mt-px" />
           <span>{accountWords(error)}</span>
         </p>
@@ -254,7 +254,7 @@ export function TickBox({
       >
         <Icon name="check" size="xs" />
       </span>
-      <span className="lc-row-label text-[15px]">{children}</span>
+      <span className="lc-row-label">{children}</span>
     </button>
   );
 }

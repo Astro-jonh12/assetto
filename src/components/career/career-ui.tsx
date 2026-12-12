@@ -391,7 +391,7 @@ export const ObjectiveRow: React.FC<{
     >
       {/* The badge keeps its words on one line and goes under a title it would squeeze below 10 rem */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className={cx("min-w-0 flex-[1_1_10rem] text-[13px] leading-snug font-medium", prog.done ? "text-lc-chalk" : "text-lc-fog")}>
+        <span className={cx("min-w-0 flex-[1_1_10rem] text-lc-ui-sm leading-snug font-medium", prog.done ? "text-lc-chalk" : "text-lc-fog")}>
           {title}
         </span>
         <span className="inline-flex shrink-0 whitespace-nowrap">{statusBadge}</span>
@@ -558,7 +558,7 @@ export const StandingsTable: React.FC<{
                 ) : null}
                 <span
                   className={cx(
-                    "min-w-0 text-[14px] leading-tight font-semibold",
+                    "min-w-0 text-lc-ui leading-tight font-semibold",
                     compact ? "break-words phone:hidden" : "truncate",
                     driver.isPlayer ? "text-lc-void" : "text-lc-chalk",
                   )}

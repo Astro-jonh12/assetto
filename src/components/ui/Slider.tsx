@@ -126,7 +126,7 @@ export function Slider({
           <span
             aria-hidden
             className={cx(
-              "lc-mono pointer-events-none absolute bottom-0 -translate-x-1/2 text-[11px] leading-none font-semibold whitespace-nowrap text-lc-slate",
+              "lc-mono pointer-events-none absolute bottom-0 -translate-x-1/2 text-lc-micro leading-none font-semibold whitespace-nowrap text-lc-slate",
               disabled ? "opacity-40" : undefined,
             )}
             style={{ left: at(marked.value) }}

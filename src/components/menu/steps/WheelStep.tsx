@@ -481,7 +481,7 @@ function CopyCommands({ commands }: { commands: string }) {
     <div className="flex w-full flex-col items-start gap-1.5">
       <pre
         dir="ltr"
-        className="lc-mono m-0 w-full overflow-x-auto whitespace-pre rounded-lc-nub border border-lc-line bg-lc-well p-2 text-[11px] leading-snug text-lc-chalk select-all"
+        className="lc-mono m-0 w-full overflow-x-auto whitespace-pre rounded-lc-nub border border-lc-line bg-lc-well p-2 text-lc-micro leading-snug text-lc-chalk select-all"
       >
         {commands}
       </pre>
@@ -543,7 +543,7 @@ function CopyHidDiagnostics() {
             rows={8}
             aria-label={tx("text")}
             onFocus={(e) => e.currentTarget.select()}
-            className="lc-mono w-full resize-y rounded-lc-nub border border-lc-line bg-lc-well p-2 text-[11px] leading-snug text-lc-fog"
+            className="lc-mono w-full resize-y rounded-lc-nub border border-lc-line bg-lc-well p-2 text-lc-micro leading-snug text-lc-fog"
           />
         </div>
       ) : null}

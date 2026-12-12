@@ -107,7 +107,7 @@ export function TextField({
           negative margin cancels the column's gap */}
       <div aria-live="polite" className={error ? undefined : "-mt-1.5"}>
         {error ? (
-          <span id={errorId} className="flex items-start gap-1.5 text-[12px] leading-[1.4] font-medium text-lc-loss">
+          <span id={errorId} className="flex items-start gap-1.5 text-lc-caption leading-[1.4] font-medium text-lc-loss">
             <Icon name="error" size="xs" className="mt-px" />
             <span>{error}</span>
           </span>

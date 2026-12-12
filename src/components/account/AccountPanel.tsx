@@ -341,7 +341,7 @@ function SignedIn({
         )}
         {state.elsewhere.length ? (
           <div className="flex flex-col gap-2 pt-2">
-            <p className="m-0 flex items-start gap-2 text-[13px] leading-[1.45] font-medium text-lc-caution">
+            <p className="m-0 flex items-start gap-2 text-lc-ui-sm leading-[1.45] font-medium text-lc-caution">
               <Icon name="warning" size="sm" className="mt-px" />
               <span>
                 {tx("names.elsewhere", { count: state.elsewhere.length, names: nameList(state.elsewhere) })}

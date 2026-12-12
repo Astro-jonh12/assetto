@@ -256,7 +256,7 @@ export const BoardTable: React.FC<{
               {r.note ? (
                 <tr className="border-b border-white/5 last:border-b-0">
                   <td />
-                  <td colSpan={2 + (sectors ? 3 : 0) + (actions ? 1 : 0)} className="px-2 pb-2 text-[12px] leading-[1.4]">
+                  <td colSpan={2 + (sectors ? 3 : 0) + (actions ? 1 : 0)} className="px-2 pb-2 text-lc-caption leading-[1.4]">
                     {r.note}
                   </td>
                 </tr>
@@ -289,7 +289,7 @@ export const BoardError: React.FC<{ children: React.ReactNode; onRetry?: () => v
   const tx = useTranslations("board.table");
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-2">
-      <p className="m-0 flex items-start gap-2 text-[14px] leading-snug font-medium text-lc-loss">
+      <p className="m-0 flex items-start gap-2 text-lc-ui leading-snug font-medium text-lc-loss">
         <Icon name="error" className="mt-0.5" />
         {children}
       </p>

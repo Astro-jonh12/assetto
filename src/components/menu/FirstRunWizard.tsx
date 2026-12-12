@@ -222,7 +222,7 @@ export const FirstRunWizard: React.FC<FirstRunWizardProps> = (props) => {
                           >
                             {done ? <Icon name="check" size="xs" label={tx("stepDone")} /> : i + 1}
                           </span>
-                          <span className={cx("lc-title text-[14px] leading-tight", current ? "text-lc-chalk" : done ? "text-lc-fog" : "text-lc-slate")}>
+                          <span className={cx("lc-title text-lc-ui leading-tight", current ? "text-lc-chalk" : done ? "text-lc-fog" : "text-lc-slate")}>
                             {stepTitle(s)}
                           </span>
                         </button>

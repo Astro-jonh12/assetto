@@ -599,7 +599,7 @@ const RaceWeekView: React.FC<SeasonProps> = ({ run, season, series, content, onU
   const briefCell = (label: string, value: React.ReactNode) => (
     <div className="flex min-w-0 flex-col gap-0.5 bg-lc-well px-3 py-2">
       <dt className="lc-hint truncate">{label}</dt>
-      <dd className="m-0 min-w-0 text-[14px] leading-snug text-lc-chalk">{value}</dd>
+      <dd className="m-0 min-w-0 text-lc-ui leading-snug text-lc-chalk">{value}</dd>
     </div>
   );
 

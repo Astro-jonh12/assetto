@@ -232,7 +232,7 @@ export function Select<T extends string>({
                         {o.label}
                       </span>
                       {o.detail ? (
-                        <span className="truncate text-[12px] leading-snug text-lc-slate group-focus:text-lc-void/70">
+                        <span className="truncate text-lc-caption leading-snug text-lc-slate group-focus:text-lc-void/70">
                           {o.detail}
                         </span>
                       ) : null}

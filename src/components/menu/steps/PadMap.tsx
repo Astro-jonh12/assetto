@@ -312,7 +312,7 @@ export const PadMap: React.FC<{
             }`}
           >
             <Chip row={r} family={family} lit={lit} />
-            <span className={`min-w-0 text-[13px] leading-tight font-semibold ${action ? "text-lc-chalk" : "text-lc-slate"}`}>
+            <span className={`min-w-0 text-lc-ui-sm leading-tight font-semibold ${action ? "text-lc-chalk" : "text-lc-slate"}`}>
               {action ?? tx("notUsed")}
             </span>
           </li>

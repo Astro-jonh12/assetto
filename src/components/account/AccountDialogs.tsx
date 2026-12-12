@@ -177,7 +177,7 @@ function SaveSide({ title, summary }: { title: string; summary: SaveSummary }) {
     <Well className="flex min-w-0 flex-col gap-1.5 px-4 py-3 short:gap-1 short:py-2.5">
       <h3 className="lc-row-label m-0">{title}</h3>
       {/* One line on a short screen, so the choices stay in view */}
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[14px] leading-[1.45] text-lc-chalk short:flex-row short:flex-wrap short:gap-x-3">
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-lc-ui leading-[1.45] text-lc-chalk short:flex-row short:flex-wrap short:gap-x-3">
         <li>{tx.rich("bestLaps", { count: summary.bestLaps, n })}</li>
         <li>{tx.rich("setups", { count: summary.setups, n })}</li>
         <li>{tx.rich("races", { count: summary.races, n })}</li>

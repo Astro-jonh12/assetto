@@ -83,7 +83,7 @@ export function BrowserAdviceNotice({ advice, onDismiss, placement = "bottom" }:
             <h2 id={titleId} className="lc-h3 m-0 text-[17px]">
               {tx(software ? "softwareTitle" : browserNote ? "browserTitle" : held ? "held30Title" : "integratedTitle")}
             </h2>
-            <p id={bodyId} className="lc-body m-0 text-[14px]">
+            <p id={bodyId} className="lc-body m-0">
               {software
                 ? tx("softwareBody")
                 : browserNote
@@ -93,7 +93,7 @@ export function BrowserAdviceNotice({ advice, onDismiss, placement = "bottom" }:
                     : tx("laptop" in advice && advice.laptop ? "integratedBodyLaptop" : "integratedBody", { fps: String(LOW_FPS) })}
             </p>
             {software ? (
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] leading-snug text-lc-fog">
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-lc-ui-sm leading-snug text-lc-fog">
                 <li>{tx("softwareChromium", { chrome: ADDRESS.chrome, edge: ADDRESS.edge })}</li>
                 <li>{tx("softwareFirefox", { firefox: ADDRESS.firefox, support: ADDRESS.support })}</li>
               </ul>

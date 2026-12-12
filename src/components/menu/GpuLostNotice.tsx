@@ -87,7 +87,7 @@ export function GpuLostNotice({ kind, canLower, onLower, onRetry, onReloadPage }
               </p>
               {kind === "unavailable" ? (
                 // Where the switch is (Chrome 137 and later give a page no WebGL at all with graphics acceleration off)
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] leading-snug text-lc-fog">
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-lc-ui-sm leading-snug text-lc-fog">
                   <li>{ta("softwareChromium", { chrome: "chrome://settings/system", edge: "edge://settings/system" })}</li>
                   <li>{ta("softwareFirefox", { firefox: "about:preferences", support: "about:support" })}</li>
                 </ul>

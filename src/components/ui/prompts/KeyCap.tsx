@@ -10,7 +10,7 @@ export type ArrowKey = "up" | "down" | "left" | "right";
 const ARROW_ICON: Record<ArrowKey, IconName> = { up: "keyUp", down: "keyDown", left: "keyLeft", right: "keyRight" };
 
 const CAP =
-  "lc-chip-text inline-flex h-5.5 min-w-5.5 shrink-0 items-center justify-center rounded-full border px-1.5 text-[11px] leading-none";
+  "lc-chip-text inline-flex h-5.5 min-w-5.5 shrink-0 items-center justify-center rounded-full border px-1.5 text-lc-micro leading-none";
 const TONE = {
   default: "border-lc-keyline bg-lc-void text-lc-chalk",
   /** Inside a volt button */

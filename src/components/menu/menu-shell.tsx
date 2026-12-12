@@ -128,7 +128,7 @@ export const RailRow: React.FC<RailRowProps> = ({
         {detail ? (
           // Up to two lines, never cut mid-number ("5.8…") or, right to left, from its start
           <span
-            className="line-clamp-2 text-[12px] leading-snug break-words text-lc-slate group-focus:text-lc-void/75 phone:text-[11px]"
+            className="line-clamp-2 text-lc-caption leading-snug break-words text-lc-slate group-focus:text-lc-void/75 phone:text-lc-micro"
             title={detail}
           >
             {detail}

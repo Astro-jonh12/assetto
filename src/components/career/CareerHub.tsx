@@ -207,7 +207,7 @@ const DisciplineCard: React.FC<{
   const caption = (label: string, text: string) => (
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className="lc-lbl text-lc-slate">{label}</span>
-      <span className="min-w-0 text-[13px] leading-snug font-semibold text-lc-chalk">{text}</span>
+      <span className="min-w-0 text-lc-ui-sm leading-snug font-semibold text-lc-chalk">{text}</span>
     </span>
   );
   return (

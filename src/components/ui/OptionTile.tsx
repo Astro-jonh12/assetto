@@ -90,7 +90,7 @@ export function OptionTile({
         {checked ? <Icon name="success" className="mt-px text-lc-chalk" /> : null}
       </span>
       {description ? (
-        <span className={cx("line-clamp-2 text-[12px] leading-[1.4]", checked ? "text-lc-fog" : "text-lc-slate")}>
+        <span className={cx("line-clamp-2 text-lc-caption leading-[1.4]", checked ? "text-lc-fog" : "text-lc-slate")}>
           {description}
         </span>
       ) : null}

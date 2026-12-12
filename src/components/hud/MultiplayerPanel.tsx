@@ -297,7 +297,7 @@ function ReadRow({ label, children }: { label: string; children: React.ReactNode
   return (
     <div className="flex min-h-9 items-center justify-between gap-4 border-b border-white/5 py-1.5 last:border-b-0">
       <dt className="shrink-0 text-[13px] font-medium text-lc-slate">{label}</dt>
-      <dd className="m-0 flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-end text-[14px] leading-tight font-semibold text-lc-chalk">
+      <dd className="m-0 flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-end text-lc-ui leading-tight font-semibold text-lc-chalk">
         {children}
       </dd>
     </div>
@@ -1225,7 +1225,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
         {/* On another circuit, or on the room's mod circuit in another version of its package (a different road) */}
         {trackMismatch || roomTrack !== "ok" ? (
           <Well className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5">
-            <span className="flex items-start gap-2 text-[13px] leading-snug font-medium text-lc-caution">
+            <span className="flex items-start gap-2 text-lc-ui-sm leading-snug font-medium text-lc-caution">
               <Icon name="warning" className="mt-px" />
               {roomTrack === "ok"
                 ? tx("drivers.hostOn", { circuit: trackName(settings.trackId) })
@@ -1243,7 +1243,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
         ) : null}
         {vehicleBlocked ? (
           <Well className="flex flex-col gap-2.5 px-3.5 py-2.5">
-            <span className="flex items-start gap-2 text-[13px] leading-snug font-medium text-lc-caution">
+            <span className="flex items-start gap-2 text-lc-ui-sm leading-snug font-medium text-lc-caution">
               <Icon name="warning" className="mt-px" />
               {tx(switchCars.length > 0 ? "drivers.wrongCarSwitch" : "drivers.wrongCar", { class: requiredLabel })}
             </span>
@@ -1560,7 +1560,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
           {p2pStatus?.statusText && p2pState !== "idle" && p2pState !== "connected" && !joinFailed ? (
             <p
               role={p2pState === "error" ? "alert" : undefined}
-              className={`m-0 flex items-start gap-2 text-[13px] leading-snug ${p2pState === "error" ? "font-medium text-lc-loss" : "text-lc-slate"}`}
+              className={`m-0 flex items-start gap-2 text-lc-ui-sm leading-snug ${p2pState === "error" ? "font-medium text-lc-loss" : "text-lc-slate"}`}
             >
               {p2pState === "error" ? <Icon name="error" size="xs" className="mt-0.5" /> : null}
               {maskCodes(p2pStatus.statusText)}

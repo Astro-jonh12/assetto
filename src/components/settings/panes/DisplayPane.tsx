@@ -322,7 +322,7 @@ export function ScreensTab() {
         first
         before={
           notice ? (
-            <p role="status" className="rounded-lc-row border border-lc-caution/40 bg-lc-caution/10 px-3.5 py-2.5 text-[13px] leading-snug text-lc-chalk">
+            <p role="status" className="rounded-lc-row border border-lc-caution/40 bg-lc-caution/10 px-3.5 py-2.5 text-lc-ui-sm leading-snug text-lc-chalk">
               {notice}
             </p>
           ) : undefined
