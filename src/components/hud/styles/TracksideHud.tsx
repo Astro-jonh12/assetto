@@ -40,7 +40,7 @@ import {
   tyreHeatColor,
   playerOutWord,
 } from "../hud-format";
-import { aeroReadout } from "../aero-label";
+import { aeroReadout, carHasDrs } from "../aero-label";
 import { ersButtons } from "../ers-buttons";
 import { pedalLayers } from "../PedalBars";
 import {
@@ -690,7 +690,7 @@ const Dial: React.FC<{ t: CarTelemetry; revRange: [number, number]; w: Words }> 
   const socColor = soc < 10 ? HUD_LOSS : soc < 20 ? HUD_CAUTION : HUD_INFO;
   const line = hasErs ? ersLine(t, state, w) : null;
   const aero = aeroReadout(t);
-  const showAero = (t.f12026?.hasDrs ?? true) && t.overtakingRules !== "none";
+  const showAero = carHasDrs(t);
   const pedals = pedalLayers(t);
   return (
     <section aria-label={w.dial} data-hud-avoid className="relative size-[320px]">

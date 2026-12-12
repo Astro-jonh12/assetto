@@ -34,7 +34,7 @@ import {
   speedUnit,
   playerOutWord,
 } from "../hud-format";
-import { aeroReadout } from "../aero-label";
+import { aeroReadout, carHasDrs } from "../aero-label";
 import { ersButtons } from "../ers-buttons";
 import { pedalLayers } from "../PedalBars";
 import { driverLabel, fuelLapsLeft, sessionBestLapMs } from "../third-party-data";
@@ -481,7 +481,7 @@ const UnifiedDial: React.FC<{ t: CarTelemetry; revRange: [number, number]; w: Wo
   const ers = useErsState(t);
   const hasErs = t.f12026?.hasErs ?? false;
   const aero = aeroReadout(t);
-  const showAero = (t.f12026?.hasDrs ?? false) && t.overtakingRules !== "none";
+  const showAero = carHasDrs(t);
   const aids = aidsActive(t);
   const startFuel = useStartFuel();
   const perLap = useFuelPerLap();

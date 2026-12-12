@@ -50,7 +50,7 @@ import { Button } from "./ui/Button";
 import { Icon } from "./ui/icons/Icon";
 import { KeyCap, PadGlyph } from "./ui/prompts";
 import { HudModeContext, type HudMode } from "./hud/hud-mode";
-import { type AeroNotice, aeroNotice, aeroReadout, latestAeroEvent } from "./hud/aero-label";
+import { type AeroNotice, aeroNotice, aeroReadout, carHasDrs, latestAeroEvent } from "./hud/aero-label";
 import { LibreCorsaLogo } from "./ui/LibreCorsaLogo";
 import { InputTrace } from "./hud/InputTrace";
 import { PedalBars, pedalLayers } from "./hud/PedalBars";
@@ -415,7 +415,7 @@ function touchCarState(t: CarTelemetry, lights: boolean): TouchCarState {
   const speedBand = absSpeed < 5 ? 0 : absSpeed <= 15 ? 10 : 20;
   return {
     hasErs: channels?.hasErs ?? true,
-    hasAero: (!channels || channels.hasDrs) && t.overtakingRules !== "none",
+    hasAero: carHasDrs(t),
     aeroOpen: aero.open,
     // A car without the DRS channel cannot say where the flaps may open: its button never looks unusable
     aeroArmed: aero.armed || !channels,

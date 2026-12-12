@@ -33,7 +33,7 @@ import {
   speedUnit,
   playerOutWord,
 } from "../hud-format";
-import { aeroReadout } from "../aero-label";
+import { aeroReadout, carHasDrs } from "../aero-label";
 import { ersButtons } from "../ers-buttons";
 import { pedalLayers } from "../PedalBars";
 import {
@@ -648,7 +648,7 @@ const Cluster: React.FC<{ t: CarTelemetry; revRange: [number, number]; w: Words 
   const perLap = useFuelPerLap();
   // As the shell reads them: a car without the channels is the LC26, which has both
   const hasErs = t.f12026?.hasErs ?? true;
-  const showAero = (!t.f12026 || t.f12026.hasDrs) && t.overtakingRules !== "none";
+  const showAero = carHasDrs(t);
   const tuner = t.liveTuner;
   const aids = aidsActive(t);
   const fuelLaps = fuelLapsLeft(t.fuelKg, perLap);

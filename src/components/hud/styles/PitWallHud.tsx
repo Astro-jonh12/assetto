@@ -22,7 +22,7 @@ import {
   type LapMark,
   playerOutWord,
 } from "../hud-format";
-import { aeroReadout } from "../aero-label";
+import { aeroReadout, carHasDrs } from "../aero-label";
 import { pedalLayers } from "../PedalBars";
 import { driverLabel, evaluateRadar, formatClock, idealLapMs, relativeCars, sessionBestLapMs } from "../third-party-data";
 import { revLights, useDisplayLap, useSessionClock } from "./third-party-parts";
@@ -457,7 +457,7 @@ const DriverBlock: React.FC<{ t: CarTelemetry; revRange: [number, number]; w: Pi
   const lights = revLights(t.rpm, revRange, REV_COUNT);
   const p = pedalLayers(t);
   const aero = aeroReadout(t);
-  const showAero = (t.f12026?.hasDrs ?? false) && t.overtakingRules !== "none";
+  const showAero = carHasDrs(t);
   return (
     <div role="group" aria-label={w.region.driver}>
       <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-0.5 px-2.5 pt-2" aria-hidden>
