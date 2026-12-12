@@ -24,6 +24,7 @@ import postcss from 'postcss';
 import tailwind from '@tailwindcss/postcss';
 import { HUD_GLASS, HUD_GLASS_FLAT } from '../../src/components/hud/hud-format';
 import { PHONE_HUD_ATTR, TOUCH_DRIVE_ATTR } from '../../src/lib/settings/hud-layouts';
+import { SCRIM } from '../../src/components/ui/styles';
 
 const root = resolve(__dirname, '../..');
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -110,6 +111,18 @@ for (const scrim of SCRIMS) {
   const mentions = uncommented.match(new RegExp(`(?<![\\w-])${scrim}(?![\\w-])`, 'g'))?.length ?? 0;
   check(`… and globals.css never names ${scrim} a second time to switch the blur off`, mentions === 1, `${mentions} mention(s)`);
 }
+// The dialogs (Modal, ConfirmDialog) draw no scrim of their own: they sit on the shared dialog base, Overlay.tsx, which
+// puts a shared scrim behind every dialog unless told `scrim="none"`. So the base is checked first: its default is the
+// dialog scrim, it draws it through SCRIM (styles.ts), and SCRIM names the two scrims checked above.
+const overlaySrc = read('src/components/ui/Overlay.tsx');
+const overlayScrims =
+  /scrim\s*=\s*"dialog"/.test(overlaySrc) &&
+  overlaySrc.includes('SCRIM[scrim]') &&
+  SCRIM.dialog === 'lc-scrim-dialog' &&
+  SCRIM.menu === 'lc-scrim-menu' &&
+  !overlaySrc.includes('HUD_GLASS') &&
+  !overlaySrc.includes('pointer-coarse:backdrop-blur-none');
+check('the dialog base (Overlay) puts a shared scrim behind every dialog by default', overlayScrims, `SCRIM.dialog = ${SCRIM.dialog}`);
 const KEEPS_BLUR = [
   'src/components/hud/PauseMenu.tsx',
   'src/components/ui/Modal.tsx',
@@ -121,9 +134,15 @@ const KEEPS_BLUR = [
 for (const rel of KEEPS_BLUR) {
   const text = read(rel);
   const scrimmed = SCRIMS.some((s) => new RegExp(`(^|[\\s"'\`])${s}([\\s"'\`]|$)`, 'm').test(text));
-  const blurred = /backdrop-blur-(?!none)/.test(text) || scrimmed;
+  // Rendered on Overlay with its scrim left on
+  const onOverlay = /<Overlay\b/.test(text) && !/\bscrim=\{?\s*["'`]none/.test(text) && overlayScrims;
+  const blurred = /backdrop-blur-(?!none)/.test(text) || scrimmed || onOverlay;
   const untouched = !text.includes('HUD_GLASS') && !text.includes('pointer-coarse:backdrop-blur-none');
-  check(`${rel.split('/').pop()} keeps its blur on every device`, blurred && untouched, scrimmed ? 'shared scrim' : 'own backdrop-blur');
+  check(
+    `${rel.split('/').pop()} keeps its blur on every device`,
+    blurred && untouched,
+    scrimmed ? 'shared scrim' : onOverlay ? 'shared scrim, through Overlay' : 'own backdrop-blur',
+  );
 }
 // The race results draw an opaque screen, so there is no blur there to keep or lose
 const results = read('src/components/hud/RaceResults.tsx');
