@@ -147,6 +147,12 @@ One component per job: screens never draw bespoke buttons, chips, toggles, tabs,
 - **Prompts** (`src/components/ui/prompts/`): `KeyCap` (drawn directional arrows), `PadGlyph` (monochrome Xbox, PlayStation, and generic sets; system buttons render as text), and `PromptBar` at the screen footer, displaying glyphs for the active input device with a reduced set on phones.
 - **Meter** (8 px track; `stacked` for long names), **Skeleton**, **EmptyState** (one sentence plus the action that fills the list), **Toast** (`ToastRegion` mounted inside its owning menu root), **ConfirmDialog** (guards every destructive or session-restarting action, focusing the safe choice by default; its `info` tone explains instead, as in the Install app flow, with an info icon, the acknowledgement as the focused primary button, a ghost secondary choice, and `onDismiss` handling Esc, B, and backdrop clicks when the secondary choice does more than close).
 - **Logo** (`LibreCorsaLogo`, `public/branding/`): generated from shared geometry via `npm run brand`. On light backgrounds, the wordmark is monochrome and the emblem carries the colour.
+- **Layers**: the parts that come and go, each built once. A screen never hand-rolls its own portal, focus trap, Esc handler or positioning. All of them are shown on `/kit` (Motion and layers).
+  - **Presence** (`usePresence`, `<Presence>`): keeps a part mounted through its exit and puts its state (`enter`, `open`, `exit`) on `data-state` for the motion classes (§10). It unmounts on a timer from `DURATION_MS`, never on `transitionend`, so it goes promptly when motion is reduced or off. Opening it again while it leaves turns the same element back.
+  - **Overlay**: the one dialog base, under `Modal` and `ConfirmDialog`. It portals into the UI frame (the centre screen of three, or the centred frame of a 32:9 screen) and otherwise into the body, applying `.lc-ui-zoom` once. It draws a shared scrim (§5), traps Tab, puts the focus on `data-nav-default` (else the first control that is not a text field) and gives it back on close, to the opener or, if that has gone, to a control near it, never to the page. It takes Esc on `window` in the capture phase, ahead of the pause key, and runs its own menu navigation, so the screen below takes no input. B and Backspace dismiss it, and on a touch screen so does the system Back. Only the top layer takes Esc, Tab or a press on the scrim. Everything follows `open` at once; only the drawing outlives it, inert, unnamed, and drawn as it last was. No native `<dialog>`.
+  - **Popover**: a surface floating from an anchor, such as `Select`'s list or the driver badges' record card. It is placed below or above, flipped and shifted to stay 12 px inside the UI frame, sized in the anchor's zoom, and its start and end follow the anchor's writing direction. It closes on Esc (top layer only), a press outside it and its anchor, the page scrolling under it (`scroll="follow"` keeps it on the anchor instead), and the touch Back. It leaves the focus alone: a list that takes the D-pad runs its own `useFocusNav`.
+  - **Tooltip**: a short label above a control, in place of `title` (which a pad or a touch screen never shows). It shows after the pointer rests for 400 ms, at once when the keyboard or pad cursor lands on the control, and on touch by holding it. Within 300 ms of one going, the next shows at once. It never takes the focus or the pointer, sits 10 px clear of the cursor ring, and goes when the cursor moves on, the control is pressed, Esc is pressed or the page scrolls. Its words are the control's `aria-describedby`, unless they only repeat its name. `IconButton` takes `title` (or `tooltip`) as one, and `Button` shows its `disabledReason` as one. **InfoTip** is the small (i) beside a label that does the same and toggles on a tap, for explanations a touch player needs.
+  - **ScreenTransition**: content that changes in place (a title panel, the pause tabs, a settings tab, a wizard step), in place of remounting on a `key`. On a change of `id` the new content is there at once and takes the focus at once, sliding 8 px in from where it comes (`forward`, `back`, `lateral` by a tab's `index`, `rise`, or `fade`). The old content fades over the same box, out of the flow, inert and hidden. `stagger` brings direct children in one after another. Put padding on `layerClassName`, not on the box, and keep the box free of a fixed height it relies on scrolling within.
 
 ## 7. Focus and navigation
 
@@ -215,6 +221,22 @@ Rules:
 - Panel entrances: `lc-panel-in` (`base`, 10 px slide).
 - Status loops (`lc-ping`, `lc-breathe`, `lc-alert`, `lc-listen`) are reserved for live states and keep their own timing. So do choreographed sequences (the pre-race show, the podium, a broadcast's cards), which are timed to the camera rather than to the scale.
 - `prefers-reduced-motion` turns off all loops and entrance animations. On iOS, menu screens take no entrance animations or transitions at all.
+
+Layers (§6) move by these, as transitions on `data-state` with `@starting-style` entrances, so a part reopened halfway out turns back from where it is:
+
+| Part | Class | Enter | Exit |
+|---|---|---|---|
+| Scrim | `lc-motion-fade` | fade, `base`, enter curve | fade, `fast`, exit curve |
+| Dialog sheet | `lc-motion-dialog` | rise 8 px from 98 %, `base` | fall 4 px to 99 %, `fast`, exit curve |
+| Popover | `lc-motion-pop` | grow from 96 % out of its anchor, `fast` | fade, `instant`, exit curve |
+| Tooltip | `lc-motion-tip` | fade and 2 px off the control, `instant` | none: it goes at once |
+| Screen change | `lc-st-layer` | slide 8 px in and fade, `base` | fade and 4 px out, `instant` |
+| Staggered children | `stagger` | each `fast`, a quarter of `instant` (25 ms) after the one before, capped at the fifth | with their screen |
+
+- A part leaves quicker than it came, and whatever it did (focus, keys, the screen below) is handed back the moment it starts leaving: the exit is only drawing.
+- A screen change takes 250 ms at most with stagger, 200 ms without. The child holding the focus shows at once.
+- Two dials carry the device rules: `--lc-motion-travel` is 0 under reduced motion, so layers fade without sliding or scaling and nothing staggers; `--lc-motion-time` is 0 on iOS and iPadOS, so layers simply appear and go, and screen changes swap. `<html data-motion="reduce" | "off">` forces either one (the `/kit` switch). The script reads the same (`motionMode()` in `motion.ts`) and unmounts at once when there is no exit to wait for.
+- Layers move on their own surface, never on a box holding a scrim: an opacity held on an ancestor stops the scrim's blur from reaching the scene.
 
 ## 11. Don't
 
