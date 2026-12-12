@@ -5,6 +5,8 @@ import { connectedPads, hasHatSwitch, isLogitechHidppPad, padHatDirections, type
 import { isMenuNavSuspended, padKey } from "./useMenuNav";
 import { notePadInput } from "./input-mode";
 import { focusOnHover, isTextEntry } from "./focus-hover";
+// The one selector of what can hold the focus, shared with the kit's dialogs and popovers (their Tab trap)
+import { FOCUSABLE } from "@/components/ui/focusable";
 export { focusOnHover };
 
 /**
@@ -42,9 +44,6 @@ export interface FocusNavOptions {
 }
 
 export type Dir = "up" | "down" | "left" | "right";
-
-const FOCUSABLE =
-  'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const STICK_THRESHOLD = 0.6;
 const REPEAT_DELAY_MS = 360;
