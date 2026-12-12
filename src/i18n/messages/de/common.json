@@ -144,6 +144,9 @@
   "dialog": {
     "close": "Schließen"
   },
+  "tooltip": {
+    "about": "Info zu {label}"
+  },
   "modderWork": {
     "physics": "{title} (Physik)",
     "tyres": "{title} (Reifen)",

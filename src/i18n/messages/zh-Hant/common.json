@@ -144,6 +144,9 @@
   "dialog": {
     "close": "關閉"
   },
+  "tooltip": {
+    "about": "關於{label}"
+  },
   "modderWork": {
     "physics": "{title}（物理）",
     "tyres": "{title}（輪胎）",

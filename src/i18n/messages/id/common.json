@@ -144,6 +144,9 @@
   "dialog": {
     "close": "Tutup"
   },
+  "tooltip": {
+    "about": "Tentang {label}"
+  },
   "modderWork": {
     "physics": "{title} (fisika)",
     "tyres": "{title} (ban)",

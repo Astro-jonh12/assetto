@@ -144,6 +144,9 @@
   "dialog": {
     "close": "Đóng"
   },
+  "tooltip": {
+    "about": "Về {label}"
+  },
   "modderWork": {
     "physics": "{title} (vật lý)",
     "tyres": "{title} (lốp)",

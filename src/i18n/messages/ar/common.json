@@ -144,6 +144,9 @@
   "dialog": {
     "close": "إغلاق"
   },
+  "tooltip": {
+    "about": "حول {label}"
+  },
   "modderWork": {
     "physics": "{title} (الفيزياء)",
     "tyres": "{title} (الإطارات)",

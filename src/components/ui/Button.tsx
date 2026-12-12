@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { focusOnHover } from "@/components/menu/focus-hover";
 import { cx, MOTION } from "./styles";
+import { Tooltip } from "./Tooltip";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "lg" | "md" | "sm" | "xs";
@@ -72,7 +73,10 @@ interface CommonProps {
   prompt?: React.ReactNode;
   /** Swaps the label for a three-dot pulse, keeping the width; presses do nothing meanwhile */
   loading?: boolean;
-  /** Why the action is unavailable: keeps the button reachable (aria-disabled) and describes it */
+  /**
+   * Why the action is unavailable: keeps the button reachable (aria-disabled), describes it, and shows it as a tooltip
+   * when the pointer rests or the cursor lands on it (a `title` given as well is kept as the native one instead)
+   */
   disabledReason?: string;
   /** Shows the cursor without the focus (the kit's state sheets) */
   forceCursor?: boolean;
@@ -190,31 +194,34 @@ export function Button(props: ButtonProps) {
 
   const { onClick, onPointerEnter, disabled, type = "button", ...button } = rest as NativeButton;
   const inert = Boolean(loading || disabledReason);
+  // The reason is already the button's description (the hidden text above): the tooltip only shows it
   return (
-    <button
-      type={type}
-      {...button}
-      disabled={disabledReason ? undefined : disabled}
-      aria-disabled={disabledReason ? true : button["aria-disabled"]}
-      aria-busy={loading || undefined}
-      aria-describedby={cx(button["aria-describedby"], disabledReason ? reasonId : undefined) || undefined}
-      title={button.title ?? disabledReason}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={(e) => {
-        focusOnHover(e);
-        onPointerEnter?.(e);
-      }}
-      onClick={(e) => {
-        if (inert) {
-          e.preventDefault();
-          return;
-        }
-        onClick?.(e);
-      }}
-      className={classes}
-    >
-      {inner}
-    </button>
+    <Tooltip content={button.title ? undefined : disabledReason} describe={false}>
+      <button
+        type={type}
+        {...button}
+        disabled={disabledReason ? undefined : disabled}
+        aria-disabled={disabledReason ? true : button["aria-disabled"]}
+        aria-busy={loading || undefined}
+        aria-describedby={cx(button["aria-describedby"], disabledReason ? reasonId : undefined) || undefined}
+        title={button.title}
+        data-cursor={forceCursor ? "" : undefined}
+        onPointerEnter={(e) => {
+          focusOnHover(e);
+          onPointerEnter?.(e);
+        }}
+        onClick={(e) => {
+          if (inert) {
+            e.preventDefault();
+            return;
+          }
+          onClick?.(e);
+        }}
+        className={classes}
+      >
+        {inner}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -226,8 +233,13 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   /** `md` 44 px, `sm` 36 px (44 on touch screens) */
   size?: "md" | "sm";
   forceCursor?: boolean;
-  /** A link to another site with the same look, opened in a new tab (only `aria-label` and `title` carry over) */
+  /** A link to another site with the same look, opened in a new tab (only `aria-label` and the tooltip carry over) */
   href?: string;
+  /**
+   * Words shown above it when the pointer rests or the cursor lands on it (Tooltip). A `title` is taken as the
+   * tooltip too, never as the native one, which a pad or a touch screen cannot show.
+   */
+  tooltip?: React.ReactNode;
 }
 
 /** A round button holding one icon, in the same variants as `Button` */
@@ -239,8 +251,11 @@ export function IconButton({
   className,
   onPointerEnter,
   href,
+  tooltip,
+  title,
   ...rest
 }: IconButtonProps) {
+  const tip = tooltip ?? title;
   const look = cx(
     "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full active:scale-[0.96] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
     MOTION,
@@ -250,36 +265,39 @@ export function IconButton({
   );
   if (href !== undefined) {
     return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={rest["aria-label"]}
-        title={rest.title}
+      <Tooltip content={tip}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={rest["aria-label"]}
+          data-cursor={forceCursor ? "" : undefined}
+          onPointerEnter={focusOnHover}
+          className={look}
+        >
+          <span aria-hidden className="inline-flex">
+            {icon}
+          </span>
+        </a>
+      </Tooltip>
+    );
+  }
+  return (
+    <Tooltip content={tip}>
+      <button
+        type="button"
+        {...rest}
         data-cursor={forceCursor ? "" : undefined}
-        onPointerEnter={focusOnHover}
+        onPointerEnter={(e) => {
+          focusOnHover(e);
+          onPointerEnter?.(e);
+        }}
         className={look}
       >
         <span aria-hidden className="inline-flex">
           {icon}
         </span>
-      </a>
-    );
-  }
-  return (
-    <button
-      type="button"
-      {...rest}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={(e) => {
-        focusOnHover(e);
-        onPointerEnter?.(e);
-      }}
-      className={look}
-    >
-      <span aria-hidden className="inline-flex">
-        {icon}
-      </span>
-    </button>
+      </button>
+    </Tooltip>
   );
 }
