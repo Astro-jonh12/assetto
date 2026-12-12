@@ -81,7 +81,8 @@ export function placeFloating(el: HTMLElement, anchor: Element, root: HTMLElemen
   else if (typeof o.width === "number") s.width = px(Math.min(room, Math.max(o.width * zoom, least)) / zoom);
   else s.width = "";
   if (o.width === undefined && least > 0) s.minWidth = px(Math.min(room, least) / zoom);
-  const own = el.getBoundingClientRect();
+  // Its layout size, in window px: not its drawn box, which its entrance scales (offset sizes are in its own CSS px)
+  const own = { width: el.offsetWidth * zoom, height: el.offsetHeight * zoom };
   const w = Math.min(own.width, room);
 
   // The side: the preferred one, unless it is too short for the part and the other has more room
