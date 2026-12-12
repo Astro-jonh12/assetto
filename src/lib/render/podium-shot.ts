@@ -13,6 +13,7 @@ import type { CarTelemetry, RaceResultEntry, RaceStatus } from "@/types/f1";
 import type { BuiltTrackData } from "@/lib/track-data";
 import type { InterpolatedPeerState } from "@/lib/sim/multiplayer-sync";
 import type { GroundHit, GroundQuery } from "@/lib/sim/f12026-car/TrackColliderQuery";
+import type { TyreVisualState } from "@/lib/sim/simulator-car";
 import type { SimCarRig } from "@/lib/car-builder-2026";
 import type { WheelSeating } from "@/lib/render/corner-rig";
 import { seatContactShadow } from "@/lib/render/contact-shadow";
@@ -250,6 +251,57 @@ const stillPeer = (p: InterpolatedPeerState, position: THREE.Vector3, quaternion
   wheels: p.wheels ? { ground: p.wheels.ground } : undefined,
 });
 
+/**
+ * The player's telemetry as its rig is posed on the podium: the car as it is (its tyres' wear, its brakes' heat, its
+ * lights), parked. Everything a rig moves by is at rest: no speed (the rigs read `speedMs` for the wheels' spin and
+ * the rims' blur), neutral, the engine not turning, no steering, no pedal, no cornering or braking force on the driver's
+ * head, no slip, no suspension movement. The car itself is still on its cool-down lap, so any of them left as it is
+ * shows on the parked car.
+ */
+export function podiumStillTelemetry(t: CarTelemetry): CarTelemetry {
+  return {
+    ...t,
+    speedKmh: 0,
+    speedMs: 0,
+    rpm: 0,
+    gear: 0,
+    throttle: 0,
+    brake: 0,
+    steering: 0,
+    ...(t.steerInput !== undefined ? { steerInput: 0 } : {}),
+    longitudinalG: 0,
+    lateralG: 0,
+    verticalG: 1,
+    ...(t.chassisVerticalG !== undefined ? { chassisVerticalG: 1 } : {}),
+    ...(t.driveshaftRadS !== undefined ? { driveshaftRadS: 0 } : {}),
+    ...(t.driveshaftTorqueNm !== undefined ? { driveshaftTorqueNm: 0 } : {}),
+    ...(t.clutchSlip !== undefined ? { clutchSlip: 0 } : {}),
+    mgukPowerKw: 0,
+    icePowerKw: 0,
+    totalPowerKw: 0,
+    turboBoostBar: 0,
+    manualOverrideActive: false,
+    tireSlipRatio: [0, 0, 0, 0],
+    wheelSlipRatios: [0, 0, 0, 0],
+    wheelSlipAnglesDeg: [0, 0, 0, 0],
+    suspensionVelocityMs: [0, 0, 0, 0],
+    ...(t.frontSlipAngleDeg !== undefined ? { frontSlipAngleDeg: 0 } : {}),
+    ...(t.rearSlipAngleDeg !== undefined ? { rearSlipAngleDeg: 0 } : {}),
+    ...(t.ffbTorqueNorm !== undefined ? { ffbTorqueNorm: 0 } : {}),
+    onKerbLeft: false,
+    onKerbRight: false,
+  };
+}
+
+/**
+ * A parked car's tyres, in physics wheel order: on the road, with no side force and no wind-up. The player's rig is
+ * also posed with the cool-down lap's tyres earlier in the frame, and a seating without tyre states leaves that
+ * deformation (its load, its side force, the road plane under the moving car's hub) on the parked wheels: the fronts,
+ * which carry the most of it, twitched. With these the parked pose writes every tyre itself.
+ */
+const restTyre = (): TyreVisualState => ({ loadedRadiusM: 0, verticalDeflectionM: 0, lateralForceN: 0, camberRad: 0, onRoad: true });
+const REST_TYRES: readonly TyreVisualState[] = [restTyre(), restTyre(), restTyre(), restTyre()];
+
 /** The race car of a podium row among the cars drawn: by code, then by name; null when not one car */
 export function podiumPeerFor(row: PodiumRow, peers: readonly InterpolatedPeerState[]): InterpolatedPeerState | null {
   const byCode = peers.filter((p) => !p.ghost && p.driverCode === row.driverCode);
@@ -296,7 +348,7 @@ export class PodiumDirector {
   private readonly listeners = new Set<() => void>();
   private readonly camPos = new THREE.Vector3();
   private readonly camLook = new THREE.Vector3();
-  private readonly seating: WheelSeating = { ground: null, position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+  private readonly seating: WheelSeating = { tyres: REST_TYRES, ground: null, position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
   /** The full-screen podium's aerial tour, built on its first use */
   private aerial: MenuAerial | null = null;
   private readonly aerialPose: AerialPose = { position: new THREE.Vector3(), lookAt: new THREE.Vector3(), fovDeg: SHOT_FOV_DEG };
@@ -322,8 +374,12 @@ export class PodiumDirector {
     return this.flow.stage === "playing" || this.flow.stage === "board";
   }
 
-  /** The parked-cars shot itself */
-  private get shot(): boolean {
+  /**
+   * The parked-cars shot itself is on screen (not the full-screen podium after it). The drive leaves its own pose of
+   * the player's rig out while it is: `drawPlayer` poses the rig, and a second pose from the cool-down lap in the same
+   * frame feeds the wheels' spin (corner-rig.ts `drawnSpin`) two different angles a frame.
+   */
+  get shot(): boolean {
     return this.flow.stage === "playing";
   }
 
@@ -389,8 +445,7 @@ export class PodiumDirector {
     seat.ground = ground;
     seat.position.copy(slot.position);
     seat.quaternion.copy(slot.quaternion);
-    const still: CarTelemetry = { ...telemetry, speedKmh: 0, throttle: 0, brake: 0, steering: 0 };
-    rig.updateFromTelemetry(still, 0, 0, 0, dt, seat);
+    rig.updateFromTelemetry(podiumStillTelemetry(telemetry), 0, 0, 0, dt, seat);
     seatContactShadow(rig.root, seat);
   }
 
