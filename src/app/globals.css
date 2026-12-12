@@ -963,6 +963,193 @@ body {
 }
 
 /*
+ * Layers and screen changes (src/components/ui: Presence, Overlay, Popover, Tooltip, ScreenTransition; docs/DESIGN.md
+ * §10). A part's state is on data-state: "enter" as it mounts, "open", and "exit" while it leaves. These are
+ * transitions, not keyframes: a part reopened halfway out turns back from where it is, and a part that has arrived
+ * holds no animation (an opacity still held keeps it a backdrop root, and glass inside it stops blurring). Only
+ * transform and opacity move, and the motion sits on the moving surface itself, never on a box round a scrim. The
+ * script unmounts a leaving part on a timer of the same duration token (motion.ts), never on transitionend.
+ *
+ * Two dials: --lc-motion-travel is 1, or 0 when the system asks for less motion (parts fade; nothing slides or
+ * scales); --lc-motion-time is 1, or 0 on iOS and iPadOS, whose menus keep no motion at all (see below). <html
+ * data-motion="reduce" | "off"> forces either one (the /kit page's switch).
+ */
+:root {
+  --lc-motion-travel: 1;
+  --lc-motion-time: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --lc-motion-travel: 0;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --lc-motion-time: 0;
+  }
+}
+:root[data-motion="reduce"] {
+  --lc-motion-travel: 0;
+}
+:root[data-motion="off"] {
+  --lc-motion-time: 0;
+}
+
+/* A scrim fades: in at base, out at fast */
+.lc-motion-fade {
+  transition-property: opacity;
+  transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-motion-fade[data-state="exit"] {
+  opacity: 0;
+  transition-duration: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc-exit);
+}
+
+/* A dialog's sheet rises 8 px from 98 % as it fades in (base), and leaves quicker than it came (fast) */
+.lc-motion-dialog {
+  transition-property: opacity, transform;
+  transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-motion-dialog[data-state="exit"] {
+  opacity: 0;
+  transform: translateY(calc(4px * var(--lc-motion-travel))) scale(calc(1 - 0.01 * var(--lc-motion-travel)));
+  transition-duration: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc-exit);
+}
+
+/* A popover grows from its anchor's side (transform-origin set by Popover.tsx), fast; it leaves as a plain fade */
+.lc-motion-pop {
+  transition-property: opacity, transform;
+  transition-duration: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-motion-pop[data-state="exit"] {
+  opacity: 0;
+  transition-duration: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc-exit);
+}
+
+/* A tooltip fades 2 px off its anchor (instant); it leaves at once, so it has no exit */
+.lc-motion-tip {
+  transition-property: opacity, transform;
+  transition-duration: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+
+@starting-style {
+  .lc-motion-fade[data-state="enter"] {
+    opacity: 0;
+  }
+  .lc-motion-dialog[data-state="enter"] {
+    opacity: 0;
+    transform: translateY(calc(8px * var(--lc-motion-travel))) scale(calc(1 - 0.02 * var(--lc-motion-travel)));
+  }
+  .lc-motion-pop[data-state="enter"] {
+    opacity: 0;
+    transform: scale(calc(1 - 0.04 * var(--lc-motion-travel)));
+  }
+  .lc-motion-tip[data-state="enter"] {
+    opacity: 0;
+    transform: translateY(calc(2px * var(--lc-motion-travel)));
+  }
+  .lc-motion-tip[data-state="enter"][data-side="bottom"] {
+    transform: translateY(calc(-2px * var(--lc-motion-travel)));
+  }
+}
+
+/*
+ * A screen change (ScreenTransition): the new content slides a few px in from where it comes (data-in) and fades in;
+ * the old content, laid over the same box and out of the flow, fades out the other way (data-out) at instant. The box
+ * clips both while they move (data-busy), so a few px of travel never flashes a scrollbar.
+ */
+@layer components {
+  .lc-st {
+    position: relative;
+  }
+}
+.lc-st {
+  --lc-st-sign: 1;
+}
+.lc-st:dir(rtl) {
+  --lc-st-sign: -1;
+}
+.lc-st[data-busy] {
+  overflow: clip;
+}
+.lc-st-layer {
+  --lc-st-x: 0px;
+  --lc-st-y: 0px;
+  --lc-st-out: 0px;
+  transition-property: opacity, transform;
+  transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-st-layer[data-in="end"] {
+  --lc-st-x: 8px;
+}
+.lc-st-layer[data-in="start"] {
+  --lc-st-x: -8px;
+}
+.lc-st-layer[data-in="rise"] {
+  --lc-st-y: 6px;
+}
+.lc-st-layer[data-out="start"] {
+  --lc-st-out: -4px;
+}
+.lc-st-layer[data-out="end"] {
+  --lc-st-out: 4px;
+}
+.lc-st-layer[data-state="exit"] {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(calc(var(--lc-st-out) * var(--lc-st-sign) * var(--lc-motion-travel)));
+  transition-duration: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+}
+/*
+ * Staggered: each direct child comes in on its own, a quarter of instant after the one before, capped at the fifth
+ * (--i, set here by place or inline by the screen), so the last starts by 100 ms and a long list is no slower. Only
+ * while entering, so the children's own transitions are back once they have arrived. The child holding the focus
+ * shows at once: the cursor never waits on a reveal.
+ */
+.lc-st-layer[data-state="enter"][data-stagger] > * {
+  transition-property: opacity, transform;
+  transition-duration: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+  transition-delay: calc(min(var(--i, 0), 4) * var(--transition-duration-lc-instant) / 4 * var(--lc-motion-travel) * var(--lc-motion-time));
+}
+.lc-st-layer[data-stagger] > :nth-child(2) {
+  --i: 1;
+}
+.lc-st-layer[data-stagger] > :nth-child(3) {
+  --i: 2;
+}
+.lc-st-layer[data-stagger] > :nth-child(4) {
+  --i: 3;
+}
+.lc-st-layer[data-stagger] > :nth-child(n + 5) {
+  --i: 4;
+}
+.lc-st-layer[data-state="enter"][data-stagger] > :focus-within {
+  transition: none;
+}
+@starting-style {
+  .lc-st-layer[data-state="enter"]:not([data-stagger]),
+  .lc-st-layer[data-state="enter"][data-stagger] > * {
+    opacity: 0;
+    transform: translate(
+      calc(var(--lc-st-x) * var(--lc-st-sign) * var(--lc-motion-travel)),
+      calc(var(--lc-st-y) * var(--lc-motion-travel))
+    );
+  }
+}
+
+/*
  * iOS and iPadOS WebKit (the only engines with -webkit-touch-callout). There a tab is closed once it passes its memory
  * limit (#110), and the full-screen menus' layers are held at the screen's 3x resolution, so the menus keep fewer.
  * - The pause menu under Settings is not drawn (.lc-menu-covered): about 70 MB of layers with Settings open, in the
