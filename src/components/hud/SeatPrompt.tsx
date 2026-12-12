@@ -66,7 +66,7 @@ export function SeatPrompt({ wanted, holdLabel, onAdjust }: { wanted: boolean; h
   return (
     <div
       role="status"
-      className="lc-ui-zoom pointer-events-auto fixed top-[calc(env(safe-area-inset-top,0px)+5.5rem)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] mx-auto z-50 flex w-fit max-w-[36rem] flex-wrap items-center gap-x-3 gap-y-2 rounded-lc-row border border-lc-line bg-lc-carbon/95 py-2 pe-2 ps-4 text-[13px] text-lc-chalk shadow-lc-pop"
+      className="lc-ui-zoom pointer-events-auto fixed top-[calc(env(safe-area-inset-top,0px)+5.5rem)] left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] mx-auto z-(--z-lc-prompt) flex w-fit max-w-[36rem] flex-wrap items-center gap-x-3 gap-y-2 rounded-lc-row border border-lc-line bg-lc-carbon/95 py-2 pe-2 ps-4 text-[13px] text-lc-chalk shadow-lc-pop"
     >
       <span className="min-w-0">{tx.rich("text", { key: holdLabel, b: (chunks) => <b className="font-semibold text-lc-volt">{chunks}</b> })}</span>
       <span className="flex items-center gap-1">

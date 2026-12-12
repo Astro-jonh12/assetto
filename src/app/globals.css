@@ -271,7 +271,8 @@ html:lang(ar) * {
   --z-lc-prompt: 45; /* one-time prompts and hints over the shell: pairing, seat, stall, triple screens */
   --z-lc-menu: 50; /* screens opened from the shell: Settings, setup, career, the HUD layout editor */
   --z-lc-results: 60; /* podium, the pre-race show, status over a race (now playing, a car rule) */
-  --z-lc-loading: 70; /* the loading screen, a compile in progress, a broadcast's card between races */
+  --z-lc-loading: 70; /* the loading screen, a compile in progress ("Preparing the lights") */
+  --z-lc-broadcast: 75; /* a broadcast feed's own graphics (its card between races), over everything the game draws */
   --z-lc-notice: 80; /* dialogs and errors that must sit over everything */
 
   /* Scrims (docs/DESIGN.md §5): the dim and blur behind a dialog, and behind a full-screen menu. `lc-scrim-dialog` */

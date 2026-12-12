@@ -72,7 +72,7 @@ export function CameraToast({ cameraMode, active, freeCameraKey = "F7" }: Camera
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed top-[max(4.75rem,calc(env(safe-area-inset-top)+3.75rem))] left-1/2 z-30 flex -translate-x-1/2 justify-center short:top-[max(3rem,calc(env(safe-area-inset-top)+2.25rem))]"
+      className="pointer-events-none fixed top-[max(4.75rem,calc(env(safe-area-inset-top)+3.75rem))] left-1/2 z-(--z-lc-toast) flex -translate-x-1/2 justify-center short:top-[max(3rem,calc(env(safe-area-inset-top)+2.25rem))]"
     >
       {shown && spec ? (
         <div

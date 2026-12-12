@@ -4501,7 +4501,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         <p
           role="status"
           // Bottom centre, over the footer's row and clear of the pairing prompts under it
-          className="lc-ui-zoom pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-40 mx-auto my-0 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 border border-lc-line bg-lc-carbon/95 px-3 py-1.5 text-[13px] leading-snug text-lc-fog"
+          className="lc-ui-zoom pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-(--z-lc-prompt) mx-auto my-0 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 border border-lc-line bg-lc-carbon/95 px-3 py-1.5 text-[13px] leading-snug text-lc-fog"
         >
           <Icon name="volume" className="shrink-0 text-lc-volt" />
           {tx("soundOnFirstInput")}
@@ -4550,7 +4550,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       {/* Night or rain picked mid-session: the new lights are compiled before the drive goes on (drive-session.ts) */}
       {/* ...and a car switched to, still compiling once the drive is under way (WebGL), and a graphics preset picked */}
       {preparingLights || preparingCar || preparingGraphics ? (
-        <div role="status" aria-live="polite" className="fixed inset-0 z-50 flex items-center justify-center bg-lc-void/70 px-4 backdrop-blur-sm">
+        <div role="status" aria-live="polite" className="fixed inset-0 z-(--z-lc-loading) flex items-center justify-center bg-lc-void/70 px-4 backdrop-blur-sm">
           <p className="m-0 text-center text-[15px] font-semibold text-lc-chalk">
             {tx(preparingLights ? "preparingLights" : preparingGraphics ? "preparingGraphics" : "preparingCar")}
           </p>

@@ -59,6 +59,7 @@ export const Z = {
   menu: "z-(--z-lc-menu)",
   results: "z-(--z-lc-results)",
   loading: "z-(--z-lc-loading)",
+  broadcast: "z-(--z-lc-broadcast)",
   notice: "z-(--z-lc-notice)",
 } as const;
 export type ZTier = keyof typeof Z;
