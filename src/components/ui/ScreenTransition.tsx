@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { tabStops } from "@/components/menu/useFocusNav";
 import { exitDelay, motionMode } from "./motion";
 import { cx, DURATION_MS } from "./styles";
 
@@ -58,9 +59,16 @@ function sidesOf(direction: TransitionDirection, delta: number): { from: Side; t
 /**
  * A screen's content that changes in place (a title panel, the pause menu's tabs, a settings tab, a wizard step):
  * on a change of `id` the old content fades out over the same box while the new one slides a few px in and fades up,
- * in a quarter of a second at most. The new content is there and takes the focus at once (nothing waits on the
- * motion); the old is inert and hidden from screen readers while it goes, and laid over the box rather than in the
- * flow, so nothing below moves. With less motion asked for it is a plain fade; on iOS, a plain swap.
+ * in a quarter of a second at most. The new content is there at once (nothing waits on the motion): when the focus
+ * was in the old content it moves in the same commit to the new content's `[data-nav-default]`, else its first
+ * control, so the keyboard and pad cursor never lands on the page. The old is inert and hidden from screen readers
+ * while it goes, and laid over the box rather than in the flow, so nothing below moves. With less motion asked for it
+ * is a plain fade; on iOS, a plain swap.
+ *
+ * For about 100 ms both contents are in the page: an `id` in the content (a label's `htmlFor` target) is there twice
+ * meanwhile, whether written out or made by a `useId` outside the content and passed in. Put such an id on a box
+ * outside the ScreenTransition, or make it with `useId` inside the content that changes (a component of its own), so
+ * the old and the new each have their own.
  */
 export function ScreenTransition({
   id,
@@ -72,6 +80,9 @@ export function ScreenTransition({
   children,
 }: ScreenTransitionProps) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const currentRef = useRef<HTMLDivElement>(null);
+  // The focus was in the content as it changed: it follows into the new content
+  const focusWasIn = useRef(false);
   const [shown, setShown] = useState<Shown>({ id, index, from: null, turn: 0 });
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   // The content as last drawn, which the old layer keeps drawing while it leaves
@@ -81,6 +92,7 @@ export function ScreenTransition({
   if (id !== shown.id) {
     const { from, to } = sidesOf(direction, (index ?? 0) - (shown.index ?? 0));
     const still = exitDelay("instant") > 0;
+    focusWasIn.current = typeof document !== "undefined" && Boolean(boxRef.current?.contains(document.activeElement));
     setLeaving(still ? { id: shown.id, node: drawn.current, to } : null);
     setShown({ id, index, from: still ? from : null, turn: shown.turn + 1 });
   }
@@ -88,6 +100,17 @@ export function ScreenTransition({
   useLayoutEffect(() => {
     drawn.current = children;
   });
+
+  // The old content turned inert (or went): the cursor moves on into the new one before anything paints
+  useLayoutEffect(() => {
+    if (!focusWasIn.current) return;
+    focusWasIn.current = false;
+    const layer = currentRef.current;
+    if (!layer || layer.contains(document.activeElement)) return;
+    const stops = tabStops(layer);
+    const wanted = layer.querySelector<HTMLElement>("[data-nav-default]");
+    (wanted && stops.includes(wanted) ? wanted : stops[0])?.focus({ preventScroll: true });
+  }, [shown.turn]);
 
   const entering = shown.from !== null;
   // Arrived: plain content again (the stagger's rules and the box's clip let go)
@@ -126,6 +149,7 @@ export function ScreenTransition({
     <div ref={boxRef} className={cx("lc-st", className)}>
       <div
         key={`lc-st-${shown.id}`}
+        ref={currentRef}
         className={cx("lc-st-layer", layerClassName)}
         data-state={entering ? "enter" : "open"}
         data-in={entering ? (shown.from ?? undefined) : undefined}

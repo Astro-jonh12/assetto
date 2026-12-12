@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { isTextEntry } from "@/components/menu/focus-hover";
 import { tabStops, useFocusNav } from "@/components/menu/useFocusNav";
 import { boxesAround, restoreFocus, type FocusReturn } from "./focusable";
-import { inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, topLayerSurface, useBackLayer, useLayerRoot } from "./layers";
+import { inheritsZoom, isTopLayer, LAYER_ATTR, pressAnswered, pushLayer, topLayerSurface, useBackLayer, useLayerRoot } from "./layers";
 import { usePresence } from "./Presence";
 import { cx, SCRIM, Z, type ZTier } from "./styles";
 
@@ -159,9 +159,9 @@ export function Overlay({
         layerClassName,
       )}
       onPointerDown={(e) => {
-        // A press on the scrim itself, while this is the top layer: a press that closed a list open over it is not
-        // also taken for this one
-        if (!dismissOnBackdrop || leaving) return;
+        // A press on the scrim itself, while this is the top layer: a press that closed a list open over it (which has
+        // left the stack by now) is not also taken for this one
+        if (!dismissOnBackdrop || leaving || pressAnswered(e.nativeEvent)) return;
         if (e.target !== e.currentTarget && e.target !== scrimRef.current) return;
         if (isTopLayer(token, panelRef.current)) dismiss();
       }}

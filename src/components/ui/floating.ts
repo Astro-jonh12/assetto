@@ -69,7 +69,9 @@ export function placeFloating(el: HTMLElement, anchor: Element, root: HTMLElemen
   const gap = o.offset * zoom;
   const room = Math.max(0, Math.min(frame.right - frame.left - 2 * m, (o.maxWidth ?? Infinity) * zoom));
 
-  // Measured at its own size first: nothing pinned, no height cap
+  // Measured at its own size first: nothing pinned, no height cap. Uncapped, a list scrolled down (it or a box in it)
+  // would lose its place, so where each was scrolled to is kept and put back once it is capped again
+  const scrolled = scrolledIn(el);
   const s = el.style;
   s.left = "0px";
   s.top = "0px";
@@ -115,7 +117,16 @@ export function placeFloating(el: HTMLElement, anchor: Element, root: HTMLElemen
   const originX = Math.max(0, Math.min(w, a.left + a.width / 2 - x));
   s.transformOrigin = `${px(originX / zoom)} ${side === "bottom" ? "0" : "100%"}`;
   el.dataset.side = side;
+  for (const [box, top] of scrolled) box.scrollTop = top;
   return { side, anchor: a };
+}
+
+/** `el` and the boxes in it that are scrolled down, with how far */
+function scrolledIn(el: HTMLElement): [Element, number][] {
+  const out: [Element, number][] = [];
+  if (el.scrollTop > 0) out.push([el, el.scrollTop]);
+  for (const box of el.querySelectorAll("*")) if (box.scrollTop > 0) out.push([box, box.scrollTop]);
+  return out;
 }
 
 /** The anchor moved since it was placed (the page scrolled under it), by more than a pixel */

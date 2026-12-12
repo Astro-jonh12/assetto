@@ -219,7 +219,10 @@ function DialogDemos() {
           </span>
           <Toggle aria-label="Share with friends" checked={shared} onChange={setShared} />
         </div>
-        <Caption>Change something, then Cancel or Esc: a confirmation opens over this dialog.</Caption>
+        <Caption>
+          Change something, then Cancel or Esc: a confirmation opens over this dialog. Open Track and press the dim area:
+          the list closes, the dialog stays.
+        </Caption>
       </Modal>
 
       <ConfirmDialog
@@ -446,8 +449,9 @@ function TransitionDemo() {
   return (
     <div className={`${CARD} flex flex-col gap-4`}>
       <CardHead title="Screen transition">
-        The old content fades out over the same box while the new slides a few px in, in 250 ms at most. The focus can
-        land in the new content at once. Tabs move sideways by their order, Back and Next as steps.
+        The old content fades out over the same box while the new slides a few px in, in 250 ms at most. Tabs move
+        sideways by their order, Back and Next as steps. Continue sits in the content: pressed from the keyboard, the
+        cursor moves on into the next step at once.
       </CardHead>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
@@ -466,23 +470,29 @@ function TransitionDemo() {
           <Toggle aria-label="Stagger" checked={stagger} onChange={setStagger} hideState />
         </label>
       </div>
-      <ScreenTransition
-        id={step}
-        index={index}
-        direction={way}
-        stagger={stagger}
-        className="min-h-80"
-        layerClassName="flex flex-col gap-1.5"
-      >
-        <span id={panelId} className="lc-field-label">
-          {current.label}: choose one
-        </span>
-        {current.rows.map((r, i) => (
-          <Button key={r} size="sm" variant="secondary" className="justify-start" data-nav-default={i === 0 ? "" : undefined}>
-            {r}
-          </Button>
-        ))}
-      </ScreenTransition>
+      {/* The panel's id sits outside the content that changes, so it is never in the page twice */}
+      <div id={panelId} role="tabpanel" aria-label={current.label}>
+        <ScreenTransition
+          id={step}
+          index={index}
+          direction={way}
+          stagger={stagger}
+          className="min-h-80"
+          layerClassName="flex flex-col gap-1.5"
+        >
+          <span className="lc-field-label">{current.label}: choose one</span>
+          {current.rows.map((r, i) => (
+            <Button key={r} size="sm" variant="secondary" className="justify-start" data-nav-default={i === 0 ? "" : undefined}>
+              {r}
+            </Button>
+          ))}
+          {STEPS[index + 1] ? (
+            <Button size="sm" variant="primary" className="self-end" onClick={() => go(1)}>
+              Continue to {STEPS[index + 1].label}
+            </Button>
+          ) : null}
+        </ScreenTransition>
+      </div>
       <div className="flex justify-between gap-2">
         <Button size="sm" variant="ghost" icon={<Icon name="previous" />} disabledReason={index === 0 ? "This is the first step" : undefined} onClick={() => go(-1)}>
           Back
