@@ -132,6 +132,7 @@ import type { PodiumUi } from "@/lib/render/podium-shot";
 import type { PreRaceShowUi } from "@/lib/render/pre-race-show";
 import { PreRaceShow } from "./hud/pre-race/PreRaceShow";
 import { RaceBroadcast } from "./hud/RaceBroadcast";
+import { playerDriving } from "@/lib/broadcast/battle";
 import type { RaceRecord } from "@/lib/sim/race-history";
 import { uiViewportWidth } from "@/lib/display/ui-frame";
 import { HotHudProvider, LIVE_KEYS, LiveSlot, useHotHud, type HotKeys } from "./hud/hot-hud";
@@ -914,6 +915,7 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
               shown={hudMode === "live" && !hudHidden && !lightsPhase}
               scale={scale}
               layout={preset}
+              playerDriving={!props.watch && !props.replay && !t.aiAutopilot && playerDriving(t.race)}
             />
           ) : null,
         )
