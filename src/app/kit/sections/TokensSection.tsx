@@ -218,7 +218,7 @@ export function TokensSection() {
                     "lc-chip-text absolute inline-flex h-8 items-center rounded-full border border-lc-keyline bg-lc-titanium px-3 text-lc-chalk shadow-lc-pop",
                     Z[t],
                   )}
-                  style={{ left: `${i * 8.4}%`, top: `${(i % 4) * 1.4}rem` }}
+                  style={{ left: `${i * 6.5}%`, top: `${(i % 3) * 1}rem` }}
                 >
                   {t}
                 </span>
