@@ -96,17 +96,21 @@ check('… from the one definition, not a copy of the string', touch.includes('T
 // `lc-scrim-menu`: globals.css), which carry their blur in a token. The scrims are checked first: each must blur by a
 // real amount, unconditionally, and nothing in the stylesheet may take that blur off on a touch screen.
 const globalsCss = read('src/app/globals.css');
+// Comments may name the scrims and their tokens freely: every scrim check reads the stylesheet without them
+const uncommented = globalsCss.replace(/\/\*[\s\S]*?\*\//g, '');
 const SCRIMS = ['lc-scrim-dialog', 'lc-scrim-menu'] as const;
 for (const scrim of SCRIMS) {
-  const body = new RegExp(`@utility\\s+${scrim}\\s*\\{([^}]*)\\}`).exec(globalsCss)?.[1] ?? '';
+  const body = new RegExp(`@utility\\s+${scrim}\\s*\\{([^}]*)\\}`).exec(uncommented)?.[1] ?? '';
   const blurVar = `--${scrim}-blur`;
-  const amount = new RegExp(`${blurVar}:\\s*(\\d+(?:\\.\\d+)?)px\\s*;`).exec(globalsCss)?.[1];
+  const amount = new RegExp(`${blurVar}:\\s*(\\d+(?:\\.\\d+)?)px\\s*;`).exec(uncommented)?.[1];
   const blurs =
     body.includes(`backdrop-filter: blur(var(${blurVar}))`) && body.includes(`-webkit-backdrop-filter: blur(var(${blurVar}))`);
   check(`the shared ${scrim} blurs (${amount ?? '?'} px) with no condition around it`, blurs && Number(amount) > 0);
+  // A second declaration of the amount (in a media query, under a data attribute) could set it to 0 somewhere
+  const declared = uncommented.match(new RegExp(`(?<![\\w-])${blurVar}\\s*:`, 'g'))?.length ?? 0;
+  check(`… and ${blurVar} is declared once, so nothing sets it to 0 somewhere`, declared === 1, `${declared} declaration(s)`);
   // Any rule naming the scrim class again (a media query, a data-attribute guard) could switch its blur off somewhere.
-  // The class only: not its `--lc-scrim-*` variables, and not comments
-  const uncommented = globalsCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  // The class only: not its `--lc-scrim-*` variables
   const mentions = uncommented.match(new RegExp(`(?<![\\w-])${scrim}(?![\\w-])`, 'g'))?.length ?? 0;
   check(`… and globals.css never names ${scrim} a second time to switch the blur off`, mentions === 1, `${mentions} mention(s)`);
 }
@@ -120,7 +124,9 @@ const KEEPS_BLUR = [
 ];
 for (const rel of KEEPS_BLUR) {
   const text = read(rel);
-  const scrimmed = SCRIMS.some((s) => new RegExp(`(^|[\\s"'\`])${s}([\\s"'\`]|$)`, 'm').test(text));
+  // A scrim named only in a comment draws nothing (`//` after a colon is a URL, not a comment)
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const scrimmed = SCRIMS.some((s) => new RegExp(`(^|[\\s"'\`])${s}([\\s"'\`]|$)`, 'm').test(code));
   const blurred = /backdrop-blur-(?!none)/.test(text) || scrimmed;
   const untouched = !text.includes('HUD_GLASS') && !text.includes('pointer-coarse:backdrop-blur-none');
   check(`${rel.split('/').pop()} keeps its blur on every device`, blurred && untouched, scrimmed ? 'shared scrim' : 'own backdrop-blur');
