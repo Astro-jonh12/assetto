@@ -13,7 +13,7 @@ import { carAheadOnRoad, earnedAtDetection } from "@/lib/sim/overtaking-rules";
 import { CarDamage } from "@/lib/sim/car-damage";
 import { damageStatusOf, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M } from "@/lib/sim/player-damage";
 import { ClearHold, ContactGuard } from "@/lib/sim/contact-guard";
-import { ghostsOpeningLap, inOpeningLapGhost, OPENING_LAP_GHOST_MAX_M } from "@/lib/sim/mp-contact";
+import { ghostsOpeningLap, inOpeningLapGhost, OPENING_LAP_GHOST_MAX_M, openingLapGhostCountdown } from "@/lib/sim/mp-contact";
 import { OnlineBlueFlags, type BlueFlagRival } from "@/lib/sim/mp-blue-flags";
 import { LappedGhosts } from "@/lib/sim/lapped-ghost";
 import { classifiedTimeS, raceOrder, type RacerProgress } from "@/lib/sim/race-order";
@@ -60,6 +60,10 @@ const MAX_FLAG_CALLS = 20;
 /** "Lap 1: no contact" is on the race control feed this long from the start (s), under this id (steward-client.ts's own notice is 99_999) */
 export const OPENING_LAP_NOTICE_S = 8;
 const OPENING_LAP_NOTICE_ID = 99_998;
+/** "Contact on" stays on the race control feed this long after the player's car left the opening lap's ghost (s) */
+export const OPENING_LAP_END_NOTICE_S = 4;
+/** The count to the ghost's end and "Contact on" are one notice, its words changing */
+const OPENING_LAP_END_NOTICE_ID = 99_997;
 
 export type { DirectorAction };
 
@@ -1834,7 +1838,7 @@ export class MultiplayerRace {
   private raceControlFeed(raceTimeS: number, field: readonly RacerProgress[]): RaceStatus["raceControl"] {
     const codes = new Map(field.map((r) => [r.id, r.code]));
     const local = this.localFeed.filter((e) => raceTimeS <= e.expiresAtS).map((e) => e.msg);
-    const lap1 = this.openingLapNotice(raceTimeS);
+    const lap1 = this.openingLapNotice(raceTimeS) ?? this.openingLapEndNotice(raceTimeS);
     const feed = [...local, ...(lap1 ? [lap1] : []), ...this.stewards.feed(raceTimeS, (peer) => codes.get(peer) ?? normalizeDriverCode(undefined, undefined, peer))];
     return feed.length > 0 ? feed.slice(0, 2) : undefined;
   }
@@ -1855,6 +1859,48 @@ export class MultiplayerRace {
       detail: capped
         ? tx("game.raceControl.openingLapGhostDetailKm", { km: OPENING_LAP_GHOST_MAX_M / 1000 })
         : tx("game.raceControl.openingLapGhostDetail"),
+    };
+  }
+
+  /** The player's car was last seen inside the opening lap's ghost (only then is leaving it news) */
+  private inOpeningGhost = false;
+  /** Race time the player's car left the opening lap's ghost (s); null before, and for a car never seen inside it */
+  private openingGhostEndedS: number | null = null;
+
+  /**
+   * The end of the opening lap's ghost, for the player's own car: "Contact on in 3" (2, 1) over its last seconds at
+   * the car's speed (`openingLapGhostCountdown`), then "Contact on" for OPENING_LAP_END_NOTICE_S. Two cars touch once
+   * both are past it, so a car is told when its own ghost ends. Not for a spectator, a car waiting to come back, one
+   * that has finished, or one race control ghosts anyway; a car first seen past the ghost (back after a reload) is
+   * told nothing
+   */
+  private openingLapEndNotice(raceTimeS: number): RaceControlFeedMessage | null {
+    if (!this.ghostsOpeningLap || this.spectating || this.rejoinWaiting || this.lapClock.finishTimeS !== null) return null;
+    const distM = this.lapClock.distM;
+    if (inOpeningLapGhost(distM, this.lapLengthM)) {
+      this.inOpeningGhost = true;
+      this.openingGhostEndedS = null;
+    } else if (this.inOpeningGhost) {
+      this.inOpeningGhost = false;
+      this.openingGhostEndedS = raceTimeS;
+    }
+    if (this.stewards.ghosted(this.localPeerId, raceTimeS)) return null;
+    if (this.inOpeningGhost) {
+      const seconds = openingLapGhostCountdown(distM, this.playerSpeedMs, this.lapLengthM);
+      if (seconds === null) return null;
+      return {
+        id: OPENING_LAP_END_NOTICE_ID,
+        kind: "info",
+        text: tx("game.raceControl.openingLapGhostEnding", { seconds }),
+        detail: tx("game.raceControl.openingLapGhostEndingDetail"),
+      };
+    }
+    if (this.openingGhostEndedS === null || raceTimeS - this.openingGhostEndedS > OPENING_LAP_END_NOTICE_S) return null;
+    return {
+      id: OPENING_LAP_END_NOTICE_ID,
+      kind: "info",
+      text: tx("game.raceControl.openingLapGhostEnded"),
+      detail: tx("game.raceControl.openingLapGhostEndedDetail"),
     };
   }
 
