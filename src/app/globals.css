@@ -1672,3 +1672,373 @@ html[data-bmc-code] #bmc-iframe {
     height: calc(100dvh - var(--lc-bmc-code-h, 0px)) !important;
   }
 }
+
+/* =====================================================================================================================
+ * Kit polish: shape directions, the controls' motion and finish (docs/DESIGN.md §4 Shape directions, §10 Motion).
+ * Everything from here to "end of kit polish" belongs to this pass.
+ * ===================================================================================================================== */
+
+/*
+ * Radius roles for the parts that were plain pills, so a shape direction reaches them too (9999px is today's pill), and
+ * the finish: light on the top edge of a raised part, shade along the top of a recessed one. Inset, so nothing moves.
+ */
+@theme {
+  --radius-lc-action: 9999px; /* buttons, icon buttons */
+  --radius-lc-pill: 9999px; /* segments, tabs, the rail's small links, the chosen marker that slides between them */
+  --radius-lc-track: 9999px; /* the groove a row of pills sits in */
+  --radius-lc-cap: 9999px; /* key caps and pad prompts */
+  --radius-lc-knob: 9999px; /* switches and their thumbs, round step buttons, the play disc, medals */
+
+  --inset-shadow-lc-edge: inset 0 1px 0 color-mix(in srgb, var(--color-lc-chalk) 6%, transparent);
+  --inset-shadow-lc-volt-edge: inset 0 1px 0 color-mix(in srgb, var(--color-lc-chalk) 40%, transparent);
+  --inset-shadow-lc-groove: inset 0 1px 3px color-mix(in srgb, var(--color-lc-well) 80%, transparent);
+  /* A key cap's lower lip: the side of the key, under its face */
+  --inset-shadow-lc-key: inset 0 -2px 0 color-mix(in srgb, var(--color-lc-keyline) 55%, transparent);
+}
+
+/*
+ * Shape directions: <html data-shape="a" | "b" | "c">, set by shape.ts from ?shape= and kept for the session. Any
+ * element may carry it to show a direction inside another (the kit's focus gallery).
+ * - A, refined rounded: today's radii. The default.
+ * - B, motorsport chamfer: near-square corners with 45° cuts: one at a surface's top end, a pair on actions, pills,
+ *   grooves and tags (top start and bottom end, leaning forward like the logo), every corner on caps and knobs.
+ * - C, hybrid: A's rounded surfaces, B's pair of cuts on actions and pills, and on a tile or row while it is chosen or
+ *   under the cursor.
+ * The cuts are corner-shape, which shapes the border, background, inset hairlines, outline and halo together: the
+ * cursor's ring follows the cut and is never clipped. They are logical corners, so they mirror right to left. Without
+ * corner-shape a direction keeps its radii and draws no cut; data-corner="fallback" (on <html>, or on a part of the
+ * page) shows that in Chrome too.
+ * The HUD (.lc-safe-frame) keeps A in every direction.
+ */
+[data-shape="a"],
+[data-shape] .lc-safe-frame {
+  --radius-lc-sheet: 26px;
+  --radius-lc-card: 20px;
+  --radius-lc-tile: 16px;
+  --radius-lc-row: 12px;
+  --radius-lc-nub: 8px;
+  --radius-lc-action: 9999px;
+  --radius-lc-pill: 9999px;
+  --radius-lc-track: 9999px;
+  --radius-lc-cap: 9999px;
+  --radius-lc-knob: 9999px;
+}
+[data-shape="b"] {
+  --radius-lc-sheet: 6px;
+  --radius-lc-card: 4px;
+  --radius-lc-tile: 4px;
+  --radius-lc-row: 3px;
+  --radius-lc-nub: 2px;
+  --radius-lc-action: 3px;
+  --radius-lc-pill: 3px;
+  --radius-lc-track: 4px;
+  --radius-lc-cap: 3px;
+  --radius-lc-knob: 4px;
+}
+[data-shape="c"] {
+  --radius-lc-sheet: 26px;
+  --radius-lc-card: 20px;
+  --radius-lc-tile: 16px;
+  --radius-lc-row: 12px;
+  --radius-lc-nub: 8px;
+  --radius-lc-action: 8px;
+  --radius-lc-pill: 7px;
+  --radius-lc-track: 9999px;
+  --radius-lc-cap: 9999px;
+  --radius-lc-knob: 9999px;
+}
+
+/* The size of each role's cut. A part may set its own (--lc-cut on a large button); a utility wins over these */
+@layer components {
+  .rounded-lc-sheet {
+    --lc-cut: 24px;
+  }
+  .rounded-lc-card {
+    --lc-cut: 16px;
+  }
+  .rounded-lc-tile {
+    --lc-cut: 13px;
+  }
+  .rounded-lc-row {
+    --lc-cut: 9px;
+  }
+  .rounded-lc-nub {
+    --lc-cut: 5px;
+  }
+  .rounded-lc-action {
+    --lc-cut: 11px;
+  }
+  .rounded-lc-pill {
+    --lc-cut: 9px;
+  }
+  .rounded-lc-track {
+    --lc-cut: 12px;
+  }
+  .rounded-lc-cap {
+    --lc-cut: 5px;
+  }
+  /* A square knob turns octagonal; a switch's track sets a length instead */
+  .rounded-lc-knob {
+    --lc-cut: 29.3%;
+  }
+}
+
+@supports (corner-shape: bevel) {
+  @scope ([data-shape="b"]:not([data-corner="fallback"], [data-corner="fallback"] *)) to ([data-shape], .lc-safe-frame) {
+    /* A surface: one cut, at its top end */
+    :is(.rounded-lc-sheet, .rounded-lc-card, .rounded-lc-tile, .rounded-lc-row) {
+      border-start-end-radius: var(--lc-cut);
+      corner-start-end-shape: bevel;
+    }
+    /* An action, a pill, a groove or a tag: the pair that leans forward */
+    :is(.rounded-lc-action, .rounded-lc-pill, .rounded-lc-track, .rounded-lc-nub) {
+      border-start-start-radius: var(--lc-cut);
+      border-end-end-radius: var(--lc-cut);
+      corner-start-start-shape: bevel;
+      corner-end-end-shape: bevel;
+    }
+    /* A cap or a knob: every corner */
+    :is(.rounded-lc-cap, .rounded-lc-knob) {
+      border-radius: var(--lc-cut);
+      corner-shape: bevel;
+    }
+    /* A slider's thumb turns octagonal like the switch's knob, its track squared off */
+    .lc-range::-webkit-slider-thumb {
+      border-radius: 30%;
+      corner-shape: bevel;
+    }
+    .lc-range::-webkit-slider-runnable-track {
+      border-radius: 1px;
+    }
+  }
+  @scope ([data-shape="c"]:not([data-corner="fallback"], [data-corner="fallback"] *)) to ([data-shape], .lc-safe-frame) {
+    :is(.rounded-lc-action, .rounded-lc-pill),
+    /* A tile, a row or an action the size of a card (the title screen's Drive): rounded at rest, cut while it is chosen
+       or under the cursor */
+    :is(.rounded-lc-card, .rounded-lc-tile, .rounded-lc-row):is(:focus, [data-cursor], [data-chosen], [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]),
+    /* A text field's well while its field is in use */
+    .rounded-lc-row:has(> :is(input, textarea):focus),
+    .lc-row-ring:is(:focus-within, [data-cursor]) {
+      border-start-start-radius: var(--lc-cut);
+      border-end-end-radius: var(--lc-cut);
+      corner-start-start-shape: bevel;
+      corner-end-end-shape: bevel;
+    }
+  }
+}
+
+/* B's rows read as a timing tower: a hairline between rows, in the gap, so nothing moves */
+@scope ([data-shape="b"]) to ([data-shape], .lc-safe-frame) {
+  [data-setting-row] {
+    position: relative;
+  }
+  [data-setting-row] + [data-setting-row]::before {
+    content: "";
+    position: absolute;
+    inset-inline: 8px;
+    top: -2.5px;
+    height: 1px;
+    background: var(--color-lc-line);
+    pointer-events: none;
+  }
+}
+
+/* A toggle or slider ringed whole inside its label takes the row's radius, whatever the direction (in the base layer,
+   after the ring it adjusts, so a label's own corners still win) */
+@layer base {
+  :where(label):has(:where(input):focus-visible),
+  :where(html[data-input="pad"]) :where(label):has(:where(input):focus) {
+    border-radius: var(--radius-lc-row);
+  }
+}
+
+/*
+ * A control's own timing (MOTION in styles.ts): colours and edges change at fast on the house curve; a press lands at
+ * instant and lets go on the spring, so it settles with a small give. Under the keys or a pad MOTION turns it off, so a
+ * cursor move lands at once.
+ */
+@layer components {
+  .lc-ctl {
+    --lc-ctl-tint: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+    --lc-ctl-move: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+    --lc-ctl-curve: var(--ease-lc-spring);
+    transition-property: background-color, border-color, outline-color, box-shadow, color, opacity, transform, scale, translate;
+    transition-duration:
+      var(--lc-ctl-tint), var(--lc-ctl-tint), var(--lc-ctl-tint), var(--lc-ctl-tint), var(--lc-ctl-tint), var(--lc-ctl-tint),
+      var(--lc-ctl-move), var(--lc-ctl-move), var(--lc-ctl-move);
+    transition-timing-function:
+      var(--ease-lc), var(--ease-lc), var(--ease-lc), var(--ease-lc), var(--ease-lc), var(--ease-lc), var(--lc-ctl-curve),
+      var(--lc-ctl-curve), var(--lc-ctl-curve);
+  }
+  .lc-ctl:active {
+    --lc-ctl-move: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+    --lc-ctl-curve: var(--ease-lc);
+  }
+}
+
+/*
+ * The chosen marker that slides between the options of a Segmented, Tabs or NavList (sliding-indicator.ts moves it with
+ * the Web Animations API, on transform only). It sits under the options; the cursor's volt is the option's own.
+ */
+.lc-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+/*
+ * Rolling digits (RollingText): a digit that changes comes in from below when the value rises and from above when it
+ * falls, inside a slot that clips it. Fades only under reduced motion; no motion at all on iOS.
+ */
+.lc-roll-slot {
+  display: inline-block;
+  overflow-y: clip;
+  overflow-x: visible;
+  vertical-align: top;
+}
+.lc-roll-in {
+  display: inline-block;
+  animation: lc-roll-in calc(var(--transition-duration-lc-fast) * var(--lc-motion-time)) var(--ease-lc) backwards;
+}
+.lc-roll-in[data-dir="down"] {
+  --lc-roll-from: -0.7lh;
+}
+@keyframes lc-roll-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--lc-roll-from, 0.7lh) * var(--lc-motion-travel));
+  }
+}
+
+/*
+ * A slider's thumb is picked up when held: it grows a little and settles back on the spring when let go. Reduced
+ * motion keeps it its size; iOS has no motion in the menus.
+ */
+@layer components {
+  .lc-range::-webkit-slider-thumb {
+    transition: scale calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc-spring);
+  }
+  .lc-range:active::-webkit-slider-thumb {
+    scale: calc(1 + 0.15 * var(--lc-motion-travel));
+  }
+  .lc-range::-moz-range-thumb {
+    transition: scale calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc-spring);
+  }
+  .lc-range:active::-moz-range-thumb {
+    scale: calc(1 + 0.15 * var(--lc-motion-travel));
+  }
+}
+
+/*
+ * Something arriving in place (a status message, an empty list's line): it rises 4 px as it fades in. A fade only under
+ * reduced motion; at once on iOS.
+ */
+.lc-rise-in {
+  animation: lc-rise-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+}
+@keyframes lc-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(4px * var(--lc-motion-travel));
+  }
+}
+
+/*
+ * A small mark arriving (a check on a chosen tile, the changed dot, a medal earned): it grows in on the spring.
+ * Reduced motion fades it; iOS shows it at once.
+ */
+.lc-pop-spring {
+  animation: lc-pop-spring calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc-spring) backwards;
+}
+@keyframes lc-pop-spring {
+  from {
+    opacity: 0;
+    scale: calc(1 - 0.45 * var(--lc-motion-travel));
+  }
+}
+
+/*
+ * A list that mounts comes in one entry after another (Stagger, or the class on any list): each rises 6 px and fades,
+ * a quarter of instant (25 ms) after the one before, capped at the seventh, so a long list is no slower. The entry
+ * holding the focus shows at once: the cursor never waits on a reveal. Backwards only, so nothing is held after.
+ */
+.lc-stagger > * {
+  animation: lc-stagger-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+  animation-delay: calc(min(var(--i, 0), 6) * var(--transition-duration-lc-instant) / 4 * var(--lc-motion-time));
+}
+.lc-stagger > :nth-child(2) {
+  --i: 1;
+}
+.lc-stagger > :nth-child(3) {
+  --i: 2;
+}
+.lc-stagger > :nth-child(4) {
+  --i: 3;
+}
+.lc-stagger > :nth-child(5) {
+  --i: 4;
+}
+.lc-stagger > :nth-child(6) {
+  --i: 5;
+}
+.lc-stagger > :nth-child(n + 7) {
+  --i: 6;
+}
+.lc-stagger > :focus-within,
+.lc-stagger > :focus {
+  animation: none;
+}
+@keyframes lc-stagger-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(6px * var(--lc-motion-travel));
+  }
+}
+
+/*
+ * A skeleton's sheen: a faint band crossing the block from its start, on transform only, while the content loads. Off
+ * under reduced motion and on iOS, where the block simply stands still.
+ */
+.lc-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.lc-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-lc-chalk) 6%, transparent), transparent);
+  /* ui-allow: off-token-duration a loading loop keeps its own timing, as the other status loops do */
+  animation: lc-sheen 1.6s var(--ease-lc) infinite;
+}
+.lc-sheen:dir(rtl)::after {
+  animation-direction: reverse;
+}
+@keyframes lc-sheen {
+  to {
+    translate: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-sheen::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+:root[data-motion="reduce"] .lc-sheen::after,
+:root[data-motion="off"] .lc-sheen::after {
+  animation: none;
+  opacity: 0;
+}
+@supports (-webkit-touch-callout: none) {
+  .lc-sheen::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ---- end of kit polish ---- */
