@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { openBackLayer } from "@/lib/back-gesture";
 import { isTouchDevice } from "@/lib/input/touch-input";
-import { useUiPortalRoot } from "@/lib/display/ui-frame";
+import { onUiViewportChange, UI_FRAME_ID, uiFrame } from "@/lib/display/ui-frame";
 
 /*
  * The kit's open layers (Overlay and the dialogs on it, Popover and the lists on it), oldest first. Only the newest
@@ -53,6 +53,17 @@ export function isTopLayer(token: object, el: Element | null): boolean {
   return true;
 }
 
+/**
+ * Presses a layer has already answered (a list it closed). A press outside a list is also a press outside the dialog
+ * the list sits in, and the list's close has taken it off the stack before the dialog hears the same press: the
+ * dialog lets a press in here pass, so one press closes one layer.
+ */
+const answered = new WeakSet<Event>();
+export const answerPress = (e: Event): void => {
+  answered.add(e);
+};
+export const pressAnswered = (e: Event): boolean => answered.has(e);
+
 /** How many kit layers are open (the kit page shows it) */
 export const openLayerCount = (): number => stack.length;
 
@@ -86,13 +97,15 @@ export function useBackLayer(open: boolean, onBack: () => void): void {
  * still drawn in the body over the frame (a dialog not yet on the kit) goes in the body too, so it lands over that.
  */
 export function useLayerRoot(mounted: boolean, from: () => Element | null): HTMLElement | null {
-  const live = useUiPortalRoot();
+  // Watched only while mounted, through one listener for all of them (a screen mounts dozens of closed drop-downs)
+  const framed = useSyncExternalStore(mounted ? watchFrame : watchNothing, framedNow, framedOnServer);
   const pinned = useRef<HTMLElement | null>(null);
-  if (!mounted) {
+  if (!mounted || typeof document === "undefined") {
     pinned.current = null;
     return null;
   }
-  if (!pinned.current && live) {
+  const live = (framed ? document.getElementById(UI_FRAME_ID) : null) ?? document.body;
+  if (!pinned.current) {
     let root = live;
     if (root !== document.body) {
       const origin = from();
@@ -105,3 +118,23 @@ export function useLayerRoot(mounted: boolean, from: () => Element | null): HTML
 
 /** The root carries no zoom of its own (the frame and the body don't): the layer applies `.lc-ui-zoom` itself, once */
 export const inheritsZoom = (root: Element | null): boolean => Boolean(root?.closest(".lc-ui-zoom"));
+
+const framedNow = (): boolean => uiFrame() !== null;
+const framedOnServer = (): boolean => false;
+const watchNothing = () => () => {};
+const frameWatchers = new Set<() => void>();
+let unwatchFrame: (() => void) | null = null;
+/** The open layers' one subscription to the UI frame changing (ui-frame.ts adds a window listener per subscriber) */
+function watchFrame(onChange: () => void): () => void {
+  frameWatchers.add(onChange);
+  unwatchFrame ??= onUiViewportChange(() => {
+    for (const w of frameWatchers) w();
+  });
+  return () => {
+    frameWatchers.delete(onChange);
+    if (frameWatchers.size === 0 && unwatchFrame) {
+      unwatchFrame();
+      unwatchFrame = null;
+    }
+  };
+}

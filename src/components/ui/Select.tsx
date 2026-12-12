@@ -60,6 +60,13 @@ export function Select<T extends string>({
     if (refocus) triggerRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // After a press outside that gave the focus to nothing (a dialog's scrim, which keeps the focus off the page, or a
+  // bare spot): the cursor goes back to the control rather than vanishing with the list
+  const keepCursor = useCallback(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body || listRef.current?.contains(at)) triggerRef.current?.focus({ preventScroll: true });
+  }, []);
+
   // Tab leaves the list for the control, as Esc does (Popover takes Esc, a press outside and Back)
   useEffect(() => {
     if (!open) return;
@@ -137,7 +144,10 @@ export function Select<T extends string>({
         open={open}
         anchor={triggerRef}
         // A press outside leaves the focus where it went; Esc and Back put it back on the control
-        onClose={(why) => close(why !== "outside")}
+        onClose={(why) => {
+          close(why !== "outside");
+          if (why === "outside") window.setTimeout(keepCursor, 0);
+        }}
         side="bottom"
         align="start"
         offset={6}

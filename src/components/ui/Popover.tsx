@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { anchorMoved, placeFloating, type FloatingAlign, type FloatingPlace, type FloatingSide } from "./floating";
-import { inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, useBackLayer, useLayerRoot } from "./layers";
+import { answerPress, inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, useBackLayer, useLayerRoot } from "./layers";
 import { usePresence } from "./Presence";
 import { cx, Z, type ZTier } from "./styles";
 
@@ -113,7 +113,10 @@ export function Popover({
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (elRef.current?.contains(t) || resolve(anchorRef.current)?.contains(t)) return;
-      if (isTopLayer(token, elRef.current)) closeLatest.current("outside");
+      if (!isTopLayer(token, elRef.current)) return;
+      // The dialog it sits in hears the same press after this has closed: it lets it pass
+      answerPress(e);
+      closeLatest.current("outside");
     };
     // Esc closes this and nothing else (in a race, Esc is also the pause key): caught before any other listener
     const onKey = (e: KeyboardEvent) => {
@@ -148,16 +151,22 @@ export function Popover({
 
   useBackLayer(open, () => closeLatest.current("back"));
 
+  // One ref for its whole life (a new one each render would hand the caller's ref null and the node every time)
+  const setEl = useCallback(
+    (node: HTMLDivElement | null) => {
+      elRef.current = node;
+      setRef(floatingRef, node);
+    },
+    [floatingRef],
+  );
+
   if (!mounted || !root) return null;
   const leaving = state === "exit";
   const zoomed = Boolean(resolve(anchor)?.closest(".lc-ui-zoom"));
   return createPortal(
     <div
       {...rest}
-      ref={(node) => {
-        elRef.current = node;
-        setRef(floatingRef, node);
-      }}
+      ref={setEl}
       // Named only while open: on its way out it is inert
       role={leaving ? undefined : role}
       {...{ [LAYER_ATTR]: "" }}
