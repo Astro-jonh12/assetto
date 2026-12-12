@@ -177,6 +177,8 @@ In every scenario, press **Drive** as soon as the title menu appears, then drive
 3. In the same tab, go to `https://librecorsa.org/play?perf=1&scenario=cold`, press **Drive**, and drive for 30 seconds.
 4. Press `Esc`. On the pause menu's **Quick settings** tab, press **Copy load report** on the **Performance report** card and paste the result as it is.
 
+This run downloads everything again, but the browser may still keep compiled shaders from earlier visits, so it can be quicker than a new player's first visit. Scenario (b) starts with nothing kept.
+
 **(b) First run through the setup wizard**
 
 1. Open a Chrome Guest window (profile menu > **Guest**): its storage and caches start empty, as a new player's do. Clearing all site data works too, but it deletes your settings, laps and driver key, so save your **Identity key** first.
