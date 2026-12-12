@@ -45,7 +45,7 @@ export function Meter({ label, value, tone = "good", detail, labelClassName = "w
     >
       <span
         // Slid in by transform (no layout while shaders compile on the main thread); the track clips it, the right end stays round
-        className={cx("absolute inset-0 rounded-full transition-transform duration-200 ease-lc motion-reduce:transition-none", TONE_FILL[tone])}
+        className={cx("absolute inset-0 rounded-full transition-transform duration-lc-base ease-lc motion-reduce:transition-none", TONE_FILL[tone])}
         style={{ transform: `translateX(${pct - 100}%)` }}
       />
     </span>

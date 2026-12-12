@@ -92,6 +92,24 @@ check('… from the one definition, not a copy of the string', touch.includes('T
 
 /* --------------------------------------------- menus, the pause menu, the results and the modals keep their blur */
 
+// A screen blurs either with its own `backdrop-blur-*` or through one of the shared scrims (`lc-scrim-dialog`,
+// `lc-scrim-menu`: globals.css), which carry their blur in a token. The scrims are checked first: each must blur by a
+// real amount, unconditionally, and nothing in the stylesheet may take that blur off on a touch screen.
+const globalsCss = read('src/app/globals.css');
+const SCRIMS = ['lc-scrim-dialog', 'lc-scrim-menu'] as const;
+for (const scrim of SCRIMS) {
+  const body = new RegExp(`@utility\\s+${scrim}\\s*\\{([^}]*)\\}`).exec(globalsCss)?.[1] ?? '';
+  const blurVar = `--${scrim}-blur`;
+  const amount = new RegExp(`${blurVar}:\\s*(\\d+(?:\\.\\d+)?)px\\s*;`).exec(globalsCss)?.[1];
+  const blurs =
+    body.includes(`backdrop-filter: blur(var(${blurVar}))`) && body.includes(`-webkit-backdrop-filter: blur(var(${blurVar}))`);
+  check(`the shared ${scrim} blurs (${amount ?? '?'} px) with no condition around it`, blurs && Number(amount) > 0);
+  // Any rule naming the scrim class again (a media query, a data-attribute guard) could switch its blur off somewhere.
+  // The class only: not its `--lc-scrim-*` variables, and not comments
+  const uncommented = globalsCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const mentions = uncommented.match(new RegExp(`(?<![\\w-])${scrim}(?![\\w-])`, 'g'))?.length ?? 0;
+  check(`… and globals.css never names ${scrim} a second time to switch the blur off`, mentions === 1, `${mentions} mention(s)`);
+}
 const KEEPS_BLUR = [
   'src/components/hud/PauseMenu.tsx',
   'src/components/ui/Modal.tsx',
@@ -102,9 +120,10 @@ const KEEPS_BLUR = [
 ];
 for (const rel of KEEPS_BLUR) {
   const text = read(rel);
-  const blurred = /backdrop-blur-(?!none)/.test(text);
+  const scrimmed = SCRIMS.some((s) => new RegExp(`(^|[\\s"'\`])${s}([\\s"'\`]|$)`, 'm').test(text));
+  const blurred = /backdrop-blur-(?!none)/.test(text) || scrimmed;
   const untouched = !text.includes('HUD_GLASS') && !text.includes('pointer-coarse:backdrop-blur-none');
-  check(`${rel.split('/').pop()} keeps its blur on every device`, blurred && untouched);
+  check(`${rel.split('/').pop()} keeps its blur on every device`, blurred && untouched, scrimmed ? 'shared scrim' : 'own backdrop-blur');
 }
 // The race results draw an opaque screen, so there is no blur there to keep or lose
 const results = read('src/components/hud/RaceResults.tsx');

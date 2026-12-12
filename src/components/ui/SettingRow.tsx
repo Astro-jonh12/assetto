@@ -152,7 +152,7 @@ export function SettingRow({
         data-setting-row=""
         data-advanced={advanced ? "" : undefined}
         className={cx(
-          "lc-row-ring -mx-2 flex min-h-13 items-center gap-x-4 gap-y-2.5 rounded-lc-row px-2 py-2 transition-[background-color] duration-200 ease-lc hover:bg-white/4",
+          "lc-row-ring -mx-2 flex min-h-13 items-center gap-x-4 gap-y-2.5 rounded-lc-row px-2 py-2 transition-[background-color] duration-lc-base ease-lc hover:bg-white/4",
           stacked ? "flex-wrap" : "phone:flex-wrap",
           className,
         )}

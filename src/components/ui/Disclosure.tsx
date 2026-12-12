@@ -66,7 +66,7 @@ export function Disclosure({ children, moreLabel, lessLabel, count, forceCursor,
       >
         <Icon
           name="expand"
-          className={cx("transition-transform duration-200 ease-lc motion-reduce:transition-none", open ? "rotate-180" : undefined)}
+          className={cx("transition-transform duration-lc-base ease-lc motion-reduce:transition-none", open ? "rotate-180" : undefined)}
         />
         <span className="text-[14px] font-semibold">
           {open ? (lessLabel ?? tx("less")) : (moreLabel ?? tx("more"))}

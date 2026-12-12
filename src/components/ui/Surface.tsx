@@ -40,7 +40,7 @@ export interface CardProps extends Omit<DivProps, "title"> {
 }
 
 /**
- * Content inside a sheet: carbon at 80 %, a white 7 % hairline, no blur, no shadow. Never a card in a card: a group
+ * Content inside a sheet: carbon at 82 %, a white 9 % hairline, no blur, no shadow. Never a card in a card: a group
  * inside a card is a `Well`. Rows go in as children; they sit 4 px apart and bleed 8 px into the padding, so a
  * row's label lines up with the title.
  */

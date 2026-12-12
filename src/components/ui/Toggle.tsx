@@ -70,7 +70,7 @@ export function Toggle({
         <span
           aria-hidden
           className={cx(
-            "absolute top-1.25 left-1.25 size-5 rounded-full transition-[translate,background-color] duration-200 ease-lc motion-reduce:transition-none",
+            "absolute top-1.25 left-1.25 size-5 rounded-full transition-[translate,background-color] duration-lc-base ease-lc motion-reduce:transition-none",
             checked ? "translate-x-6.5 bg-lc-void" : "translate-x-0 bg-lc-slate",
           )}
         />

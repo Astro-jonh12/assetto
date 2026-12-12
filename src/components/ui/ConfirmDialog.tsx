@@ -131,7 +131,7 @@ export function ConfirmDialog({
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-(--z-lc-notice) flex items-center justify-center bg-lc-void/70 p-4 backdrop-blur-[6px]"
+      className="lc-scrim-dialog fixed inset-0 z-(--z-lc-notice) flex items-center justify-center p-4"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) dismiss();
       }}
