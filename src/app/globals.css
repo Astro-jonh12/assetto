@@ -1076,8 +1076,15 @@ body {
 .lc-st:dir(rtl) {
   --lc-st-sign: -1;
 }
-.lc-st[data-busy] {
-  overflow: clip;
+/* Clipped on the axis it travels; a box that scrolls only hides the across overflow, keeping its scroll */
+.lc-st[data-busy="x"] {
+  overflow-x: clip;
+}
+.lc-st[data-busy="y"] {
+  overflow-y: clip;
+}
+.lc-st[data-busy="scroll"] {
+  overflow-x: hidden;
 }
 .lc-st-layer {
   --lc-st-x: 0px;

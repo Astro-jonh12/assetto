@@ -35,6 +35,7 @@ export { Overlay, type OverlayProps } from "./Overlay";
 export { Popover, type PopoverProps, type PopoverCloseReason } from "./Popover";
 export { Tooltip, type TooltipProps } from "./Tooltip";
 export { InfoTip, type InfoTipProps } from "./InfoTip";
+export { ScreenTransition, type ScreenTransitionProps, type TransitionDirection } from "./ScreenTransition";
 export type { FloatingAlign, FloatingSide } from "./floating";
 export { FOCUSABLE } from "./focusable";
 export { motionMode, exitDelay, type MotionMode } from "./motion";
