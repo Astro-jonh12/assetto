@@ -27,7 +27,7 @@ import { pedalLayers } from "../PedalBars";
 import { driverLabel, evaluateRadar, formatClock, idealLapMs, relativeCars, sessionBestLapMs } from "../third-party-data";
 import { revLights, useDisplayLap, useSessionClock } from "./third-party-parts";
 import { anchor, gearLabel, raceNeighbours, type HudDesignProps, type HudStyleOptions } from "./hud-style-parts";
-import { onFinalLap } from "./game-style-parts";
+import { FINAL_LAP_TONE, onFinalLap } from "./game-style-parts";
 import { PitWallDetail } from "./PitWallPages";
 import { BOX, COLS, EDGE, GapTrend, HAIR, HEAD, LBL, NONE, NUM, NUMB, TAG, lbl, formatRpm, useLapStartBests, usePitWallFit, usePitWallWords, type PitWallFit, type PitWallWords } from "./PitWallParts";
 
@@ -157,7 +157,7 @@ const LapTiming: React.FC<{ t: CarTelemetry; lapInvalid: boolean; fit: PitWallFi
           {/* "of 8" in its own language's direction ("من 8" reads right to left), kept to the left edge; the lap line
               stays left to right, so 4 / 5 never turns into 5 / 4 */}
           {race ? <span dir="auto" className="self-start">{w.ofField(race.fieldSize)}</span> : null}
-          <span className="uppercase">
+          <span className={`uppercase ${onFinalLap(t) ? FINAL_LAP_TONE : ""}`}>
             {raceClockText(race) ?? (race?.totalLaps ? w.lapOf(lapNo, race.totalLaps) : !race && getActivePointToPoint() ? w.run(lapNo) : w.lap(lapNo))}
           </span>
         </div>

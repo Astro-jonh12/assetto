@@ -967,7 +967,8 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
             layouts that show the delta up here themselves */}
         {hud?.deltaBar && !phone && !style?.ownDeltaBar && !lightsPhase && !rollingPhase ? <DeltaBar deltaS={deltaS} runId={telemetry.runId ?? 0} /> : null}
         {/* The race's last lap, called as the leader starts it (mounted through the lights, which arm it) */}
-        {race ? <FinalLapNotice race={race} /> : null}
+        {/* It ends on its own clock: under the hot writer this layer does not render again to end it */}
+        {race ? live(LIVE_KEYS, (t) => <FinalLapNotice race={t.race} />) : null}
         {!lightsPhase && !ownCalls ? (
           live(
             // An excursion under judgement, or a place owed back, counts down; the strike card itself does not

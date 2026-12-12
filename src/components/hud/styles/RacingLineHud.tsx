@@ -62,7 +62,7 @@ import {
   type HudMap,
   type HudStyleOptions,
 } from "./hud-style-parts";
-import { onFinalLap, useErsState, type ErsState } from "./game-style-parts";
+import { FINAL_LAP_TONE, onFinalLap, useErsState, type ErsState } from "./game-style-parts";
 import {
   CUT_BL,
   CUT_BR,
@@ -166,7 +166,7 @@ const RaceHead: React.FC<{ t: CarTelemetry; w: Words }> = ({ t, w }) => {
       )}
       <div className={`-ml-px flex min-w-0 flex-1 items-center gap-[14px] px-4 ${flag ? "" : "mr-[5px]"} ${PLATE} ${SLANT}`}>
         {race ? <span className={`lc-mono text-[13px] font-bold whitespace-nowrap text-lc-slate ${UNSLANT}`}>{w.fieldOf(race.fieldSize)}</span> : null}
-        <span className={`lc-mono text-[13px] font-bold whitespace-nowrap text-lc-slate uppercase ${UNSLANT}`}>
+        <span className={`lc-mono text-[13px] font-bold whitespace-nowrap uppercase ${onFinalLap(t) ? FINAL_LAP_TONE : "text-lc-slate"} ${UNSLANT}`}>
           {race ? (
             (raceClockText(race) ??
             (race.totalLaps ? (

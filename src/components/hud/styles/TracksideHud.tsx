@@ -55,7 +55,7 @@ import {
   trackSurfaceState,
 } from "../third-party-data";
 import { useDisplayLap, useFuelPerLap, useSessionClock } from "./third-party-parts";
-import { arcPath, onFinalLap, useErsState, type ErsState } from "./game-style-parts";
+import { FINAL_LAP_TONE, arcPath, onFinalLap, useErsState, type ErsState } from "./game-style-parts";
 import { TracksideRadar } from "./TracksideRadar";
 import { LapMarkGlyph, MiniMap, anchor, formatOnce, gearLabel, type HudDesignProps, type HudStyleOptions } from "./hud-style-parts";
 import { onUiViewportChange, uiViewportWidth } from "@/lib/display/ui-frame";
@@ -421,7 +421,7 @@ const SessionStrip: React.FC<{ t: CarTelemetry; w: Words }> = ({ t, w }) => {
         </span>
       ) : null}
       <i aria-hidden className={`block h-[18px] w-[5px] -skew-x-12 ${rule}`} />
-      <span className="uppercase">{lap}</span>
+      <span className={`uppercase ${onFinalLap(t) ? FINAL_LAP_TONE : ""}`}>{lap}</span>
     </section>
   );
 };

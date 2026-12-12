@@ -40,7 +40,7 @@ import { pedalLayers } from "../PedalBars";
 import { driverLabel, fuelLapsLeft, sessionBestLapMs } from "../third-party-data";
 import { revLights, useDisplayLap, useFuelPerLap, useStartFuel } from "./third-party-parts";
 import { AeroBadge, anchor, formatOnce, gearLabel, HUD_GLASS, HUD_LBL, InvalidTag, MiniMap, raceNeighbours, type HudDesignProps } from "./hud-style-parts";
-import { TopDownCar, arcPath, carClassCode, fastestLap, onFinalLap, polar, useErsState, useGearHint, type ErsState } from "./game-style-parts";
+import { FINAL_LAP_TONE, TopDownCar, arcPath, carClassCode, fastestLap, onFinalLap, polar, useErsState, useGearHint, type ErsState } from "./game-style-parts";
 import { isOpenWheelCode } from "@/components/ui/badges/class-colors";
 import { usePitGap } from "../pit-clock";
 
@@ -231,7 +231,7 @@ const Tower: React.FC<{ t: CarTelemetry; w: Words; lapInvalid: boolean }> = ({ t
 
       {/* Centred lap header + race progress hairline */}
       <div className="relative flex h-9.5 items-center justify-center px-3">
-        <span className="lc-disp text-[17px] leading-none tracking-[0.04em] text-lc-chalk">
+        <span className={`lc-disp text-[17px] leading-none tracking-[0.04em] ${onFinalLap(t) ? FINAL_LAP_TONE : "text-lc-chalk"}`}>
           {clock ?? (race.totalLaps ? w.lapOf(lap, race.totalLaps) : w.lap(lap))}
         </span>
         {progress !== null ? (
