@@ -111,6 +111,8 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
   // The box its words go in, once in the browser (nothing extra is drawn on the server)
   const [host, setHost] = useState<HTMLElement | null>(null);
   const wait = useRef<number | undefined>(undefined);
+  // The look at the device after a focus (cleared with everything else when it hides, blurs or unmounts)
+  const focusWait = useRef<number | undefined>(undefined);
   const touch = useRef<{ x: number; y: number; fired: boolean } | null>(null);
   // Whether it shows, known at once (the state lags a render): the next control along reads it to skip its wait
   const visible = useRef(false);
@@ -128,6 +130,7 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
   const hide = useCallback(() => {
     window.clearTimeout(wait.current);
     wait.current = undefined;
+    window.clearTimeout(focusWait.current);
     if (visible.current) lastHidden = performance.now();
     visible.current = false;
     if (showing === self.current) showing = null;
@@ -274,7 +277,8 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     // (focus-hover.ts), and its rest already counts; the device is read once the key that moved it is handled
     onFocus: both(p.onFocus, (e: React.FocusEvent<HTMLElement>) => {
       const el = e.currentTarget;
-      window.setTimeout(() => {
+      window.clearTimeout(focusWait.current);
+      focusWait.current = window.setTimeout(() => {
         if (document.activeElement !== el || !keyboardCursor(el)) return;
         clear();
         show();
