@@ -38,6 +38,12 @@ function hostOfText(): HTMLElement {
 
 type Shown = null | "enter" | "open";
 
+/** The cursor on `el` is the keyboard's or a pad's (the device the page last saw), not the pointer's hover */
+function keyboardCursor(el: Element): boolean {
+  const device = document.documentElement.dataset.input;
+  return device === "keyboard" || device === "pad" || (!device && el.matches(":focus-visible"));
+}
+
 interface TriggerProps {
   ref?: React.Ref<HTMLElement>;
   "aria-label"?: string;
@@ -99,7 +105,6 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
   const has = content !== undefined && content !== null && content !== false && content !== "";
   const id = useId();
   const triggerRef = useRef<HTMLElement | null>(null);
-  const bubbleRef = useRef<HTMLDivElement | null>(null);
   const [shown, setShown] = useState<Shown>(null);
   // Opened from a zoomed menu, it takes the same zoom
   const [zoomed, setZoomed] = useState(false);
@@ -111,7 +116,10 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
   const visible = useRef(false);
   const self = useRef<{ hide: () => void } | null>(null);
 
-  useEffect(() => setHost(hostOfText()), []);
+  // Only a control with words to describe it takes the box (most buttons have none: no extra render)
+  useEffect(() => {
+    if (has && describe) setHost(hostOfText());
+  }, [has, describe]);
 
   const clear = () => {
     window.clearTimeout(wait.current);
@@ -140,10 +148,16 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     wait.current = window.setTimeout(then, ms);
   };
 
-  // Gone with its words, and on unmount
+  // Gone with its words, and on unmount. Words arriving on the control the keyboard cursor is on (a reason it just
+  // became unavailable) show at once
   useEffect(() => {
-    if (!has) hide();
-  }, [has, hide]);
+    if (!has) {
+      hide();
+      return;
+    }
+    const el = triggerRef.current;
+    if (el && document.activeElement === el && keyboardCursor(el)) show();
+  }, [has, hide, show]);
   useEffect(() => hide, [hide]);
 
   // While it shows: a scroll, a resize, a press anywhere or Esc takes it away (Esc goes on to whatever else it does)
@@ -170,13 +184,6 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     };
   }, [open, hide]);
 
-  const root = useLayerRoot(open, () => triggerRef.current);
-  useLayoutEffect(() => {
-    const el = bubbleRef.current;
-    const anchor = triggerRef.current;
-    if (shown === null || !el || !anchor || !root) return;
-    placeFloating(el, anchor, root, { side, align: "center", offset: OFFSET, margin: 8, maxWidth: 288 });
-  }, [shown, root, side, content]);
 
   const childRef = child?.props.ref;
   const ref = useCallback(
@@ -268,12 +275,9 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     onFocus: both(p.onFocus, (e: React.FocusEvent<HTMLElement>) => {
       const el = e.currentTarget;
       window.setTimeout(() => {
-        if (document.activeElement !== el) return;
-        const device = document.documentElement.dataset.input;
-        if (device === "keyboard" || device === "pad" || (!device && el.matches(":focus-visible"))) {
-          clear();
-          show();
-        }
+        if (document.activeElement !== el || !keyboardCursor(el)) return;
+        clear();
+        show();
       }, 0);
     }),
     onBlur: both(p.onBlur, () => hide()),
@@ -286,24 +290,48 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     <>
       {trigger}
       {describes && host ? createPortal(<span id={id}>{content}</span>, host) : null}
-      {shown !== null && root
-        ? createPortal(
-            <div
-              ref={bubbleRef}
-              aria-hidden
-              data-state={shown}
-              data-side={side}
-              className={cx(
-                "lc-motion-tip pointer-events-none fixed w-max rounded-lc-nub border border-white/10 bg-lc-carbon px-2.5 py-1.5 text-lc-caption leading-snug font-medium text-lc-chalk shadow-lc-pop",
-                Z.notice,
-                zoomed && !inheritsZoom(root) ? "lc-ui-zoom" : undefined,
-              )}
-            >
-              {content}
-            </div>,
-            root,
-          )
-        : null}
+      {shown !== null ? <Bubble anchor={triggerRef} state={shown} side={side} zoomed={zoomed} content={content} /> : null}
     </>
+  );
+}
+
+/** The drawn tooltip, mounted only while it shows (so a control at rest holds no portal or frame subscription) */
+function Bubble({
+  anchor,
+  state,
+  side,
+  zoomed,
+  content,
+}: {
+  anchor: React.RefObject<HTMLElement | null>;
+  state: "enter" | "open";
+  side: FloatingSide;
+  zoomed: boolean;
+  content: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const root = useLayerRoot(true, () => anchor.current);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const a = anchor.current;
+    if (!el || !a || !root) return;
+    placeFloating(el, a, root, { side, align: "center", offset: OFFSET, margin: 8, maxWidth: 288 });
+  }, [anchor, root, side, content]);
+  if (!root) return null;
+  return createPortal(
+    <div
+      ref={ref}
+      aria-hidden
+      data-state={state}
+      data-side={side}
+      className={cx(
+        "lc-motion-tip pointer-events-none fixed w-max rounded-lc-nub border border-white/10 bg-lc-carbon px-2.5 py-1.5 text-lc-caption leading-snug font-medium text-lc-chalk shadow-lc-pop",
+        Z.notice,
+        zoomed && !inheritsZoom(root) ? "lc-ui-zoom" : undefined,
+      )}
+    >
+      {content}
+    </div>,
+    root,
   );
 }
