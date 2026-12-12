@@ -16,15 +16,23 @@ import { useUiPortalRoot } from "@/lib/display/ui-frame";
  */
 
 const stack: object[] = [];
+const surfaces = new WeakMap<object, Element>();
 
-/** Puts a layer on top; the function returned takes it off */
-export function pushLayer(token: object): () => void {
+/** Puts a layer on top, with its surface; the function returned takes it off */
+export function pushLayer(token: object, surface?: Element | null): () => void {
   stack.push(token);
+  if (surface) surfaces.set(token, surface);
   return () => {
     const i = stack.lastIndexOf(token);
     if (i >= 0) stack.splice(i, 1);
   };
 }
+
+/** The surface of the newest open layer, if any: what a layer opened with nothing focused was opened over */
+export const topLayerSurface = (): Element | null => {
+  const top = stack[stack.length - 1];
+  return (top && surfaces.get(top)) ?? null;
+};
 
 /** Marks a layer's surface, so the layers know each other from dialogs drawn outside the kit */
 export const LAYER_ATTR = "data-lc-layer";

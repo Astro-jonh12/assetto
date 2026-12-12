@@ -28,7 +28,8 @@ export interface FocusReturn {
 /** The boxes round `el`, nearest first, up to and including its nav zone */
 export function boxesAround(el: Element | null): HTMLElement[] {
   const around: HTMLElement[] = [];
-  if (typeof document === "undefined") return around;
+  // Nothing had the focus: there is no box to look in (the whole page would hand it to its first button)
+  if (typeof document === "undefined" || !el || el === document.body || el === document.documentElement) return around;
   for (let box = el?.parentElement ?? null; box && box !== document.body; box = box.parentElement) {
     around.push(box);
     if (box.hasAttribute("data-nav-zone")) break;

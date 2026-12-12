@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { isTextEntry } from "@/components/menu/focus-hover";
 import { tabStops, useFocusNav } from "@/components/menu/useFocusNav";
 import { boxesAround, restoreFocus, type FocusReturn } from "./focusable";
-import { inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, useBackLayer, useLayerRoot } from "./layers";
+import { inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, topLayerSurface, useBackLayer, useLayerRoot } from "./layers";
 import { usePresence } from "./Presence";
 import { cx, SCRIM, Z, type ZTier } from "./styles";
 
@@ -94,11 +94,13 @@ export function Overlay({
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    const opener = openerRef.current;
-    const holder = opener?.closest(`[${LAYER_ATTR}]`);
+    const opener = openerRef.current && openerRef.current !== document.body ? openerRef.current : null;
+    // The layer the opener sat in; with nothing focused (opened by a timer, or after a press on a scrim), the one
+    // it opened over
+    const holder = opener ? opener.closest(`[${LAYER_ATTR}]`) : topLayerSurface();
     const back: FocusReturn = { opener, around: boxesAround(opener), parent: holder ? returns.get(holder) : undefined };
     if (panel) returns.set(panel, back);
-    const pop = pushLayer(token);
+    const pop = pushLayer(token, panel);
     const raf = requestAnimationFrame(() => {
       const p = panelRef.current;
       if (!p || p.contains(document.activeElement)) return;
@@ -162,6 +164,11 @@ export function Overlay({
         if (!dismissOnBackdrop || leaving) return;
         if (e.target !== e.currentTarget && e.target !== scrimRef.current) return;
         if (isTopLayer(token, panelRef.current)) dismiss();
+      }}
+      onMouseDown={(e) => {
+        // A press on the scrim leaves the focus where it is (on what this dialog handed it back to, if it closed),
+        // never on the page
+        if (e.target === e.currentTarget || e.target === scrimRef.current) e.preventDefault();
       }}
     >
       {scrim !== "none" ? (

@@ -108,8 +108,8 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return;
-    const pop = pushLayer(token);
     const el = elRef.current;
+    const pop = pushLayer(token, el);
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (elRef.current?.contains(t) || resolve(anchorRef.current)?.contains(t)) return;
