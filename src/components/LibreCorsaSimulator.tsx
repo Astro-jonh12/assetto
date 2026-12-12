@@ -631,10 +631,11 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     setMpCarNotice({ seq: ++mpCarNoticeSeqRef.current, text });
   }, []);
   useEffect(() => {
-    if (!mpCarNotice) return;
+    // Under the loading screen it waits: its 4.5 s start once the screen has gone
+    if (!mpCarNotice || loadingVisible) return;
     const timer = window.setTimeout(() => setMpCarNotice(null), 4500);
     return () => window.clearTimeout(timer);
-  }, [mpCarNotice]);
+  }, [mpCarNotice, loadingVisible]);
   /** A scheduled race's rules, in a banner from the grid until its lights (playtest #7) */
   const [gridRules, setGridRules] = useState<{ seq: number; rules: RaceRulesSummary; untilMs: number } | null>(null);
   useEffect(() => {

@@ -1300,8 +1300,9 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
         </div>
       ) : null}
 
-      {/* Mounted only while it can take input: under the pause menu or a replay it would be a second focus owner */}
-      {showResults && race && !hidden ? (
+      {/* Mounted only while it can take input: under the pause menu, a replay or the layout editor it would be a second
+          focus owner */}
+      {showResults && race && !hidden && !editMode ? (
         <div dir={pageDir} className="pointer-events-auto">
           <RaceResults
             race={race}
