@@ -1,0 +1,194 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { isTextEntry } from "@/components/menu/focus-hover";
+import { tabStops, useFocusNav } from "@/components/menu/useFocusNav";
+import { boxesAround, restoreFocus, type FocusReturn } from "./focusable";
+import { inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, topLayerSurface, useBackLayer, useLayerRoot } from "./layers";
+import { usePresence } from "./Presence";
+import { cx, SCRIM, Z, type ZTier } from "./styles";
+
+export interface OverlayProps {
+  open: boolean;
+  /** Esc, B, Backspace, a press on the scrim, and the system Back on a touch screen. The caller decides whether to close */
+  onDismiss: () => void;
+  /** `alertdialog` for a question that interrupts (a destructive confirm); `dialog` otherwise */
+  role?: "dialog" | "alertdialog";
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-label"?: string;
+  /**
+   * Where the focus starts, as selectors tried in order (default `[data-nav-default]`); without a match, the first
+   * control that is not a text field. A field that took the focus as it mounted (autoFocus) keeps it.
+   */
+  initialFocus?: string | readonly string[];
+  /** The scrim behind it (docs/DESIGN.md §5): `dialog` (default), `menu`, or `none` */
+  scrim?: keyof typeof SCRIM | "none";
+  /** Its tier (default `notice`, over everything) */
+  tier?: ZTier;
+  /** A press on the scrim dismisses (default true) */
+  dismissOnBackdrop?: boolean;
+  /** Classes of the panel: its surface, size and inner layout */
+  className?: string;
+  /** Classes of the full-screen box that places the panel: its padding (default `p-4`) and alignment (centred) */
+  layerClassName?: string;
+  children: React.ReactNode;
+}
+
+/** Each panel's way back, so a layer opened from inside another can find it once that one has gone */
+const returns = new WeakMap<Element, FocusReturn>();
+
+/**
+ * The one base for dialogs (Modal, ConfirmDialog): a portal, a scrim, a focus trap with a first focus and a way
+ * back, Esc, and the enter and exit motion.
+ *
+ * - Portalled into the UI frame on three screens or a 32:9 one, so it lands on the centre screen, else into the body
+ *   (site pages); the panel applies `.lc-ui-zoom` itself, once.
+ * - Not a native `<dialog>`: in a race Esc is also the pause key, so it takes Esc on window in the capture phase,
+ *   before anything else hears it. Only the top layer takes it (layers.ts).
+ * - It runs its own menu navigation while open (useFocusNav), so the screen below takes no input; B and Backspace
+ *   dismiss. On a touch screen the system Back dismisses it first.
+ * - Everything it does follows `open` and happens the moment it closes (the focus goes back, the screen below takes
+ *   input again). Only the drawing outlives it: for `fast` it fades out, inert, unnamed, and drawn as it last was.
+ */
+export function Overlay({
+  open,
+  onDismiss,
+  role = "dialog",
+  initialFocus = "[data-nav-default]",
+  scrim = "dialog",
+  tier = "notice",
+  dismissOnBackdrop = true,
+  className,
+  layerClassName = "p-4",
+  children,
+  ...aria
+}: OverlayProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const token = useRef({}).current;
+  const dismissLatest = useRef(onDismiss);
+  dismissLatest.current = onDismiss;
+  const dismiss = () => dismissLatest.current();
+  const focusFirst = useRef(initialFocus);
+  focusFirst.current = initialFocus;
+
+  // What had the focus as it opened, read while it renders: by its effect a field inside may have taken the focus
+  // already (autoFocus), and the focus goes back to the opener on close, not to a field that is gone
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== "undefined") openerRef.current = document.activeElement as HTMLElement | null;
+  wasOpen.current = open;
+
+  const { mounted, state } = usePresence(open, { enter: "base", exit: "fast" });
+  const root = useLayerRoot(mounted, () => openerRef.current);
+
+  // Drawn as it last was while it leaves (the caller's content often comes from what opened it, now gone)
+  const content = useRef(children);
+  if (open) content.current = children;
+
+  useFocusNav(panelRef, { enabled: open, onBack: dismiss, autoFocus: false });
+  useBackLayer(open, dismiss);
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const opener = openerRef.current && openerRef.current !== document.body ? openerRef.current : null;
+    // The layer the opener sat in; with nothing focused (opened by a timer, or after a press on a scrim), the one
+    // it opened over
+    const holder = opener ? opener.closest(`[${LAYER_ATTR}]`) : topLayerSurface();
+    const back: FocusReturn = { opener, around: boxesAround(opener), parent: holder ? returns.get(holder) : undefined };
+    if (panel) returns.set(panel, back);
+    const pop = pushLayer(token, panel);
+    const raf = requestAnimationFrame(() => {
+      const p = panelRef.current;
+      if (!p || p.contains(document.activeElement)) return;
+      const wanted = typeof focusFirst.current === "string" ? [focusFirst.current] : focusFirst.current;
+      for (const selector of wanted) {
+        const el = p.querySelector<HTMLElement>(selector);
+        if (el) {
+          el.focus({ preventScroll: true });
+          return;
+        }
+      }
+      const stops = tabStops(p);
+      (stops.find((el) => !isTextEntry(el)) ?? stops[0])?.focus({ preventScroll: true });
+    });
+    const onKey = (e: KeyboardEvent) => {
+      // A layer opened over this one (a confirm, a drop-down's list) takes its own keys
+      if (!isTopLayer(token, panelRef.current)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dismiss();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      // Ours alone: a screen's own Tab trap below (Settings) must not move the focus out from under the dialog
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const items = panelRef.current ? tabStops(panelRef.current) : [];
+      if (!items.length) return;
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === items.length - 1 ? 0 : i + 1;
+      items[next].focus();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKey, true);
+      pop();
+      // Back to where the player was; an opener that went away (a card's Reset once nothing is left to reset) or
+      // turned disabled hands the focus to the first control still in the nearest box round it, never to the page
+      restoreFocus(back);
+    };
+    // Once per opening: the callbacks are read through refs
+  }, [open, token]);
+
+  if (!mounted || !root) return null;
+  const leaving = state === "exit";
+  return createPortal(
+    <div
+      data-state={state}
+      inert={leaving || undefined}
+      className={cx(
+        "fixed inset-0 flex items-center justify-center",
+        Z[tier],
+        leaving ? "pointer-events-none" : "pointer-events-auto",
+        layerClassName,
+      )}
+      onPointerDown={(e) => {
+        // A press on the scrim itself, while this is the top layer: a press that closed a list open over it is not
+        // also taken for this one
+        if (!dismissOnBackdrop || leaving) return;
+        if (e.target !== e.currentTarget && e.target !== scrimRef.current) return;
+        if (isTopLayer(token, panelRef.current)) dismiss();
+      }}
+      onMouseDown={(e) => {
+        // A press on the scrim leaves the focus where it is (on what this dialog handed it back to, if it closed),
+        // never on the page
+        if (e.target === e.currentTarget || e.target === scrimRef.current) e.preventDefault();
+      }}
+    >
+      {scrim !== "none" ? (
+        <div ref={scrimRef} aria-hidden data-state={state} className={cx("lc-motion-fade absolute inset-0", SCRIM[scrim])} />
+      ) : null}
+      <div
+        ref={panelRef}
+        // Named a dialog only while it is one: on its way out it is inert, and checks for an open dialog let go at once
+        role={leaving ? undefined : role}
+        aria-modal={leaving ? undefined : "true"}
+        aria-labelledby={leaving ? undefined : aria["aria-labelledby"]}
+        aria-describedby={leaving ? undefined : aria["aria-describedby"]}
+        aria-label={leaving ? undefined : aria["aria-label"]}
+        {...{ [LAYER_ATTR]: "" }}
+        data-state={state}
+        className={cx("lc-motion-dialog relative", inheritsZoom(root) ? undefined : "lc-ui-zoom", className)}
+      >
+        {open ? children : content.current}
+      </div>
+    </div>,
+    root,
+  );
+}

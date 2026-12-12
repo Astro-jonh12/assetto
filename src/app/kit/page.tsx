@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LibreCorsaLogo } from "@/components/ui/LibreCorsaLogo";
 import { CoreSection } from "./sections/CoreSection";
+import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
 import { SymbolsSection } from "./sections/SymbolsSection";
 import { TokensSection } from "./sections/TokensSection";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 
 const SECTIONS = [
   { id: "controls", label: "Controls" },
+  { id: "layers", label: "Motion and layers" },
   { id: "symbols", label: "Symbols and badges" },
   { id: "logo", label: "Logo" },
   { id: "tokens", label: "Tokens" },
@@ -43,6 +45,9 @@ export default function KitPage() {
       <main className="mx-auto flex max-w-[1320px] flex-col gap-20 px-[max(1.5rem,env(safe-area-inset-left))] pt-10 pb-24">
         <section id="controls" className="scroll-mt-20">
           <CoreSection />
+        </section>
+        <section id="layers" className="scroll-mt-20">
+          <LayersSection />
         </section>
         <section id="symbols" className="scroll-mt-20">
           <SymbolsSection />

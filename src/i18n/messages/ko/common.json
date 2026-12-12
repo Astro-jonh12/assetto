@@ -144,6 +144,9 @@
   "dialog": {
     "close": "닫기"
   },
+  "tooltip": {
+    "about": "{label} 정보"
+  },
   "modderWork": {
     "physics": "{title} (물리)",
     "tyres": "{title} (타이어)",

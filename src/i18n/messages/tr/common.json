@@ -144,6 +144,9 @@
   "dialog": {
     "close": "Kapat"
   },
+  "tooltip": {
+    "about": "{label} hakkında"
+  },
   "modderWork": {
     "physics": "{title} (fizik)",
     "tyres": "{title} (lastikler)",

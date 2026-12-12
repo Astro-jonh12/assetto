@@ -78,6 +78,7 @@
   "session.online": "Badge: connected to an online race.",
   "session.offline": "Badge: playing without a connection.",
   "dialog.close": "Screen-reader name of the X button that closes a window.",
+  "tooltip.about": "Screen-reader name of a small (i) button beside a label; pressing or holding it shows a short explanation of that label. {label} is the label's own text, already translated.",
   "modderWork.physics": "In the list of modders (home page About, the Credits panel): one of their works, a car whose physics (how it drives) they made, though the 3D model is someone else's. {title} is the car's name, never translated.",
   "modderWork.tyres": "Same list: a car whose tyre model (grip and wear) they made. {title} is the car's name, never translated.",
   "modderWork.engineSound": "Same list: a car whose engine sound they made. {title} is the car's name, never translated.",

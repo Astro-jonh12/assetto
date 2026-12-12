@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { openBackLayer } from "@/lib/back-gesture";
+import { isTouchDevice } from "@/lib/input/touch-input";
+import { useUiPortalRoot } from "@/lib/display/ui-frame";
+
+/*
+ * The kit's open layers (Overlay and the dialogs on it, Popover and the lists on it), oldest first. Only the newest
+ * takes Esc, Tab and a press outside it.
+ *
+ * Each layer listens on window in the capture phase while it is open, ahead of the game's own keys (in a race Esc is
+ * also the pause key, drive-session.ts). Listeners fire in the order they were added, so the layer underneath hears a
+ * key first: it lets the key pass on to the newest. A modal dialog drawn outside the kit (AccountDialog, the career
+ * screen) is not in the stack; a layer also lets a key pass while one of those sits after it in the page, as Modal did.
+ * A panel that only calls itself a dialog without being modal (the browser advice notice, the seat panel, the lap
+ * summary) never holds a layer's keys.
+ */
+
+const stack: object[] = [];
+const surfaces = new WeakMap<object, Element>();
+
+/** Puts a layer on top, with its surface; the function returned takes it off */
+export function pushLayer(token: object, surface?: Element | null): () => void {
+  stack.push(token);
+  if (surface) surfaces.set(token, surface);
+  return () => {
+    const i = stack.lastIndexOf(token);
+    if (i >= 0) stack.splice(i, 1);
+  };
+}
+
+/** The surface of the newest open layer, if any: what a layer opened with nothing focused was opened over */
+export const topLayerSurface = (): Element | null => {
+  const top = stack[stack.length - 1];
+  return (top && surfaces.get(top)) ?? null;
+};
+
+/** Marks a layer's surface, so the layers know each other from dialogs drawn outside the kit */
+export const LAYER_ATTR = "data-lc-layer";
+
+/** The layer is the newest open one, and no modal dialog outside the kit has opened over `el` */
+export function isTopLayer(token: object, el: Element | null): boolean {
+  if (stack[stack.length - 1] !== token) return false;
+  if (!el || typeof document === "undefined") return true;
+  const others = document.querySelectorAll(
+    `[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`,
+  );
+  for (const other of others) {
+    if (el.contains(other) || other.contains(el)) continue;
+    if (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) return false;
+  }
+  return true;
+}
+
+/** How many kit layers are open (the kit page shows it) */
+export const openLayerCount = (): number => stack.length;
+
+/**
+ * While `open`, the system Back on a touch screen calls `onBack` (back-gesture.ts) instead of leaving the page, so it
+ * closes the top layer only. A layer that stays open after a Back (a dialog busy with its action refuses to close)
+ * takes a new history entry, so the next Back lands on it again rather than on the screen underneath.
+ */
+export function useBackLayer(open: boolean, onBack: () => void): void {
+  const latest = useRef(onBack);
+  const openNow = useRef(open);
+  useEffect(() => {
+    latest.current = onBack;
+    openNow.current = open;
+  });
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!open || typeof window === "undefined" || !isTouchDevice()) return;
+    return openBackLayer(() => {
+      latest.current();
+      window.setTimeout(() => {
+        if (openNow.current) setAgain((n) => n + 1);
+      }, 0);
+    });
+  }, [open, again]);
+}
+
+/**
+ * Where a layer is portalled, fixed for as long as it is mounted (moving a portal remounts its content): the UI frame
+ * on three screens or a 32:9 one, so it centres on the middle screen, else the body. A layer opened from something
+ * still drawn in the body over the frame (a dialog not yet on the kit) goes in the body too, so it lands over that.
+ */
+export function useLayerRoot(mounted: boolean, from: () => Element | null): HTMLElement | null {
+  const live = useUiPortalRoot();
+  const pinned = useRef<HTMLElement | null>(null);
+  if (!mounted) {
+    pinned.current = null;
+    return null;
+  }
+  if (!pinned.current && live) {
+    let root = live;
+    if (root !== document.body) {
+      const origin = from();
+      if (origin && origin !== document.body && origin.isConnected && !root.contains(origin)) root = document.body;
+    }
+    pinned.current = root;
+  }
+  return pinned.current;
+}
+
+/** The root carries no zoom of its own (the frame and the body don't): the layer applies `.lc-ui-zoom` itself, once */
+export const inheritsZoom = (root: Element | null): boolean => Boolean(root?.closest(".lc-ui-zoom"));
