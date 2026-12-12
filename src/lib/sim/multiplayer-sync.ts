@@ -3411,6 +3411,12 @@ export class MultiplayerSyncManager {
             // The server's start time on this device's clock (off by the trip here, which a countdown doesn't show)
             this.emitRaceStatus({ state: 'joined', startsMs: data.startsMs - data.now + Date.now(), text: '' });
             this.emitStatus({ mode: 'race_server', state: 'connected', statusText: tx('game.connection.inNextRace') });
+            // A socket opened again (the last one was lost): the server keeps a car's name with its socket and makes
+            // its grid from the cars that have one, and the lobby's host is the same, so nothing else says hello again
+            if (this.hostId !== null) {
+              this.sendControl(this.helloMessage());
+              this.sendControl({ type: 'identify', driverKey: getOrCreateDriverKey() });
+            }
           } else if (data.t === 'error' && data.code === 'car_class_mismatch') {
             const s = sanitizeLobbySettings({ carClass: data.requiredClass, vehicle: data.requiredVehicle });
             this.onRoomCarRule?.({ carClass: s.carClass, vehicle: s.vehicle }, this.lobby?.settings.trackId);

@@ -509,6 +509,17 @@ export interface MultiplayerRaceFrame {
 
 const FRAME_PHASE_ORDER: Record<MultiplayerRaceFrame["phase"], number> = { countdown: 0, lights: 1, racing: 2 };
 
+
+/**
+ * This player watches the race rather than drives it: taken up as a race its car can't come back into (`watch`), or
+ * its grid leaves the player out (a room's spectator or late comer; in a scheduled race, a car the server made its grid
+ * without). A car the grid has no slot for is never put on the road: `gridSlot` would be the slot after the last,
+ * among cars already racing
+ */
+export function watchesMpRace(start: Pick<RaceStartInfo, "grid">, localPeerId: string, watch = false): boolean {
+  return watch || !start.grid.includes(localPeerId);
+}
+
 /** A multiplayer race as this client sees it: the shared start, its own lap clock and everyone's reported progress */
 export class MultiplayerRace {
   readonly lapClock: LapClock;

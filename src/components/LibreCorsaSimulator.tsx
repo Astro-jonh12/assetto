@@ -49,7 +49,7 @@ import { DEFAULT_RACE_SLOT_S, RACE_COUNTDOWN_MS } from "@/lib/net/race-schedule"
 import { RaceRulesBanner } from "@/components/hud/RaceRulesBadges";
 import { CalibrationChip } from "@/components/hud/CalibrationChip";
 import { weeklyRaceTerms } from "@/lib/sim/session-race-setup";
-import { MultiplayerRace } from "@/lib/sim/race-session";
+import { MultiplayerRace, watchesMpRace } from "@/lib/sim/race-session";
 import { buildResultsFile } from "@/lib/net/results-export";
 import { entryFields, type Entry } from "@/lib/net/entry-list";
 import type { ResultsExporter } from "@/components/hud/ResultsExportDialog";
@@ -1537,8 +1537,9 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       // A race this host stepped out of earlier is over for it now
       session?.keepRaceBook(null);
       setDirectorCalls([]);
-      // Not on its grid: watching it (a spectator, a host running it from outside, a member who came in after the start)
-      const spectating = watch || (!mp.inScheduledRace && !start.grid.includes(mp.localPeerId));
+      // Not on its grid: watching it (a spectator, a host running it from outside, a member who came in after the start,
+      // a scheduled race's car its server made the grid without)
+      const spectating = watchesMpRace(start, mp.localPeerId, watch);
       const race = new MultiplayerRace(start, track.totalLengthM, mp.localPeerId, profile, roster, { spectating, pitLane: track.pitLane != null });
       race.setRaceFlag(mp.lobby?.raceFlag);
       // Taken up after the lights (a reload, or a spectator coming in late): race control's calls so far come again,
