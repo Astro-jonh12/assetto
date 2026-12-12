@@ -107,7 +107,7 @@ export function PolishSection() {
   const [ffb, setFfb] = useState(100);
   const [board, setBoard] = useState(START);
   const [entrance, setEntrance] = useState(0);
-  const [banner, setBanner] = useState(-1);
+  const [banner, setBanner] = useState(0);
   const [loading, setLoading] = useState(false);
   const fastest = Math.min(...board.map((e) => e.best));
 
@@ -129,7 +129,7 @@ export function PolishSection() {
             <div className="lc-ui-zoom origin-top-left" style={{ zoom: 1.5 }}>
               <div className="flex flex-col gap-3">
                 <Segmented aria-label="Session type, zoomed" options={MODES.slice(0, 3)} value={mode === "endurance" ? "race" : mode} onChange={setMode} size="sm" />
-                <Tabs aria-label="Setup sections, zoomed" tabs={SETUP_TABS.slice(0, 4)} value={SETUP_TABS.slice(0, 4).some((t) => t.id === tab) ? tab : "aero"} onChange={setTab} size="sm" navZone="polish-zoom-tabs" />
+                <Tabs aria-label="Setup sections, zoomed" tabs={SETUP_TABS.slice(0, 3)} value={SETUP_TABS.slice(0, 3).some((t) => t.id === tab) ? tab : "aero"} onChange={setTab} size="sm" navZone="polish-zoom-tabs" />
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
