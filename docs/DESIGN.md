@@ -156,7 +156,7 @@ One component per job: screens never draw bespoke buttons, chips, toggles, tabs,
 - **Icon** (`<Icon name>`): one glyph per concept, using Lucide where available and custom SVGs for racing concepts (`icons/custom/`). Never import `lucide-react` directly in screens, and never use Unicode glyphs or emoji as icons. Use `Trend` for gain and loss arrows.
 - **Prompts** (`src/components/ui/prompts/`): `KeyCap` (drawn directional arrows), `PadGlyph` (monochrome Xbox, PlayStation, and generic sets; system buttons render as text), and `PromptBar` at the screen footer, displaying glyphs for the active input device with a reduced set on phones.
 - **Standings** (`Standings.tsx`): `LeaderboardRow` (a timing tower line: the podium's metal at the leading edge, `PositionChange`, the player's line volt and tagged You, the fastest time purple behind a named stopwatch: never colour alone), `MedalBadge`, `AchievementTile`, `StreakTile`, and `Stagger` for a list that comes in one entry after another. Numbers that change take `RollingText` (a value stepped a notch at a time: steppers, slider read-outs, places) or `CountingNumber` (a total that jumps: credits, points).
-- **Meter** (8 px track; `stacked` for long names), **Skeleton**, **EmptyState** (one sentence plus the action that fills the list), **Toast** (`ToastRegion` mounted inside its owning menu root), **ConfirmDialog** (guards every destructive or session-restarting action, focusing the safe choice by default; its `info` tone explains instead, as in the Install app flow, with an info icon, the acknowledgement as the focused primary button, a ghost secondary choice, and `onDismiss` handling Esc, B, and backdrop clicks when the secondary choice does more than close).
+- **Meter** (8 px track; `stacked` for long names), **Skeleton**, **EmptyState** (one sentence plus the action that fills the list), **Toast** (`ToastRegion` mounted inside its owning menu root; new messages go through `notify`, §11), **PromptPill**, **HoldToConfirm** and **ProgressBar** / **ProgressRing** (§11), **ConfirmDialog** (guards every destructive or session-restarting action, focusing the safe choice by default; its `info` tone explains instead, as in the Install app flow, with an info icon, the acknowledgement as the focused primary button, a ghost secondary choice, and `onDismiss` handling Esc, B, and backdrop clicks when the secondary choice does more than close).
 - **Logo** (`LibreCorsaLogo`, `public/branding/`): generated from shared geometry via `npm run brand`. On light backgrounds, the wordmark is monochrome and the emblem carries the colour.
 - **Layers**: the parts that come and go, each built once. A screen never hand-rolls its own portal, focus trap, Esc handler or positioning. All of them are shown on `/kit` (Motion and layers).
   - **Presence** (`usePresence`, `<Presence>`): keeps a part mounted through its exit and puts its state (`enter`, `open`, `exit`) on `data-state` for the motion classes (§10). It unmounts on a timer from `DURATION_MS`, never on `transitionend`, so it goes promptly when motion is reduced or off. Opening it again while it leaves turns the same element back.
@@ -268,7 +268,104 @@ Controls (the kit polish pass):
 
 All of them run on the two dials, so reduced motion keeps the fades and drops the travel, and iOS shows the end state at once. Their classes sit in the components layer, so a caller's utility (`absolute`, a size, `animate-none`) always wins over them.
 
-## 11. Don't
+## 11. Notifications and prompts
+
+Every message the game gives the player outside a dialog goes through one store and one renderer (`notifications.ts`, `NotificationCentre.tsx`; all of it on `/kit`, Notifications). A screen never hand-builds a toast, a pill or a once-only prompt, and never finds its own spot on the screen for one.
+
+### Which one
+
+| The player needs to | Use | Example |
+|---|---|---|
+| Know something happened; nothing to decide | Status toast: `notify({ title })`, top slot | Camera view changed, setup saved, connection slow |
+| Know, and may act on it but need not | Toast with one or two actions | Graphics reduced to hold frame rate: Cap to 30 fps |
+| Take or leave an offer, or learn a control, once | Prompt: `notify({ slot: "bottom" })`, drawn as a `PromptPill` | Pair your DualSense; hold C to move the seat |
+| Choose before going on, or confirm something that destroys or restarts | `ConfirmDialog`; `HoldToConfirm` where the choice sits on the screen itself and a dialog would be one step too many | Reset all settings, leave the race |
+| Act before anything else works | A dialog (`alertdialog`), never a notification | The graphics context was lost |
+| See the state of one part of the screen | Inline status by that part: `disabledReason`, `EmptyState`, `ProgressBar` beside its item | A row that cannot change, a circuit downloading in its tile |
+| Wait | The loading screen, which sets `covered` so nothing times out under it | Preparing the car |
+
+### Content and tone
+
+- The title is one plain line, first person where the game speaks ("I lowered shadows and reflections"). An optional detail adds a second, quieter line. No heading over a toast, no eyebrow, no exclamation.
+- Tone is an icon and a hairline from the semantic tokens, which follow the colour-blind palettes; never a filled block and never colour alone. `danger`: something was lost or broke (the lobby closed, a save failed). `caution`: something works less well (connection slow, a wheel with no forces). `success`: something the player asked for is done. `info`: news. `neutral`: a state the player changed (camera, drive mode).
+- At most two actions, each a verb ("Cap to 30 fps", "Not now"); the first is the suggestion. A prompt gets Not now by itself. An action dismisses its message unless `keepOpen`.
+- Progress is a value from 0 to 1, or `"indeterminate"` while there is no measure yet. Notify again with the same `id`, or call `update(id, …)`, to move it: the bar eases to each new value, never runs back, and creeps on slowly between updates so it never looks stuck. A screen reader hears a message again when its title changes, never on a progress or detail tick.
+
+### Timing
+
+- By tone: success 3 s, info and neutral 4 s, caution 6 s, danger 8 s. Long words add reading time (1.5 s plus 65 ms a character, 12 s at most). A message with an action stays at least 8 s. A prompt stays until it is answered, and `duration: null` makes any message stay until dismissed.
+- A timer runs only while its message shows and can be read: it holds while the pointer is on the stack or the cursor is in it, while the page is hidden, and while the centre is `covered` (a loading screen over it). A timer that starts again has at least 1.2 s left, so nothing vanishes the moment the pointer leaves.
+- A timed toast draws a thin line along its foot that shrinks with its time and stops while held. It is not drawn under reduced motion or on iOS.
+- Nothing runs while nothing shows: one timeout serves the soonest deadline, and the store listens for the page's visibility only while it holds a message.
+
+### Priority and stacking
+
+- Top slot: three at most, the newest in front. The older ones fold behind it, each a step narrower with its words faded, and open out into a list under the pointer, the cursor or a tap. A fourth waits until the oldest timed one has been seen for 1.5 s, then takes its place; never while the stack is held, so nothing moves under the pointer.
+- Bottom slot: one prompt at a time. The rest queue: urgent first, then one an urgent prompt displaced, then the oldest.
+- `urgent` takes a place at once: it retires the oldest toast, or sends the current prompt back to the front of the queue. Keep it for what the player must know now. It is read out assertively; everything else politely.
+- `low` never displaces anything and is dropped after 10 s in the queue (`ttl` sets any message's limit).
+- Repeats: `key` makes a second firing refresh the one already up and count it (×2) instead of stacking. `cooldownMs` drops a firing that comes within that long of the last one going (a low frame rate reported every few seconds). `id` updates in place.
+- Shown once: `once: "key"` remembers on this device that the player has answered it (`when: "shown"`: as soon as it shows) and returns `null` from `notify` from then on. `onceSeen`, `markOnceSeen` and `clearOnceSeen` read and write the same record for a screen that decides earlier or offers "Show tips again".
+
+### Driving
+
+The game sets `<NotificationCentre quiet>` while on track. Then only the top slot shows, two at most, compact on the HUD's glass with no buttons and no time line, high on the screen and clear of the racing line. A message with actions, and any prompt, waits until the drive pauses or ends. `driving: true` lets one show meanwhile, compact and without its actions (a hint that points to the pause menu). Low-priority messages are dropped. By default a top-slot message with no actions that is not low priority may show while driving.
+
+### Reaching a message
+
+- A message never takes the focus.
+- Alt + N, or the pad's View button, moves the cursor to the newest message with a choice, on its first action. The key is drawn on the message as a cap or a glyph for the input in use. It does nothing while the player types in a field, while a dialog or another layer is open, or while menu navigation is suspended. Driving keys are unmodified letters and menus ignore keys held with Alt, so Alt + N collides with neither; View has no other use in the menus.
+- Inside a message, left and right move between its actions, and up and down between messages. An arrow past the last one gives the cursor back to the control it came from. Esc or B dismisses the message and gives the focus back the same way; it is taken as a layer, ahead of the pause key. Enter or A presses.
+- The pointer opens the stack and holds its timers; a tap does the same on a touch screen. A swipe sideways (either way, so right to left needs nothing) or toward the slot's edge dismisses a message, by distance or by speed; a short drag springs back.
+
+### Motion
+
+| Part | Enter | Exit |
+|---|---|---|
+| Message | 12 px from its slot's edge and a fade, `base`, enter curve, from 98 % | 60 % of that way back and a fade, `fast`, exit curve |
+| Swiped message | follows the finger, fading | carries on its way, `fast` |
+| Stack reflow | `base`, on translate and scale only, never layout | |
+| Folded message's words | fade in after `instant` as the stack opens | fade at once as it folds |
+
+Under reduced motion messages only fade; on iOS and with `data-motion="off"` they appear and go at once. The exit is drawing only: the message leaves the store, the live region and the focus order the moment it is dismissed, and unmounts on a timer.
+
+### Pieces
+
+| Piece | What it is |
+|---|---|
+| `notify(input)`, `notifications` | The default store: `notify`, `update(id, patch)`, `dismiss(id)`, `dismissAll(slot?)`, `hold(slot)`, `setQuiet`, `setCovered`, `configureSlot`, `get`, `subscribe`, `reset`. Plain functions, so the drive session can call them without React. `createNotificationStore()` makes a private one |
+| `<NotificationCentre>` | Mounted once by the game's root: portals the top and bottom slots into the UI frame (the centre screen of three), safe-area aware, on the `toast` and `prompt` tiers (`tiers` lifts them over menus). Takes `quiet`, `covered`, `topOffset`, `bottomOffset`, `shortcut` |
+| `<NotificationSlot slot>` | A slot drawn inside a host's own container (Settings' sticky foot): no portal, the host's zoom |
+| `PromptPill` | The bottom slot's card, also usable on its own: icon, message, `hint` (`{ keys, pad, label }`, a key cap or pad glyph for the input in use), primary action and Not now. A pill while it fits on one line, a tile's radius once its actions wrap |
+| `HoldToConfirm` | A button confirmed by holding it (pointer, touch, Enter or Space, pad A) for `holdMs` (1.2 s): a fill or a ring grows over the hold and drains back if let go. A tap arms it and a second press within 4 s confirms, so it never needs a hold. `onFeedback` is the hook for a sound or a rumble |
+| `ProgressBar`, `ProgressRing` | Determinate or indeterminate, transform only, eased toward the target, never backwards |
+| `Toast`, `ToastRegion`, `useToasts` | Unchanged props, now drawn by the same stack: existing callers gain the motion, the fold and the timer holds |
+
+### Moving the existing notices
+
+None of these move in this pass; this is how each maps when its screen is next touched.
+
+| Today | Becomes | Note |
+|---|---|---|
+| `CameraToast`, `DriveModeToast` (HUD) | `notify({ id: "camera", tone: "neutral", duration })` with today's duration, same for `"drive-mode"` | The id updates in place on each switch. The free camera's key hint goes in `detail` |
+| `NowPlayingToast` | Top toast with `priority: "low"` | Gap: it searches the screen for a spot that covers no control. The centre has one place per slot |
+| `QualityNotice` | Top toast, `key: "quality"`, `cooldownMs: 60000`, caution | Ends the repeating low frame rate note. It has no action today; one such as Cap to 30 fps would wait for the pause, since nothing is pressed while driving |
+| `FinalLapNotice` | Stays a HUD cue | It is race information on the skin's banner, timed to the leader, not a message |
+| `TripleScreenPrompt`, `DualSensePairPrompt`, `FfbBrowserNotice` | Prompt: `slot: "bottom"`, `once` with the same localStorage key | One prompt at a time instead of four in one spot. Gap: they hide over a title panel (`in-data-[title-panel]:hidden`); the centre needs a way to hold the bottom slot there |
+| `FfbPairPrompt` | On the title: prompt with Connect. While driving: a top toast with `driving: true` that points to the pause menu | Its driving notice has its own fixed spot on the results tier today |
+| `SeatPrompt`, `StallPrompt` | Prompt with `hint` (the seat key or pad button), `once`, `driving: true` | Gap: both show while driving today with a button. While quiet the centre holds actions back, so the note shows without its button until the pause, or waits for it |
+| `GpuLostNotice` | Stays a dialog | Nothing works until the player chooses |
+| `BrowserAdviceNotice` | Prompt, `once` per device, with its one button | Gap: it is drawn over the loading screen too; the centre would need `tiers.bottom` above loading |
+| The simulator's GPU toasts (`ToastRegion`) | Already on the stack through `useToasts` | Motion, fold and holds come with no change at the call site |
+| The sound-on-first-input hint | Prompt, `priority: "low"`, dismissed by the first input | |
+| The preparing cover | Stays a cover; passes `covered` to the centre | |
+| `mpCarNotice` (multiplayer car swap) | Top toast, caution, `key: "mp-car"` | Drops its hand-written `lc-toast-in` and fixed position |
+| Settings' sticky region | `<NotificationSlot slot="settings">` in place of the map over `toasts` | Today it maps `useToasts` into standalone `Toast`s: they gain the entrance but no exit and no fold |
+| `TrackGate`'s error and start lines | Top toasts while the gate shows (danger for the error) | Its `BrowserAdviceNotice` placement next to them goes with it |
+
+Other gaps: a top-slot toast sits on the `toast` tier, under menus; a screen that wants it over a menu passes `tiers`. Skins (the HUD's banner styles) have no notification look yet, so a message while driving uses the HUD glass in every layout.
+
+## 12. Don't
 
 - Square or small-radius cards for sheets, or flat opaque pages over the scene (the hard HUD plates in §5 are a HUD surface, not a sheet).
 - Upright (non-italic) display headings, sans-serif labels, or proportional numbers.
