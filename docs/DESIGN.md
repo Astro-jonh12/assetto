@@ -297,7 +297,7 @@ Three of its four sets are short files rendered with [Earshot](https://github.co
 | `tick` | A slider or stepper moves a notch; its pitch climbs with the value | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
 | `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
 | `notify` | A toast comes in | The toast's entrance animation (`lc-toast-in`) |
-| `start` | The screen's main action (Drive on the title, Resume in the pause menu) | A click on `data-sound="start"` (the menus' hero action carries it) |
+| `start` | The screen's main action: Drive on the title, Start race | A click on `data-sound="start"` (`<HeroAction sound="start">` for Drive; the race panels' Start race buttons). Resume in the pause menu is a plain `confirm` |
 | `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | Called by the control itself |
 
 State changes only sound when the player brought them about (an input in the last 1.5 s, a held pointer, or a pad): a timer or the page changing a value stays silent.
@@ -345,6 +345,8 @@ The shared chain, for every set: the voices pass a gentle saturation, a high-pas
 
 Settings > Audio has an Interface sound card: the switch (off by default), the set as four tiles with a line each, and the interface volume (60 %); the set and the volume wait on the switch. They are saved with the other audio settings (`audio.uiSound`, `uiSoundSet`, `uiSoundVolume` in the player's settings) and stay on the device in an account save. The game hands them to the sound as they change (`<UiSound audio={settings.audio} />`), and each row also tells it at once: turning it on plays its own `toggleOn`, and a set's tile press is heard in the set just chosen. The kit's Sound section reads and writes the same settings.
 
+Before the card existed, the kit kept its choice under `bugesera.uiSound.v1` (development builds only). `loadPlayerSettings` carries it into a save that has no interface sound yet, before the game reads the save, and removes the old key only once that value is stored; a save with its own value keeps it (the old key then stays, unread), so the sound never comes on for a player who turned it off.
+
 ### The `data-sound` contract
 
 - Mount `<UiSound />` once for a page. Controls need nothing else: the installer listens on the window and the document.
@@ -357,15 +359,18 @@ Settings > Audio has an Interface sound card: the switch (off by default), the s
 
 The game mounts the installer once, enabled in the menus only: `phase !== "driving" || settingsOpen || (paused && !replayUi.active)`, the condition under which the menus' scrim shows. On track nothing listens, so no cue can play under the car. The HUD keeps its own cues (`hud-cues.ts`).
 
+The press that leaves the menus (Resume, Drive) is heard, and nothing after it: when the listening stops, a cue that press brought about and that is still waiting for its task plays at once, whichever React runs first, the press's own task or its effects; then nothing listens. Resume plays its `confirm`, short, as the car goes live.
+
 ### Cost
 
-With the sound off, nothing is attached, fetched or made. Turned on, no AudioContext exists until a gesture; the chosen set's files (about 21 requests, 33 to 60 KB) are fetched and decoded then, and only that set's; another set replaces them. A cue that comes while they load waits for them up to 1.2 s, and a set that fails to load stays silent and is not asked for again for 30 s. The context sleeps after 8 s of silence and is closed, with the decoded files, when the sound is switched off. The handlers are passive; the only layout read is the focused control's place across the screen for a slight pan, cached for a second.
+With the sound off, nothing is attached, fetched or made, and the engine is not even downloaded: the settings rows and the installer import only `ui-sound-control.ts` (the cue names, the settings, the calls), which brings `ui-sound.ts` (the sets and Web Audio) in with a dynamic import the first time the sound is on; a cue asked for meanwhile waits for it up to 1.2 s. Turned on, no AudioContext exists until a gesture; the chosen set's files (about 21 requests, 33 to 60 KB) are fetched and decoded then, and only that set's; another set replaces them, and a set still coming in stops its fetches when another is chosen or the sound goes off. A cue that comes while they load waits for them up to 1.2 s. A set none of whose files came (or decoded) has failed: silent, and not asked for again for 30 s; a cue whose own files alone failed is silent on its own. The context sleeps after 8 s of silence and is closed, with the decoded files, when the sound is switched off or the last installer unmounts. The handlers are passive; the only layout read is the focused control's place across the screen for a slight pan, cached for a second.
+
+When it can start: a browser lets audio start only after a gesture it counts (a key, a click, a tap). The installer primes the sound on a key, a pointer press, a click and a touch's end, as WebKit counts the last two and may not count a press. A gamepad's buttons are no gesture to any browser, so a session played on a pad alone stays silent until one key, click or tap.
 
 The service worker (`public/sw.js`) caches `.ogg`, `.mp3` and `.json` under `/audio/` the first time they are fetched; the offline shell does not precache them, so a set never heard online is silent offline.
 
 ### To do
 
-- **Start race**: the race panel's Start (`RaceRules.tsx`) is a plain button; `data-sound="start"` on it would give it the start cue.
 - **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast is heard through its entrance animation, which reduced motion turns off; `useToasts().show` could call `playUiSound("notify")`.
 
 ## Appendix: reference notes
