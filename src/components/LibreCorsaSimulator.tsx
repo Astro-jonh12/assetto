@@ -124,7 +124,6 @@ import { garageTunerFrom, resolveSetupForCar, summarizeSharedSetup } from "@/lib
 import { LoadingScreen } from "@/components/menu/LoadingScreen";
 import { padPressTracker } from "@/components/menu/useMenuNav";
 import { enterFullscreenOnTouch } from "@/lib/install-app";
-import { Icon } from "@/components/ui/icons";
 import { TitleMenu, resumeTitleOnRace } from "@/components/menu/TitleMenu";
 import type { ShowroomState } from "@/lib/render/showroom-camera";
 import { useUpdateAutoReload } from "@/components/menu/UpdateReady";
@@ -158,7 +157,9 @@ import { prepareWebGPURenderer, rendererFor, rendererOverride, wantsHdrOutput, w
 import { probeWebGPU } from "@/lib/render/webgpu-support";
 import { noteUsageRecovery } from "@/lib/net/usage-render";
 import { mobileClassGpu } from "@/lib/vr/headset";
-import { ToastRegion, useToasts } from "@/components/ui/Toast";
+import { notifications, notify } from "@/components/ui/notifications";
+import type { NotificationOver } from "@/components/ui/NotificationCentre";
+import { ShellNotificationCentre, SoundOnInputPrompt } from "@/components/ShellNotifications";
 import { UiSound } from "@/components/ui/sound/UiSound";
 import { GpuLostNotice } from "@/components/menu/GpuLostNotice";
 import { BrowserAdviceNotice } from "@/components/menu/BrowserAdviceNotice";
@@ -353,6 +354,15 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const [session, setSession] = useState<DriveSession | null>(null);
   const sessionRef = useRef<DriveSession | null>(null);
   sessionRef.current = session;
+  // Development builds only: the end-to-end checks reach the drive and the notifications from the page
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as unknown as { __lcShell?: unknown };
+    w.__lcShell = { session: () => sessionRef.current, notifications };
+    return () => {
+      delete w.__lcShell;
+    };
+  }, []);
   /** The browser gave this page no WebGL context: only a page reload (or a browser restart) can bring it back */
   const [webglRefused, setWebglRefused] = useState(false);
 
@@ -631,18 +641,14 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const [broadcastResult, setBroadcastResult] = useState<BroadcastResult | null>(null);
 
   const [peerStats, setPeerStats] = useState<PeerNetStats[]>([]);
-  /** Banner/toast shown when joining a class-locked lobby auto-switches the player's car or blocks a mismatched pick */
-  const [mpCarNotice, setMpCarNotice] = useState<{ seq: number; text: string } | null>(null);
-  const mpCarNoticeSeqRef = useRef(0);
+  /**
+   * The toast shown when joining a class-locked lobby auto-switches the player's car or blocks a mismatched pick (and
+   * the session's other notes on the race's rules): one at a time, the newest in its place. Under the loading screen it
+   * waits (the centre is covered there), its 4.5 s starting once the screen has gone
+   */
   const showMpCarNotice = useCallback((text: string) => {
-    setMpCarNotice({ seq: ++mpCarNoticeSeqRef.current, text });
+    notify({ key: "mp-car", tone: "caution", title: text, duration: 4500 });
   }, []);
-  useEffect(() => {
-    // Under the loading screen it waits: its 4.5 s start once the screen has gone
-    if (!mpCarNotice || loadingVisible) return;
-    const timer = window.setTimeout(() => setMpCarNotice(null), 4500);
-    return () => window.clearTimeout(timer);
-  }, [mpCarNotice, loadingVisible]);
   /** A scheduled race's rules, in a banner from the grid until its lights (playtest #7) */
   const [gridRules, setGridRules] = useState<{ seq: number; rules: RaceRulesSummary; untilMs: number } | null>(null);
   useEffect(() => {
@@ -2595,7 +2601,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
 
   // Ultra fell back to WebGL (WebGPU wouldn't start, or its device was lost): told once per failure, once the circuit
   // is on screen so the loading screen doesn't hide it
-  const { toasts: gpuToasts, show: showGpuToast } = useToasts(8000);
+  const showGpuToast = useCallback((text: string) => notify({ key: "webgpu-fallback", tone: "caution", title: text, duration: 8000 }), []);
   /**
    * The browser is why it runs slowly (browser-advice.ts): said once per device, in the title menu or the pause menu,
    * never while driving. Drawing on the CPU is said over the loading screen already: that load alone can take many
@@ -2617,11 +2623,11 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const firefoxUltraToldRef = useRef(false);
   useEffect(() => {
     if (!session || !assetsReady || loadingVisible) return;
-    if (takeWebGPUFailureNotice(browserStore(), Date.now())) showGpuToast(tx("webgpuFallback"), { tone: "warn" });
+    if (takeWebGPUFailureNotice(browserStore(), Date.now())) showGpuToast(tx("webgpuFallback"));
     // Ultra chosen in Firefox, which draws it on WebGL for now (webgpuHeldBackInFirefox): said once per page
     else if (quality === "ultra" && !firefoxUltraToldRef.current && webgpuHeldBackInFirefox() && rendererOverride() === null) {
       firefoxUltraToldRef.current = true;
-      showGpuToast(tx("webgpuFirefox"), { tone: "warn" });
+      showGpuToast(tx("webgpuFirefox"));
     }
   }, [session, assetsReady, loadingVisible, showGpuToast, tx, quality]);
 
@@ -3458,6 +3464,25 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     }),
     [showUi, session]
   );
+  /**
+   * The menus own the input (the interface sound's condition, docs/DESIGN.md §12): not on track, Settings open, or the
+   * pause menu up (a replay pauses the drive but keeps the pad's driving keys). Otherwise the drive is on, and the
+   * notification centre is quiet
+   */
+  const menusUp = phase !== "driving" || Boolean(settingsOpen) || (paused && !replayUi.active);
+  /** The screen the notifications sit over: one step above it, so nothing counts down where it can't be seen */
+  const noticesOver: NotificationOver | null =
+    settingsOpen || hudEditing || phase === "wizard" || (career.open && phase === "title")
+      ? "menu"
+      : phase === "title" || (phase === "driving" && paused && !replayUi.active)
+        ? "shell"
+        : phase === "driving" &&
+            (podiumUi.stage === "playing" ||
+              podiumUi.stage === "board" ||
+              showUi.stage === "playing" ||
+              (Boolean(telemetry.race?.results) && !resultsClosed && podiumUi.stage !== "waiting"))
+          ? "results"
+          : null;
   const raceHistory = useRaceHistory(telemetry.race, telemetry.runId, {
     trackId,
     carId,
@@ -4480,7 +4505,18 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       ) : null}
 
       {/* The menus' interface sound (docs/DESIGN.md §12): on in Settings > Audio, it sounds in every menu, never on track */}
-      <UiSound enabled={phase !== "driving" || Boolean(settingsOpen) || (paused && !replayUi.active)} audio={settings.audio} />
+      <UiSound enabled={menusUp} audio={settings.audio} />
+
+      {/* Every message outside a dialog (docs/DESIGN.md §11): over the screen open now, quiet on track, held under the
+          loading screen. A broadcast feed shows nothing over the race but its own graphics */}
+      {broadcast ? null : (
+        <ShellNotificationCentre
+          over={noticesOver}
+          quiet={!menusUp}
+          covered={loadingVisible || preparingLights || preparingCar || preparingGraphics}
+          padJump={menusUp && !loadingVisible}
+        />
+      )}
 
       {/* Wheel force feedback over WebHID waits for one pairing click: offered on the title and the pause menu (not over
           Settings, which offers it itself), never mid-lap; driving off unpaired gets a short notice pointing there */}
@@ -4510,16 +4546,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         onSetUp={() => openSettings("title", "display", "screens")}
       />
       {/* The loading screen went on by itself before the page had a user gesture: the sound waits for the first input */}
-      {soundOnInput?.hint && soundOnInput.session === session && phase === "title" && !settingsOpen && !loadingVisible ? (
-        <p
-          role="status"
-          // Bottom centre, over the footer's row and clear of the pairing prompts under it
-          className="lc-ui-zoom pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-(--z-lc-prompt) mx-auto my-0 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-2 border border-lc-line bg-lc-carbon/95 px-3 py-1.5 text-lc-ui-sm leading-snug text-lc-fog"
-        >
-          <Icon name="volume" className="shrink-0 text-lc-volt" />
-          {tx("soundOnFirstInput")}
-        </p>
-      ) : null}
+      <SoundOnInputPrompt
+        shown={Boolean(soundOnInput?.hint && soundOnInput.session === session && phase === "title" && !settingsOpen && !loadingVisible)}
+        text={tx("soundOnFirstInput")}
+      />
 
       {loadingVisible ? (
         // Under the GPU notice it takes no press: the notice's own buttons would start it too
@@ -4546,7 +4576,6 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       {broadcast ? null : (
         <>
           <NowPlayingToast nowPlaying={nowPlaying} />
-          <ToastRegion toasts={gpuToasts} />
           {raceQueue.prompt}
         </>
       )}
@@ -4567,22 +4596,6 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           <p className="m-0 text-center text-[15px] font-semibold text-lc-chalk">
             {tx(preparingLights ? "preparingLights" : preparingGraphics ? "preparingGraphics" : "preparingCar")}
           </p>
-        </div>
-      ) : null}
-
-      {mpCarNotice && !broadcast ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-(--z-lc-results) flex -translate-x-1/2 flex-col items-center gap-2 w-max max-w-[min(480px,calc(100%-2rem))]"
-        >
-          <div
-            key={mpCarNotice.seq}
-            className="lc-toast-in flex items-center gap-2.5 rounded-lc-tile border border-lc-caution/40 bg-lc-carbon/95 px-4 py-2.5 text-lc-ui-sm leading-snug font-semibold text-lc-chalk shadow-lc-pop"
-          >
-            <span aria-hidden className="size-2 shrink-0 rounded-full bg-lc-caution" />
-            <span>{mpCarNotice.text}</span>
-          </div>
         </div>
       ) : null}
 
