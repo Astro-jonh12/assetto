@@ -166,7 +166,7 @@ function RendererStatusRow() {
     : tx(toUltra ? "ultraWaitingLater" : "ultraLeavingLater");
   return (
     <SettingRow label={tx(toUltra ? "ultraWaiting" : "ultraLeaving")} hint={hint} disabled={!status.onSwitchNow} disabledReason={hint}>
-      <Button size="sm" variant="secondary" disabled={!status.onSwitchNow} onClick={() => status.onSwitchNow?.()}>
+      <Button size="sm" variant="secondary" disabledReason={status.onSwitchNow ? undefined : hint} onClick={() => status.onSwitchNow?.()}>
         {tx("switchNow")}
       </Button>
     </SettingRow>

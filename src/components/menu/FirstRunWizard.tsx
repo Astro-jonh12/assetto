@@ -128,8 +128,11 @@ export const FirstRunWizard: React.FC<FirstRunWizardProps> = (props) => {
     // key-rebinding), land on Next so Enter continues straight through and Up moves into the bindings.
     const raf = requestAnimationFrame(() => {
       const body = bodyRef.current;
-      // Only in the step coming in: the one going still fades over it for a moment, inert
-      const fresh = [...(body?.querySelectorAll<HTMLElement>("[data-nav-default]") ?? [])].find((el) => !el.closest("[inert]"));
+      // Only in the step coming in (the one going still fades over it for a moment, inert), and never a control
+      // greyed out with its reason (Calibrate with no wheel): there Enter would do nothing, so Next takes the cursor
+      const fresh = [...(body?.querySelectorAll<HTMLElement>("[data-nav-default]") ?? [])].find(
+        (el) => !el.closest("[inert]") && el.getAttribute("aria-disabled") !== "true",
+      );
       const el = fresh ?? nextBtnRef.current;
       el?.focus({ preventScroll: true });
       syncEnterHint();

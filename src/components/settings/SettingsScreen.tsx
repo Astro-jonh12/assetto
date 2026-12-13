@@ -157,8 +157,15 @@ export function SettingsScreen({ env, initialCategory = "driving", initialTab, o
   // Also what draws the screen again in a new language (the category and tab names are read from the messages)
   const tx = useTranslations("settings.screen");
   const rootRef = useRef<HTMLDivElement | null>(null);
-  // Closing Settings is a save point: what changed here goes to the account's cloud save shortly after
-  useEffect(() => () => accountActions.pushSoon(), []);
+  // Closing Settings is a save point: what changed here goes to the account's cloud save shortly after. Its own
+  // notices go with it, or the store would keep one for the next time Settings opens
+  useEffect(
+    () => () => {
+      accountActions.pushSoon();
+      notifications.dismissAll("settings");
+    },
+    [],
+  );
   const paneId = useId();
   const [category, setCategory] = useState<SettingsCategory>(initialCategory);
   const [tabFor, setTabFor] = useState<Partial<Record<SettingsCategory, string>>>(() =>
@@ -533,8 +540,8 @@ export function SettingsScreen({ env, initialCategory = "driving", initialTab, o
           {/* Settings' own place for messages (notify({ slot: "settings" })): the screen scrolls as a whole and blurs
               what is behind it, so a fixed region would scroll with it; this one sticks to the bottom of the scroll
               box. Its announcer is always mounted, so the first notice is read out */}
-          <div className="pointer-events-none sticky bottom-16 z-10 h-0 phone:bottom-4">
-            <NotificationSlot slot="settings" edge="bottom" max={1} className="absolute inset-x-0 bottom-0" />
+          <div className="pointer-events-none sticky bottom-16 z-10 flex h-0 flex-col justify-end phone:bottom-4">
+            <NotificationSlot slot="settings" edge="bottom" max={1} />
           </div>
         </SettingsDetailProvider>
       </SettingsEnvProvider>

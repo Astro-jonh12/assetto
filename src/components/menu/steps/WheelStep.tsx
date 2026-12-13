@@ -965,7 +965,17 @@ export function WheelSetup({ first }: { first?: boolean }) {
             <SettingRow
               key={id}
               label={label}
-              hint={id === "neutral" && !b ? tb("neutralPaddles") : undefined}
+              // Listening, the row says what it waits for (a live hint), instead of a box appearing under the table
+              hint={
+                listening
+                  ? capturing === "neutral" && paddleRefused
+                    ? tb("paddleForNeutral")
+                    : tb("capturing", { seconds: CAPTURE_TIMEOUT_S })
+                  : id === "neutral" && !b
+                    ? tb("neutralPaddles")
+                    : undefined
+              }
+              hintLive="polite"
               className={listening ? LISTENING_ROW : undefined}
               disabled={noWheel !== null && !b}
               disabledReason={noWheel !== null && !b ? noWheel : undefined}
@@ -1022,13 +1032,7 @@ export function WheelSetup({ first }: { first?: boolean }) {
           );
         })}
         </div>
-        {capturing ? (
-          <div className="pt-2">
-            <StatusPill tone="live">
-              {capturing === "neutral" && paddleRefused ? tb("paddleForNeutral") : tb("capturing", { seconds: CAPTURE_TIMEOUT_S })}
-            </StatusPill>
-          </div>
-        ) : buttonNotice ? (
+        {!capturing && buttonNotice ? (
           <div className="pt-2">
             <StatusPill>
               {buttonNotice.binding.hat

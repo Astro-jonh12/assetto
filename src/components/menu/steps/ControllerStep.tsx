@@ -52,7 +52,7 @@ import { CAPTURE_TIMEOUT_S, useButtonCapture, usePedalCapture } from "./button-c
 import { padButtonName, padFamilyOf, useInputMode } from "../input-mode";
 import { PedalCurveBars, StickCurve } from "./TuningSlider";
 import { PAD_GLYPHS, PadMap } from "./PadMap";
-import { Hint, LISTENING, LISTENING_ROW, StatusPill, TrackMeter } from "./setup-ui";
+import { LISTENING, LISTENING_ROW, StatusPill, TrackMeter } from "./setup-ui";
 import { DualSenseCard, testDualSenseRumble } from "./DualSenseCard";
 import { GyroSteeringCard, useGyroLive } from "./GyroSteeringCard";
 import { PhoneTiltCard } from "./PhoneTiltCard";
@@ -435,7 +435,8 @@ export function ControllerButtonsCard() {
         ) : capturing?.kind === "action" ? (
           <StatusPill tone="live">{tx("capturing", { seconds: CAPTURE_TIMEOUT_S })}</StatusPill>
         ) : (
-          <Hint>{tx("hint")}</Hint>
+          // The same line idle, so listening changes its words and not the card's height
+          <StatusPill>{tx("hint")}</StatusPill>
         )}
         <Button size="sm" variant="ghost" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap}>
           {showMap ? tx("hideMap") : tx("buttonMap")}
