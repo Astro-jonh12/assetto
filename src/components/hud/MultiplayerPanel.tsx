@@ -891,6 +891,21 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   const [turnSaved, flashTurnSaved, cancelTurnSaved] = useFlash(1800);
 
   // Ready toggle: the lobby's value, except for a few seconds after a press while the host has not echoed it yet
+  // The host pressed Start: the seconds left until the session starts, counted here from what the lobby last said
+  // (it says how long was left when it was sent, and comes again every few seconds)
+  const startingInMs = lobby?.startingInMs;
+  const [startsAtMs, setStartsAtMs] = useState<number | null>(null);
+  const [, setStartTick] = useState(0);
+  useEffect(() => {
+    setStartsAtMs(startingInMs === undefined ? null : performance.now() + startingInMs);
+  }, [startingInMs, lobby]);
+  useEffect(() => {
+    if (startsAtMs === null) return;
+    const id = window.setInterval(() => setStartTick((n) => n + 1), 200);
+    return () => window.clearInterval(id);
+  }, [startsAtMs]);
+  const startingInS = startingInMs === undefined ? null : Math.max(0, Math.ceil(((startsAtMs ?? performance.now() + startingInMs) - performance.now()) / 1000));
+
   const serverReady = lobby?.players.find((p) => p.peerId === localPeerId)?.ready ?? false;
   const [pendingReady, setPendingReady] = useState<boolean | null>(null);
   const ready = pendingReady ?? serverReady;
@@ -1072,7 +1087,8 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   function lobbyView(state: LobbyState) {
     const settings = withLobbyDefaults(state.settings);
     const qualifyingActive = state.session?.phase === "qualifying";
-    const locked = raceRunning || qualifyingActive;
+    // (settings stay as they are while the start is counted down, as once the session runs)
+    const locked = raceRunning || qualifyingActive || state.startingInMs !== undefined;
     // Who hosts comes from one place, the lobby's host id: the host badge, "You are host" and the host's controls agree
     const isHost = localPeerId !== undefined && state.hostId === localPeerId;
     // Spec-locked lobbies (e.g. open LC-LMDH) allow only that vehicle; class-locked lobbies allow every model in the class
@@ -1111,6 +1127,8 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
       : (carsForClass?.(settings.carClass) ?? []);
     const effectiveStartBlocked =
       startBlocked ?? (vehicleBlocked ? tx("drivers.wrongCarStartBlocked", { class: requiredLabel }) : undefined);
+    // What the host's Start begins: qualifying first in a private room that has it, else the race
+    const startsQualifying = !qualifyingActive && settings.qualifyingMinutes > 0 && isPrivate;
 
     const orderedPlayers = qualifyingActive
       ? [...state.players].sort((a, b) => {
@@ -1326,6 +1344,22 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
             {tx("raceDirector.console")}
           </Button>
         ) : null}
+        {/* The host pressed Start: everyone in the lobby sees the seconds left, and the host can call it off */}
+        {startingInS !== null && !raceRunning ? (
+          <Well className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5">
+            <span role="status" aria-live="polite" className="flex flex-col gap-0.5">
+              <span className="text-[15px] leading-tight font-semibold text-lc-chalk">
+                {tx(startsQualifying ? "drivers.qualifyingStarting" : "drivers.raceStarting", { seconds: startingInS })}
+              </span>
+              <span className="lc-hint">{isHost ? tx("drivers.startingHostHint") : tx("drivers.startingGuestHint")}</span>
+            </span>
+            {isHost && onAbortRace ? (
+              <Button size="sm" variant="secondary" onClick={() => onAbortRace()}>
+                {tx("drivers.cancelStart")}
+              </Button>
+            ) : null}
+          </Well>
+        ) : null}
         {isHost ? (
           <div className="flex flex-col gap-2 pt-1">
             <Button
@@ -1333,7 +1367,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
               size="lg"
               block
               icon={raceRunning ? undefined : <Icon name="drive" />}
-              disabled={raceRunning || Boolean(effectiveStartBlocked)}
+              disabled={raceRunning || startingInS !== null || Boolean(effectiveStartBlocked)}
               disabledReason={!raceRunning ? effectiveStartBlocked : undefined}
               onClick={() => onStartRace?.()}
             >
@@ -1345,7 +1379,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     ? tx("drivers.startQualifying", { minutes: settings.qualifyingMinutes })
                     : tx("drivers.startRace")}
             </Button>
-            {(raceRunning || qualifyingActive) && onAbortRace ? (
+            {(raceRunning || qualifyingActive) && startingInS === null && onAbortRace ? (
               <Button variant="danger" block onClick={() => setConfirmEnd(true)}>
                 {qualifyingActive ? tx("drivers.endQualifying") : tx("drivers.endRaceForEveryone")}
               </Button>

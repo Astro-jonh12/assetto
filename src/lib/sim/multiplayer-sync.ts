@@ -35,6 +35,7 @@ import {
   isBundle,
   MAX_BUNDLE_BYTES,
   MAX_ROOM_AI,
+  MAX_START_COUNTDOWN_MS,
   MAX_STATE_PACKETS_PER_S,
   MIN_QUALIFYING_LAP_MS,
   MP_QUALIFYING_MINUTES,
@@ -515,6 +516,9 @@ const REJOIN_ANSWER_MS = 2000;
 
 const BROKER_UNREACHABLE = () => tx('game.connection.roomServerUnreachable');
 
+/** A room's host pressed Start: everyone in the lobby is told the race is starting for this long first (ms) */
+export const LAUNCH_COUNTDOWN_MS = 5000;
+
 /**
  * What a guest is told when a room refused its join for the password: it needs one, or the one typed is wrong. A
  * wrong one also says passwords are case-sensitive (room-key.ts hashes the password as typed), the usual slip
@@ -774,6 +778,12 @@ export class MultiplayerSyncManager {
   private lapsedMembers = new Map<string, LobbyPlayer>();
   /** Host: its private room's entry list (entry-list.ts), read when first needed */
   private entryListStore: EntryList | null = null;
+  /**
+   * Host: how long the lobby says "Race starting" before `startSession` launches (ms; LAUNCH_COUNTDOWN_MS). 0: at once
+   */
+  public launchCountdownMs = LAUNCH_COUNTDOWN_MS;
+  /** Host: Start was pressed and the countdown runs: when it ends (this clock, ms) and its timer */
+  private pendingLaunch: { atMs: number; timer: ReturnType<typeof setTimeout> } | null = null;
   private lobbySettings: LobbySettings = withLobbyDefaults({ trackId: DEFAULT_TRACK_ID, laps: 5, collisions: 'ghost_lap1', carClass: 'any' });
   /** Host: the start was picked by hand in this room, so picking a class no longer sets it (`setLobbySettings`) */
   private startTypePicked = false;
@@ -2307,6 +2317,9 @@ export class MultiplayerSyncManager {
       this.raceAi = null;
       this.restoreRoomConfig();
     }
+    // Another room, or this one opened again: a start still counted down was the last one's
+    if (this.pendingLaunch) clearTimeout(this.pendingLaunch.timer);
+    this.pendingLaunch = null;
     this.isHost = true;
     this.hostId = this.localPeerId;
     this.clockOffsetMs = 0;
@@ -2352,6 +2365,8 @@ export class MultiplayerSyncManager {
     this.lapsedMembers.clear();
     this.rejoinAnsweredMs.clear();
     this.pendingRejoin = null;
+    if (this.pendingLaunch) clearTimeout(this.pendingLaunch.timer);
+    this.pendingLaunch = null;
     this.raceAi = null;
     this.aiLimits.clear();
     this.timedAware.clear();
@@ -2489,6 +2504,39 @@ export class MultiplayerSyncManager {
    */
   public startSession(countdownMs?: number): RaceStartInfo | RoomSessionInfo | null {
     if (!this.isHost) return null;
+    // Already counting down to it (Start pressed again)
+    if (this.pendingLaunch) return null;
+    // Guests in the lobby are told first, for LAUNCH_COUNTDOWN_MS, and the host can cancel (`abortRace`). A host alone
+    // has nobody to warn, and a start given its own lights delay is launched as asked
+    if (countdownMs === undefined && !this.inScheduledRace && this.launchCountdownMs > 0 && this.members.size > 0) {
+      const ms = Math.min(MAX_START_COUNTDOWN_MS, this.launchCountdownMs);
+      const timer = setTimeout(() => {
+        if (this.pendingLaunch?.timer !== timer) return;
+        this.pendingLaunch = null;
+        if (this.isHost) this.launchSession(undefined);
+      }, ms);
+      this.pendingLaunch = { atMs: this.clock() + ms, timer };
+      this.broadcastLobby();
+      return null;
+    }
+    return this.launchSession(countdownMs);
+  }
+
+  /** Host: the countdown to the session's start is on (the lobby says so, `startingInMs`) */
+  public get startPending(): boolean {
+    return this.pendingLaunch !== null;
+  }
+
+  /** Host: calls the start off while it is still counted down; false when none was */
+  public cancelStart(): boolean {
+    if (!this.pendingLaunch) return false;
+    clearTimeout(this.pendingLaunch.timer);
+    this.pendingLaunch = null;
+    if (this.isHost) this.broadcastLobby();
+    return true;
+  }
+
+  private launchSession(countdownMs: number | undefined): RaceStartInfo | RoomSessionInfo | null {
     if (!this.inScheduledRace && !this.activeQualifying && (this.lobbySettings.qualifyingMinutes ?? 0) > 0) {
       return this.startQualifying();
     }
@@ -2574,6 +2622,9 @@ export class MultiplayerSyncManager {
     notifyServer = true,
   ): RaceStartInfo | null {
     if (!this.isHost) return null;
+    // Started another way meanwhile (qualifying ran out, the room server's restore): the countdown is over
+    if (this.pendingLaunch) clearTimeout(this.pendingLaunch.timer);
+    this.pendingLaunch = null;
     const players = this.eligibleLobbyPeerIds();
     // The AI drivers line up after the players (at the back unless qualifying or the grid order puts them elsewhere)
     this.raceAi = null;
@@ -2641,6 +2692,8 @@ export class MultiplayerSyncManager {
   /** Host: ends the race (or qualifying) for everyone (back to the lobby) */
   public abortRace(): void {
     if (!this.isHost) return;
+    // Still counting down to the start: that is called off, and nothing under way is ended
+    if (this.cancelStart()) return;
     if (this.activeQualifying) {
       this.abortQualifying();
       return;
@@ -2908,6 +2961,7 @@ export class MultiplayerSyncManager {
       session: this.activeQualifying ? { ...this.activeQualifying } : undefined,
     };
     if (this.raceFlag && this.activeRace && this.raceFlag.id === this.activeRace.id) lobby.raceFlag = { ...this.raceFlag };
+    if (this.pendingLaunch) lobby.startingInMs = Math.max(0, Math.round(this.pendingLaunch.atMs - this.clock()));
     const ai = this.lobbyAi();
     if (ai.length > 0) lobby.ai = ai.map((a) => ({ ...a }));
     this.setLobby(lobby);

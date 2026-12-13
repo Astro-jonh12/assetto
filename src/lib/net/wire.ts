@@ -434,7 +434,16 @@ export interface LobbyState {
   seats?: number;
   /** A private room's race: the flag its race director showed last (absent: green, as every race starts) */
   raceFlag?: RaceFlagState;
+  /**
+   * A private room's host pressed Start: its session (the race, or qualifying) starts in this long (ms, as the lobby
+   * was sent; the host can still cancel). Absent: not starting, and from hosts before the countdown, whose races start
+   * at once. A build from before it drops the field and sees the start as it always did
+   */
+  startingInMs?: number;
 }
+
+/** The longest a lobby's start countdown is taken to be (ms) */
+export const MAX_START_COUNTDOWN_MS = 60_000;
 
 /** One AI driver a private room's host runs, as its lobby lists it */
 export interface RoomAiDriver {
@@ -1300,6 +1309,8 @@ export function sanitizeLobby(v: unknown): LobbyState | null {
   if (seats !== null) out.seats = Math.round(seats);
   const raceFlag = roomKind === 'public' ? undefined : sanitizeRaceFlag(l.raceFlag);
   if (raceFlag) out.raceFlag = raceFlag;
+  const startingInMs = roomKind === 'public' ? null : finite(l.startingInMs, 0, 1e12);
+  if (startingInMs !== null) out.startingInMs = Math.round(Math.min(MAX_START_COUNTDOWN_MS, startingInMs));
   // AI drivers are a private room's: their codes after the players', none the same as a player's
   const ai = roomKind === 'public' ? undefined : sanitizeRoomAi(l.ai);
   if (ai) {
