@@ -147,7 +147,7 @@ function install(): () => void {
     later();
   };
 
-  /** The control's place across the window as a pan, read once a second at most */
+  /** The control's place across the window as a pan, read once a second at most, and only for a cue that plays */
   const panOf = (el: Element | null): number => {
     if (!el || !el.isConnected) return 0;
     const t = now();
@@ -191,9 +191,10 @@ function install(): () => void {
     }
     if (best) {
       if (best.event !== "move") stealUiSound("move", 0.04);
+      const el = best.el;
       const ok = playUiSound(best.event, {
         value: best.value,
-        pan: panOf(best.el),
+        pan: () => panOf(el),
         db: best.hover ? HOVER_DB : undefined,
         gapMs: best.hover ? HOVER_GAP_MS : undefined,
       });

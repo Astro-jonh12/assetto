@@ -955,8 +955,11 @@ function shutdown(): void {
 export interface PlayOptions {
   /** 0..1: where a value sits in its range (tick, holdProgress) */
   value?: number;
-  /** -1..1: the control's place across the screen */
-  pan?: number;
+  /**
+   * -1..1: the control's place across the screen. A function is asked only once the cue is sure to play, so a cue the
+   * rate limit drops costs no layout read
+   */
+  pan?: number | (() => number);
   /** dB over the set's level (a hover move is quieter) */
   db?: number;
   /** In place of the event's own gap (a hover move comes less often) */
@@ -1024,7 +1027,11 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   const live = voices.filter(sounding);
   for (let i = 0; i <= live.length - MAX_VOICES; i++) steal(live[i], c);
   const dip = event === "move" || event === "tick" ? -Math.min(REPEAT_DIP_MAX_DB, run * REPEAT_DIP_DB) : 0;
-  const built = buildVoice(c, chain, UI_SOUND_SETS[s.set].sounds[event], t, { value: opts.value, pan: opts.pan, db: (opts.db ?? 0) + dip });
+  const built = buildVoice(c, chain, UI_SOUND_SETS[s.set].sounds[event], t, {
+    value: opts.value,
+    pan: typeof opts.pan === "function" ? opts.pan() : opts.pan,
+    db: (opts.db ?? 0) + dip,
+  });
   const voice: Voice = { event, start: t, end: built.end, built, left: built.sources.length, done: false };
   for (const src of built.sources) {
     src.onended = () => {

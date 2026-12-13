@@ -302,11 +302,11 @@ State changes only sound when the player brought them about (an input in the las
 
 ### Loudness
 
-From quietest: `move`, `holdProgress`, `tick`, then the switches, `tab` and `refuse`, then `open` and `close`, then `confirm`, `back` and `notify`, then `holdDone`, then `start`. Measured peaks of Glass at full interface volume: move -22 dBFS, tick -20.6, toggle -16.7, confirm -12.1, back -12.8, start -9.7. The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
+The order that holds in every set, by peak and by energy: `move` under `tick`, under the switches, under `confirm` and `back`, under `start`. In Glass, from quietest: `move`, `tick`, `holdProgress`, then the switches, `tab` and `refuse`, then `open` and `close`, then `notify`, `back` and `confirm`, then `holdDone`, then `start` (peaks at full interface volume: move -22 dBFS, tick -20.6, toggle -16.7, confirm -12.1, back -12.8, start -9.7). Carbon's clicks sit a little differently around the switches (its `tab` and `close` are a touch under them). The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
 
 Rate limits keep a held key pleasant: a move at most every 45 ms, a tick every 30 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A cue that arrives within 80 ms of a stronger one gives way to it.
 
-Cues last 60 to 170 ms to -40 dB (Carbon's are the shortest); `notify`, `open` and `start` ring a little longer, and nothing passes 400 ms.
+What is heard (to -20 dB) lasts 10 to 110 ms for most cues, up to about 210 ms for `notify` and `start`. To -40 dB most cues last 60 to 170 ms (Carbon's are the shortest); `open`, `holdDone`, `notify` and `start` ring up to 300 ms, and nothing passes 400 ms to -60 dB.
 
 ### Sets
 
