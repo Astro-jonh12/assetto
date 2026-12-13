@@ -104,8 +104,11 @@ export function LoadingShell({
   return (
     <>
       {backdrop}
-      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col pt-[max(clamp(28px,4.4vh,48px),env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(2.5rem,env(safe-area-inset-right))] sm:pl-[max(2.5rem,env(safe-area-inset-left))] lg:pr-[max(4rem,env(safe-area-inset-right))] lg:pl-[max(4rem,env(safe-area-inset-left))]">
-        <div className="grid flex-1 grid-cols-1 content-start items-start gap-8 lg:grid-cols-2 lg:content-stretch lg:items-center lg:gap-10 short:grid-cols-[minmax(0,1fr)_auto] short:content-start short:items-start short:gap-6">
+      <div className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col lg:min-h-0 short:min-h-auto pt-[max(clamp(28px,4.4vh,48px),env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(2.5rem,env(safe-area-inset-right))] sm:pl-[max(2.5rem,env(safe-area-inset-left))] lg:pr-[max(4rem,env(safe-area-inset-right))] lg:pl-[max(4rem,env(safe-area-inset-left))]">
+        {/* Side by side, the one row is the height there is, never its content's: a text column taller than the window
+            (a large interface size) runs on below it, and the drawing stays centred where it was, whatever the slots
+            under the bar hold (the placeholder's are empty) */}
+        <div className="grid flex-1 grid-cols-1 content-start items-start gap-8 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:content-stretch lg:items-center lg:gap-10 short:grid-cols-[minmax(0,1fr)_auto] short:min-h-auto short:grid-rows-none short:content-start short:items-start short:gap-6">
           <div className="order-2 flex max-w-[560px] min-w-0 flex-col gap-[clamp(20px,3.6vh,36px)] lg:order-1 lg:h-[min(42rem,100%)] short:order-1 short:h-auto">
             <LibreCorsaLogo variant="full" size="lg" />
 

@@ -2,7 +2,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { t as tr } from "@/i18n/runtime";
-import { CATALOGS, resolveLocale } from "@/i18n/catalogs";
+import { CATALOGS, resolveLocale, SOURCE_LOCALE } from "@/i18n/catalogs";
 import { RenderProfiler } from "@/components/dev/RenderProfiler";
 import { HOSTED_ORIGIN } from "@/lib/hosted-content";
 import { registerAssetCache } from "@/lib/service-worker";
@@ -206,7 +206,7 @@ function waitingLanguage(): { lang?: string; dir?: "rtl" } {
   if (typeof window === "undefined") return {};
   const link = new URLSearchParams(window.location.search).get("lang");
   const browser = navigator.languages?.length ? navigator.languages : [navigator.language];
-  const target = link && link in CATALOGS ? link : resolveLocale(loadPlayerSettings().ui.language, browser);
+  const target = link && (link in CATALOGS || link === SOURCE_LOCALE) ? link : resolveLocale(loadPlayerSettings().ui.language, browser);
   const catalog = CATALOGS[target];
   return catalog ? { lang: target, dir: catalog.dir === "rtl" ? "rtl" : undefined } : {};
 }
