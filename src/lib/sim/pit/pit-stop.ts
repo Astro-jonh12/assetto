@@ -12,6 +12,8 @@
  * - Stopped in the player's own box (`boxIndex`), the crew fits the chosen compound (fresh tyres) and repairs the damage
  *   when asked; the controls are held for the stop and given back when the crew is done.
  * - Stops made count towards the race's required stops (`stopsRequired`, career and long races, a room's rule).
+ * - Every session on a circuit with a pit lane has the crew: practice, an AI race, a room's race and the scheduled
+ *   races, the 15-minute ones too (they had none until Dec 2026: no repair, no box, no limiter in the lane).
  *
  * Fuel is not part of a stop: no fuel goes in during a race. With the race rule Fuel use on, every car starts with
  * the whole distance's fuel (race-fuel.ts); off, every car carries a fixed load and burns none (sim-realism.ts).
@@ -72,6 +74,18 @@ export function repairS(damage: number, punctures: number): number {
   return Math.round(Math.min(14, 1.5 + damage * 9 + punctures * 1.5) * 10) / 10;
 }
 
+/**
+ * Whether the player's painted pit box shows (pit-box-visual.ts): in a session with a crew (`shown`), once the stop is
+ * called or the car is in the lane, and whenever the car has damage the crew would repair, so a driver limping in
+ * sees where to stop without having found the box request first (players with a broken car drove straight through
+ * the lane: playtest, Dec 2026). The damage is the stop's own (`PitTelemetry.damage`, a puncture counted in it); a
+ * driver who switched repairs off still sees the box
+ */
+export function pitBoxShown(pit: Pick<PitTelemetry, "phase" | "strategy" | "damage"> | undefined, shown: boolean): boolean {
+  if (!shown || !pit) return false;
+  return pit.strategy.boxRequested || pit.phase !== "track" || repairS(pit.damage, 0) > 0;
+}
+
 /** A car's compounds where none are given: every one but the super soft */
 const BASE_COMPOUNDS: readonly TireCompound[] = TIRE_COMPOUNDS.filter((c) => c !== "supersoft");
 
@@ -98,7 +112,7 @@ export class PitStopManager {
   stopsRequired = 0;
   /** Open-wheel mandatory two-dry-compound rule active for this race */
   twoDryCompoundsRequired = false;
-  /** Pit stops are part of this session (an AI race, practice or a private room's race; not an open race) */
+  /** Pit stops are part of this session (every session now: practice, an AI race, a room's race, a scheduled race) */
   enabled = true;
 
   constructor(

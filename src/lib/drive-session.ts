@@ -8220,12 +8220,12 @@ export class DriveSession {
         }
         gridHeldLastFrame = gridHeld;
         startClutchIn = inputs.clutch ?? 0;
-        // The pit lane: limiter, speeding calls and the crew. Online in a private room's race, whose host judges its
-        // mandatory stops (mandatory-stops.ts), and in the hourly long race (a timed one), whose stops are free; the
-        // other open races, 15 minutes long, have no crew.
+        // The pit lane: limiter, speeding calls and the crew, in every session. Online a private room's host judges its
+        // mandatory stops (mandatory-stops.ts); a scheduled race's stops are free, in the hourly long race and, since
+        // Dec 2026, in the 15-minute ones (they had no crew: no repair, no box to stop in, no limiter in the lane).
         // The manual pit speed limiter works on track everywhere (including rolling-start formation and pitless tracks).
         if (pitStop.lane) {
-          pitStop.enabled = !mpRace || !multiplayerSync.inScheduledRace || mpRace.start.raceMinutes !== undefined;
+          pitStop.enabled = true;
           pitStop.stopsRequired = mpRace ? mpRace.pitStopsRequired : (aiField?.pitStopsRequired ?? 0);
           pitStop.twoDryCompoundsRequired = aiField && !mpRace ? requiresTwoDryCompounds(twoDryCompoundsRule, aiField.pitStopsRequired) : false;
           if (physics.telemetry.race?.phase === "racing") pitStop.noteCompound(physics.tireCompound);
@@ -8724,7 +8724,7 @@ export class DriveSession {
           scene.add(pitBoxVisual.group);
           seatPitBox();
         }
-        // Wherever the player can stop: practice and an AI race (not online, where `enabled` is off)
+        // Wherever the player can stop (`pitBoxShown`: the stop called, in the lane, or damage to repair)
         pitBoxVisual?.update(t.pit, pitStop.enabled, nowMs / 1000);
         pitGuide.update({
           wanted: settingsNow.pitGuide && pitStop.enabled && appPhaseNow === "driving" && pitGuideWanted(t.pit),
