@@ -85,6 +85,18 @@ interface RaceResultsProps {
   support?: SupportCardOffer | null;
 }
 
+/**
+ * The race whose card last played its reveal. The HUD unmounts the card under the pause menu, so coming back to it
+ * from there shows it as it was, not a second reveal. A race is told by its circuit, length and field (each driver with
+ * their grid slot), which a provisional table reordering into the final one does not change
+ */
+let revealedRace = "";
+const raceKey = (race: RaceStatus, trackName: string) =>
+  `${trackName}|${race.totalLaps ?? ""}|${(race.results ?? [])
+    .map((r) => `${r.driverCode}:${r.gridPosition ?? ""}`)
+    .sort()
+    .join(",")}`;
+
 function sameRaceResults(a: RaceResultsProps, b: RaceResultsProps): boolean {
   if (
     a.trackName !== b.trackName ||
@@ -182,12 +194,17 @@ const RaceResultsView: React.FC<RaceResultsProps> = ({ race, trackName, onClose,
 
   // The reveal, once: the card rises, the rows come in one after another (the player's own place counting from the
   // grid meanwhile), all within `scene`. Any key or press lands it at once; the buttons take input from the first frame.
-  // After it the rows are plain, so a provisional table that reorders does not play it again
-  const { state: presence } = usePresence(open);
-  const [revealed, setRevealed] = useState(false);
+  // After it the rows are plain, so a provisional table that reorders does not play it again, nor a return from Pause
+  const key = raceKey(race, trackName);
+  const [seen] = useState(() => revealedRace === key);
+  const { state: presence } = usePresence(open, { appear: !seen });
+  const [revealed, setRevealed] = useState(seen);
   useEffect(() => {
     if (!open || revealed) return;
-    const land = () => setRevealed(true);
+    const land = () => {
+      revealedRace = key;
+      setRevealed(true);
+    };
     const t = window.setTimeout(land, DURATION_MS.scene);
     window.addEventListener("keydown", land, true);
     window.addEventListener("pointerdown", land, true);
@@ -196,7 +213,7 @@ const RaceResultsView: React.FC<RaceResultsProps> = ({ race, trackName, onClose,
       window.removeEventListener("keydown", land, true);
       window.removeEventListener("pointerdown", land, true);
     };
-  }, [open, revealed]);
+  }, [open, revealed, key]);
 
   // Tab stays inside the card while it is open
   useEffect(() => {
