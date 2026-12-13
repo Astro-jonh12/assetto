@@ -683,6 +683,9 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const [allTimeBestLap, setAllTimeBestLap] = useState<LapRecording | null>(null);
   const [latestLap, setLatestLap] = useState<LapRecording | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
+  /** The lap analysis has opened once: its chunk is in, and it stays mounted to leave with its motion */
+  const [analysisLoaded, setAnalysisLoaded] = useState(false);
+  if (analysisOpen && !analysisLoaded) setAnalysisLoaded(true);
   const trackTurns = useMemo(() => [...TURN_METADATA], [track]);
   const trackSectorSplitsM = useMemo(
     () => sectorSplitsFromSamples(track.samples, track.pointToPoint?.finishS ?? track.totalLengthM),
@@ -4609,19 +4612,19 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
 
       {adviceShown && !gpuNoticeKind && !broadcast ? <BrowserAdviceNotice advice={adviceShown} onDismiss={closeAdvice} /> : null}
 
-      {gpuNoticeKind ? (
-        <GpuLostNotice
-          kind={gpuNoticeKind}
-          canLower={settings.graphics.quality !== "low"}
-          onLower={() => restartAfterGpuLoss(true)}
-          onRetry={() => restartAfterGpuLoss(false)}
-          onReloadPage={() => window.location.reload()}
-        />
-      ) : null}
-      {analysisOpen && (sessionLaps.length > 0 || Boolean(allTimeBestLap) || Boolean(latestLap)) ? (
+      {/* Mounted for good, so it leaves with its motion once the picture is back */}
+      <GpuLostNotice
+        kind={gpuNoticeKind}
+        canLower={settings.graphics.quality !== "low"}
+        onLower={() => restartAfterGpuLoss(true)}
+        onRetry={() => restartAfterGpuLoss(false)}
+        onReloadPage={() => window.location.reload()}
+      />
+      {/* Loaded the first time it opens, then kept mounted, so it leaves with its motion */}
+      {analysisLoaded ? (
         <Suspense fallback={null}>
           <LapTelemetryModal
-            open
+            open={analysisOpen && (sessionLaps.length > 0 || Boolean(allTimeBestLap) || Boolean(latestLap))}
             sessionLaps={sessionLaps}
             bestLap={allTimeBestLap}
             latestLap={latestLap}

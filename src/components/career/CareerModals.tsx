@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl/react";
 import {
   RACE_LENGTHS,
@@ -26,8 +25,8 @@ import {
 import type { CareerKeepRacing, CareerSummary } from "./career-screen-types";
 import { keepRacingTarget } from "./career-view";
 import { KeepRacingLinks } from "./KeepRacingLinks";
-import { useFocusNav, focusOnHover } from "@/components/menu/useFocusNav";
-import { Button, Card, MediaTile, Modal, Well, cx } from "@/components/ui";
+import { focusOnHover } from "@/components/menu/useFocusNav";
+import { Button, Card, MediaTile, Modal, Overlay, Well, cx } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
 import { Icon } from "@/components/ui/icons";
@@ -669,92 +668,56 @@ export const SwitchSeriesModal: React.FC<{
 
 // ---- Unfinished Round Dialog (ConfirmDialog-style choice)
 
+/**
+ * The round left unfinished: retire from it, or spend a mulligan on it. On the kit's Overlay (scrim, focus trap, the
+ * enter and exit motion); nothing dismisses it but its two buttons, so a stray Esc, B or press on the scrim neither
+ * retires nor spends a mulligan. `open` keeps it drawn through its exit when the caller leaves it mounted.
+ */
 export const UnfinishedRoundDialog: React.FC<{
+  open?: boolean;
   mulligansLeft: number;
   onResolve: (useMulligan: boolean) => void;
-}> = ({ mulligansLeft, onResolve }) => {
+}> = ({ open = true, mulligansLeft, onResolve }) => {
   const tx = useTranslations("menu.career");
-  const sheetRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const bodyId = useId();
   const canMulligan = mulligansLeft > 0;
 
-  useFocusNav(sheetRef, { enabled: true, autoFocus: false });
-
-  useEffect(() => {
-    const raf = requestAnimationFrame(() =>
-      sheetRef.current?.querySelector<HTMLElement>("[data-nav-default]")?.focus({ preventScroll: true }),
-    );
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        // Require an explicit choice so a stray Esc does not silently retire or spend a mulligan
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      e.stopImmediatePropagation();
-      const items = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? []);
-      if (!items.length) return;
-      const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === items.length - 1 ? 0 : i + 1;
-      e.preventDefault();
-      items[next].focus();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKey, true);
-    };
-  }, []);
-
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="fixed inset-0 z-(--z-lc-notice) flex items-center justify-center bg-lc-void/72 p-4 backdrop-blur-[6px]">
-      <div
-        ref={sheetRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-        className="lc-glass lc-ui-zoom lc-toast-in flex w-full max-w-[32rem] [backdrop-filter:none] flex-col gap-4 rounded-lc-sheet p-6 text-lc-chalk shadow-lc-sheet phone:p-5"
-      >
-        <div className="flex items-start gap-3">
-          <span aria-hidden className={cx("mt-px inline-flex shrink-0 [&_svg]:size-6", canMulligan ? "text-lc-caution" : "text-lc-crimson")}>
-            <Icon name="warning" />
-          </span>
-          <div className="flex min-w-0 flex-col gap-2">
-            <h2 id={titleId} className="lc-h3 text-[20px]">
-              {tx("unfinishedTitle")}
-            </h2>
-            <p id={bodyId} className="lc-body m-0">
-              {canMulligan ? tx("unfinishedBodyWithMulligans") : tx("unfinishedBodyNoMulligans")}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-          <Button
-            variant="danger"
-            size="md"
-            onClick={() => onResolve(false)}
-            data-nav-default={canMulligan ? undefined : ""}
-          >
-            {tx("retireRound")}
-          </Button>
-          {canMulligan ? (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => onResolve(true)}
-              data-nav-default=""
-            >
-              {tx("useMulligan", { count: mulligansLeft })}
-            </Button>
-          ) : null}
+  return (
+    <Overlay
+      open={open}
+      // Require an explicit choice
+      onDismiss={() => {}}
+      dismissOnBackdrop={false}
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
+      className="lc-glass flex w-full max-w-[32rem] [backdrop-filter:none] flex-col gap-4 rounded-lc-sheet p-6 text-lc-chalk shadow-lc-sheet phone:p-5"
+    >
+      <div className="flex items-start gap-3">
+        <span aria-hidden className={cx("mt-px inline-flex shrink-0 [&_svg]:size-6", canMulligan ? "text-lc-caution" : "text-lc-crimson")}>
+          <Icon name="warning" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2 id={titleId} className="lc-h3 text-[20px]">
+            {tx("unfinishedTitle")}
+          </h2>
+          <p id={bodyId} className="lc-body m-0">
+            {canMulligan ? tx("unfinishedBodyWithMulligans") : tx("unfinishedBodyNoMulligans")}
+          </p>
         </div>
       </div>
-    </div>,
-    document.body,
+      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+        <Button variant="danger" size="md" onClick={() => onResolve(false)} data-nav-default={canMulligan ? undefined : ""}>
+          {tx("retireRound")}
+        </Button>
+        {canMulligan ? (
+          <Button variant="primary" size="md" onClick={() => onResolve(true)} data-nav-default="">
+            {tx("useMulligan", { count: mulligansLeft })}
+          </Button>
+        ) : null}
+      </div>
+    </Overlay>
   );
 };
 
