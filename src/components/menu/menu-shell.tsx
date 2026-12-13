@@ -77,7 +77,7 @@ export interface RailRowProps {
 
 /**
  * One entry of a menu rail: icon, label, an optional line under it; the cursor fills it volt. A press sinks it a touch
- * and the spring lets it go; its corners follow the shape direction.
+ * and the spring lets it go.
  */
 export const RailRow: React.FC<RailRowProps> = ({
   id,

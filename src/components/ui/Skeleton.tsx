@@ -10,7 +10,7 @@ export interface SkeletonProps {
 
 const SHAPE = {
   block: "rounded-lc-nub",
-  line: "h-3 rounded-lc-pill [--lc-cut:4px]",
+  line: "h-3 rounded-lc-pill",
   circle: "rounded-full",
 } as const;
 

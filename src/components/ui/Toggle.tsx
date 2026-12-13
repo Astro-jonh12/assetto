@@ -59,7 +59,7 @@ export function Toggle({
           if (!disabled) onChange(!checked);
         }}
         className={cx(
-          "group relative h-7.5 w-14 shrink-0 cursor-pointer rounded-lc-knob [--lc-cut:9px]",
+          "group relative h-7.5 w-14 shrink-0 cursor-pointer rounded-lc-knob",
           // A 44 px target on touch screens without growing the drawing
           "before:absolute before:-inset-x-1 before:inset-y-0 pointer-coarse:before:-inset-y-1.75",
           "focus-visible:outline-offset-3 data-cursor:outline-2 data-cursor:outline-offset-3 data-cursor:outline-lc-volt",

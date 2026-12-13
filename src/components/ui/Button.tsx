@@ -62,10 +62,10 @@ const PRESS = "active:scale-[calc(1-0.025*var(--lc-motion-travel))] motion-reduc
 const PRESS_HEAVY = "active:scale-[calc(1-0.035*var(--lc-motion-travel))] motion-reduce:active:scale-100";
 
 const SIZE: Record<ButtonSize, { box: string; label: string; withPrompt: string; icon: string }> = {
-  lg: { box: "h-13 gap-3 px-6.5 phone:h-11 phone:px-5 [--lc-cut:13px]", label: "text-[20px] phone:text-[17px]", withPrompt: "ps-2.5", icon: "[&_svg]:size-5" },
+  lg: { box: "h-13 gap-3 px-6.5 phone:h-11 phone:px-5", label: "text-[20px] phone:text-[17px]", withPrompt: "ps-2.5", icon: "[&_svg]:size-5" },
   md: { box: "h-11 gap-2.5 px-5", label: "text-[16px]", withPrompt: "ps-2", icon: "[&_svg]:size-5" },
-  sm: { box: "h-9 gap-2 px-4 pointer-coarse:h-11 [--lc-cut:9px]", label: "text-[14px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-4" },
-  xs: { box: "h-8 gap-1.5 px-2.5 [--lc-cut:7px]", label: "text-[12px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-3.5" },
+  sm: { box: "h-9 gap-2 px-4 pointer-coarse:h-11", label: "text-[14px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-4" },
+  xs: { box: "h-8 gap-1.5 px-2.5", label: "text-[12px]", withPrompt: "ps-1.5", icon: "[&_svg]:size-3.5" },
 };
 
 interface CommonProps {
@@ -124,7 +124,7 @@ const Dots: React.FC = () => (
 
 /**
  * The one button: `primary` (the screen's main action), `secondary`, `ghost` and `danger`, in `lg` 52, `md` 44 and
- * `sm` 36 px pills (or the shape direction's action shape). With `href` it is a link with the same look.
+ * `sm` 36 px pills (`rounded-lc-action`). With `href` it is a link with the same look.
  *
  * States: rest (raised: a lit top edge), hover (a step lighter), cursor (volt; on the main action the volt edge and
  * halo), pressed (a short detent in, released on the spring; the edge turns to a groove), disabled (greyed, or slate
@@ -271,7 +271,7 @@ export function IconButton({
     "active:scale-[calc(1-0.06*var(--lc-motion-travel))] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
     MOTION,
     VARIANT[variant],
-    size === "md" ? "size-11 [&_svg]:size-5" : "size-9 pointer-coarse:size-11 [&_svg]:size-4 [--lc-cut:9px]",
+    size === "md" ? "size-11 [&_svg]:size-5" : "size-9 pointer-coarse:size-11 [&_svg]:size-4",
     className,
   );
   if (href !== undefined) {

@@ -12,7 +12,6 @@ const BANNER_TONE_TEXT: Record<StatusBannerTone, string | undefined> = {
   bad: "text-lc-loss",
 };
 
-
 export interface StatusBannerProps {
   /** Visual tone of the banner message; `bad` defaults to `politeness="assertive"`, others to `"polite"` */
   tone?: StatusBannerTone;
@@ -35,7 +34,7 @@ export interface StatusBannerProps {
  * appearance of a message is announced without moving focus. When `action` is supplied, `aria-atomic` is omitted so
  * screen readers do not read the action button twice.
  *
- * A message arriving rises a few pixels into place (`.lc-rise-in`; a fade under reduced motion, at once on iOS).
+ * A message arriving rises a few pixels into place (`.lc-arrive`; a fade under reduced motion, at once on iOS).
  */
 export function StatusBanner({
   tone = "info",
@@ -57,7 +56,7 @@ export function StatusBanner({
       {visible ? (
         <Well
           className={cx(
-            "lc-rise-in flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5",
+            "lc-arrive flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5",
             wellClassName,
           )}
         >

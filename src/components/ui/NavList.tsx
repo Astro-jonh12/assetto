@@ -248,7 +248,7 @@ export function NavList<T extends string>({
             ) : it.count ? (
               <span
                 className={cx(
-                  "lc-chip-text inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-lc-pill px-1.5 tabular-nums [--lc-cut:5px]",
+                  "lc-chip-text inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-lc-pill px-1.5 tabular-nums",
                   "bg-lc-titanium text-lc-fog group-focus:bg-lc-void/15 group-focus:text-lc-void group-data-cursor:bg-lc-void/15 group-data-cursor:text-lc-void",
                 )}
               >

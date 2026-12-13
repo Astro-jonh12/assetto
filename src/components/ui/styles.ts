@@ -6,9 +6,6 @@
  * without a controller, and only one element on a page can really hold the focus.
  */
 
-// The shape direction under review is read from the page's address once the kit loads (shape.ts)
-import "./shape";
-
 /** Joins class names, dropping the empty ones */
 export const cx = (...parts: (string | false | null | undefined)[]): string => parts.filter(Boolean).join(" ");
 

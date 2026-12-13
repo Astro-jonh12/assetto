@@ -47,7 +47,7 @@ export { Skeleton, SkeletonText, type SkeletonProps } from "./Skeleton";
 export { Meter, type MeterProps } from "./Meter";
 export * from "./styles";
 
-// ---- Kit polish: motion primitives, standings, the shape directions (docs/DESIGN.md §4, §10) ----
+// ---- Kit polish: motion primitives and standings (docs/DESIGN.md §6, §10) ----
 export { CountingNumber, RollingText, type CountingNumberProps, type RollingTextProps } from "./NumberMotion";
 export {
   AchievementTile,
@@ -66,12 +66,4 @@ export {
 } from "./Standings";
 export { useSlidingIndicator } from "./sliding-indicator";
 export { useChangedSinceMount } from "./use-changed";
-export {
-  SHAPE_DIRECTIONS,
-  cornerShapeSupported,
-  currentShape,
-  setCornerFallback,
-  setShape,
-  type ShapeDirection,
-} from "./shape";
 // ---- end of kit polish ----
