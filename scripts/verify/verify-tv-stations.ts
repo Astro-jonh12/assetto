@@ -93,7 +93,7 @@ function wall(radius: number, s0: number, s1: number, height: number, material: 
 }
 
 /** Level ground at height `y` between two radii from `s0` to `s1`, drawn from above only (as terrain is) */
-function lid(r0: number, r1: number, s0: number, s1: number, y: number): THREE.Mesh {
+function lid(r0: number, r1: number, s0: number, s1: number, y: number, side: THREE.Side = THREE.FrontSide): THREE.Mesh {
   const pos: number[] = [];
   const idx: number[] = [];
   const n = Math.max(2, Math.ceil((s1 - s0) / 5));
@@ -107,7 +107,7 @@ function lid(r0: number, r1: number, s0: number, s1: number, y: number): THREE.M
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.FrontSide }));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side }));
 }
 
 // The stations as built, and the stretch each films
@@ -176,6 +176,16 @@ console.log("A camera inside an embankment");
   const moved = at(lap(d), K);
   check("a station under the ground is moved", run.changed >= 1 && moved.every((sh) => sh.index === K), `${run.changed} changed`);
   check("out from under it (off the bank, or over it)", moved.every((sh) => sh.radius > R - 8 || sh.radius < R - 60 || sh.y > 10), `radius ${moved[0]?.radius.toFixed(1)} m, ${moved[0]?.y.toFixed(1)} m up`);
+}
+
+console.log("A canopy over a camera");
+{
+  // The same sheet seen from both sides (leaf cards, an awning): the camera under it is in the open
+  const d = new TracksideBroadcastDirector(track);
+  const root = new THREE.Group();
+  root.add(lid(R - 60, R - 8, own.from - 40, own.to + 40, 10, THREE.DoubleSide));
+  const run = occlude(d, root);
+  check("a two-sided sheet overhead is not the ground: the station stays as built", run.changed === 0 && sameAsBuilt(lap(d)), `${run.changed} changed`);
 }
 
 console.log("A station nothing helps");

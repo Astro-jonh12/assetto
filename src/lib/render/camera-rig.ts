@@ -462,7 +462,7 @@ export class TracksideBroadcastDirector {
     const from = new THREE.Vector3();
     const target = new THREE.Vector3();
     const dir = new THREE.Vector3();
-    const above: NearestHit = { normal: new THREE.Vector3(), back: false };
+    const above: NearestHit = { normal: new THREE.Vector3(), back: false, culled: false };
     let changed = 0;
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- the nested generator needs the director
     const self = this;
@@ -471,12 +471,13 @@ export class TracksideBroadcastDirector {
      * after each raycast. Stops early once it cannot reach `need`.
      */
     function* clearShare(curve: THREE.CatmullRomCurve3, centre: number, need: number): Generator<number, number, void> {
-      // Under the ground: straight up, the first thing met is the underside of a face that looks up (a bank's or a
-      // hill's surface; a bridge's deck or a roof faces down at a camera under it)
+      // Under the ground: straight up, the first thing met is the underside of a one-sided face that looks up (a
+      // bank's or a hill's surface, which the renderer culls from below, so the sight lines pass it too). Not a
+      // bridge's deck or a roof, which face down at a camera under them, nor a two-sided sheet (leaf cards, an awning)
       for (const p of curve.points) {
         const d = occluder.nearestHit(p, UP_DIR, BURIED_REACH_M, above);
         yield changed;
-        if (d < BURIED_REACH_M && above.back && above.normal.y > 0.7) return 0;
+        if (d < BURIED_REACH_M && above.back && above.culled && above.normal.y > 0.7) return 0;
       }
       const total = COVERAGE_SAMPLES * 2;
       let clear = 0;
