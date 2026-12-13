@@ -141,6 +141,7 @@ import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WID
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
 import { racingLineShown } from "@/lib/render/racing-line-shown";
+import { graphicsLadderRestarts, serialized } from "@/lib/render/graphics-change";
 import { CURSOR_KEEP_SELECTOR, cursorHidesNow, cursorRestartsOnResume } from "@/lib/input/cursor-hide";
 import { PreRaceShowDirector, type ShowGridRow } from "@/lib/render/pre-race-show";
 import { placeStartOrbit } from "@/lib/render/start-orbit";
@@ -3715,8 +3716,17 @@ export class DriveSession {
      */
     const liveMirrorsPossible = (g: PlayerSettings["graphics"], hud: PlayerSettings["hud"]) =>
       hud.virtualMirror !== "off" || carMirrorsOn(g, renderer.xr.isPresenting);
+    /**
+     * The mirrors rung is off the ladder: decided when the ladder starts (here, and at each graphics choice that starts
+     * it over: applySettings), and held in between. Followed live, a switch of either mirror setting renumbered the
+     * ladder under the governor's level, which had to be reset for it, and the plan applied again from the player's own
+     * level: a stepped-down session got its shadows and post chain back in one uncovered frame (playtest: the settings
+     * screen hung when Mirrors was toggled; graphics-change.ts). Held, a mirror switch changes the mirrors only: at
+     * worst the rung stays on the ladder as a step that changes nothing, or off it, until the next graphics choice
+     */
+    let mirrorsRungOff = !liveMirrorsPossible(settings.graphics, settings.hud);
     const planOpts = (g: PlayerSettings["graphics"]): PlanOptions => {
-      const mirrorsOff = !liveMirrorsPossible(g, settings.hud);
+      const mirrorsOff = mirrorsRungOff;
       // WebGPU's ladder leaves out the rungs whose pipelines nothing builds ahead of the step (they were built on the
       // draw path mid-drive)
       const skip: readonly RungId[] = [...(webgpuKit !== null ? WEBGPU_UNBUILT_RUNGS : []), ...(mirrorsOff ? (["mirrors"] as const) : [])];
@@ -4014,7 +4024,7 @@ export class DriveSession {
       }
     };
     setDriverBodyShown(settings.graphics.driverBody);
-    this.applySettings = (raw, opts) => {
+    const applySettingsNow = (raw: PlayerSettings, opts?: { holdQuality?: boolean }) => {
       const prev = settings;
       const effectiveRaw = opts?.holdQuality && raw.graphics.quality !== prev.graphics.quality
         ? { ...raw, graphics: { ...raw.graphics, quality: prev.graphics.quality } }
@@ -4061,18 +4071,12 @@ export class DriveSession {
       }
       const g = next.graphics;
       const pg = prev.graphics;
-      if (
-        g.quality !== pg.quality ||
-        g.renderScale !== pg.renderScale ||
-        g.upscale !== pg.upscale ||
-        g.autoQuality !== pg.autoQuality ||
-        g.sharpLow !== pg.sharpLow ||
-        g.autoQualityMinScale !== pg.autoQualityMinScale ||
-        // (the mirrors rung on or off the ladder: adaptive-quality.ts PlanOptions.skip)
-        liveMirrorsPossible(g, next.hud) !== liveMirrorsPossible(pg, prev.hud)
-      ) {
+      // (not the mirror settings: they change the mirrors and nothing else, graphics-change.ts)
+      if (graphicsLadderRestarts(pg, g)) {
         // The player's own choice: the automatic steps start over from it, in the default order
         rungOrder = undefined;
+        // (with the mirrors rung on the new ladder only if a live mirror can draw: adaptive-quality.ts PlanOptions.skip)
+        mirrorsRungOff = !liveMirrorsPossible(g, next.hud);
         // (a weak GPU's start at its floor included)
         const ownLevel = ownStartLevel(g);
         governor.reset(ladderLength(g), ownLevel);
@@ -4135,6 +4139,10 @@ export class DriveSession {
         }
       }
     };
+    // Never re-entered: what it publishes reaches the page, and a listener that answered by applying settings again
+    // would run inside this call, on half-applied state. Such a call waits for this one to return (the latest wins), and
+    // a chain that keeps feeding itself is cut
+    this.applySettings = serialized(applySettingsNow, 8, () => console.warn("[settings] applySettings kept being called from inside itself: stopped"));
     /**
      * The tyres the car had on before the crew first changed them this run: the next run (a restart, the race left)
      * starts on them again, as the garage set them. Cleared when the driver picks a compound themselves
