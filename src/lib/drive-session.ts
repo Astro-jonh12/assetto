@@ -6374,10 +6374,14 @@ export class DriveSession {
     const checkAssets = () => {
       if (disposed) return;
       const tasks = assetProgress.get().tasks;
+      // Early circuit bytes (modelBytesEarly) once the car's own are in: at low priority through the car's parse and the
+      // garage's warm-up, never beside the car's download, which keeps the bandwidth to itself (2116269d7). A length
+      // the server did not give waits for the car to settle
+      const carBytesIn = tasks.some((t) => t.id === "car" && (settledTask(t) || (t.totalBytes > 0 && t.loadedBytes >= t.totalBytes)));
+      if (builtCircuit.modelBytesEarly && carBytesIn) builtCircuit.startModelBytes();
       if (tasks.filter((t) => t.id === "car").every(settledTask)) {
-        // The circuit's bytes already coming in at low priority since the session began (modelBytesEarly): heading for
-        // the menus, its parse waits for the garage's warm-up so the two never share the main thread; else (or a drive
-        // waiting for it) it goes now, as the deferred download does
+        // Early bytes already coming in: heading for the menus, the circuit's parse waits for the garage's warm-up so the
+        // two never share the main thread; else (or a drive waiting for it) it goes now, as the deferred download does
         if (!builtCircuit.modelBytesEarly || menuWarmupSettled || !preferMenuNow) triggerTrackLoad();
         if (!menuWarmupStarted) startMenuWarmup();
       }

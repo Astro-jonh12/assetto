@@ -69,10 +69,13 @@ export interface BuiltCircuitScene {
   /** Starts downloading the circuit GLB when `buildCircuitScene` was called with `deferModel: true` (idempotent) */
   startModelLoad: () => void;
   /**
-   * Deferred, the circuit's bytes are already coming in at low priority (earlyModelBytes): `startModelLoad` then only
-   * lets them be parsed, so the caller may hold it until the main thread is free of the menus' own warm-up
+   * Deferred, the circuit's bytes may come in ahead of the rest of its load, at low priority (earlyModelBytes):
+   * `startModelBytes` starts them, and `startModelLoad` then only lets them be parsed, so the caller may hold it until
+   * the main thread is free of the menus' own warm-up
    */
   modelBytesEarly: boolean;
+  /** With `modelBytesEarly`, starts the circuit's download alone, at low priority (idempotent; else nothing) */
+  startModelBytes: () => void;
   /**
    * The authored track root once the GLB is in the scene (Track_Collider_* nodes included, hidden), e.g. for
    * `TrackColliderQuery.fromTrackRoot`. Never settles when the GLB cannot load (headless or fallback track).
@@ -319,8 +322,9 @@ function loadTrackGlb(
   /** Returns true once the owning `BuiltCircuitScene` has been disposed */
   isDisposed: () => boolean = () => false,
   /**
-   * Early bytes (deferModel with earlyModelBytes): the files come in at once at low priority, and everything else (the
-   * track's task, parsing, a venue's pair, the scenery) waits for this to settle, as the deferred load waited to start
+   * Early bytes (deferModel with earlyModelBytes): the files come in from this call on at low priority, and everything
+   * else (the track's task, parsing, a venue's pair, the scenery) waits for this to settle, as the deferred load waited
+   * to start
    */
   parseGate?: Promise<void>
 ): void {
@@ -372,8 +376,8 @@ function loadTrackGlb(
         .loadAsync(withBasePath(file), onProgress)
         .then((gltf) => gltf.scene);
     }
-    // Early: the file at once at low priority, beneath the car's; parsed (main-thread work) once the gate opens. The
-    // loader is made then too, so it takes the KTX2 loader as a load made at that point would
+    // Early: the file now at low priority; parsed (main-thread work) once the gate opens. The loader is made then too,
+    // so it takes the KTX2 loader as a load made at that point would
     const full = withBasePath(file);
     const bytes = new THREE.FileLoader().setResponseType("arraybuffer").setPriority("low").loadAsync(full, onProgress);
     return Promise.all([bytes, parseGate])
@@ -647,10 +651,10 @@ function loadTrackGlb(
 }
 
 /**
- * Whether a deferred circuit's bytes may come in while the car loads, with only their parsing deferred: where the
- * browser takes a fetch's priority hint, so a "low" download yields to the car's ("auto"), and not on a phone-class
- * device or an Xbox, whose memory would then hold the circuit's file beside the car's as that is parsed. Elsewhere the
- * whole load waits, as before, so the car's GLB gets the bandwidth first.
+ * Whether a deferred circuit's bytes may come in ahead of the rest of its load (from the moment the car's own bytes are
+ * in, at low priority, so they never share the car's bandwidth; drive-session.ts), with only their parsing deferred:
+ * where the browser takes a fetch's priority hint, and not on a phone-class device or an Xbox, whose memory would then
+ * hold the circuit's file beside the car's as that is parsed. Elsewhere the whole load waits for the car, as before.
  */
 function earlyModelBytes(): boolean {
   if (typeof window === "undefined" || typeof Request === "undefined") return false;
@@ -1745,8 +1749,8 @@ export function buildCircuitScene(
   };
 
   // Asynchronously load the circuit's own model (browser only), optionally deferred until the car GLB settles. Deferred
-  // where a fetch's priority is honoured (earlyModelBytes), its bytes come in at once at low priority and only the rest
-  // of the load (parsing, the track's task) waits for startModelLoad
+  // where a fetch's priority is honoured (earlyModelBytes), its bytes may start earlier (startModelBytes) at low
+  // priority, and only the rest of the load (parsing, the track's task) waits for startModelLoad
   let circuitDisposed = false;
   let resolveTrackRoot: (root: THREE.Object3D) => void = () => {};
   const trackRoot = new Promise<THREE.Object3D>((resolve) => (resolveTrackRoot = resolve));
@@ -1783,14 +1787,21 @@ export function buildCircuitScene(
       () => circuitDisposed,
       parseGate
     );
+  let modelBytesStarted = false;
+  const startModelBytes = () => {
+    if (!parseGate || modelBytesStarted || circuitDisposed) return;
+    modelBytesStarted = true;
+    loadModel();
+  };
   const startModelLoad = () => {
     if (modelLoadStarted || circuitDisposed) return;
     modelLoadStarted = true;
-    if (parseGate) openParseGate();
-    else loadModel();
+    if (parseGate) {
+      startModelBytes();
+      openParseGate();
+    } else loadModel();
   };
-  if (parseGate) loadModel();
-  else if (!options?.deferModel) startModelLoad();
+  if (!options?.deferModel) startModelLoad();
 
   const dispose = () => {
     if (circuitDisposed) return;
@@ -1816,6 +1827,7 @@ export function buildCircuitScene(
     setStartLights,
     startModelLoad,
     modelBytesEarly,
+    startModelBytes,
     trackRoot,
     dispose,
   };
