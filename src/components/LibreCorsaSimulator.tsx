@@ -1547,7 +1547,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       const late = !mp.isHost && !mp.inScheduledRace && race.underWay(mp.raceNowMs());
       if (late && !spectating) race.beginRejoin();
       if (late && !watch) mp.requestRejoin(start.id, !spectating);
-      if (watch) race.announceInfo(tr("game.raceControl.noRejoin"), tr("game.raceControl.noRejoinDetail"));
+      if (watch || (mp.inScheduledRace && spectating)) race.announceInfo(tr("game.raceControl.noRejoin"), tr("game.raceControl.noRejoinDetail"));
       // The car's own penalties under the race director's flag go to the host, which calls them
       race.onFlagPenalty = ({ n, why }) => void mp.sendFlagPenalty(n, why);
       // Who raced what, for the results file: the lobby as the lights came on (players may leave before the flag), with
@@ -2454,7 +2454,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   // The GPU context is gone: an online race goes on without this car, as when the player leaves it (a guest drops out,
   // a host ends it for everyone rather than leave them waiting on a car that no longer moves)
   useEffect(() => {
-    if (gpuLost) endMpRace(true);
+    if (gpuLost) {
+      getMultiplayerManager().reportLeft({ why: "graphics" });
+      endMpRace(true);
+    }
   }, [gpuLost, endMpRace]);
   /**
    * The way back from a lost context: the circuit mounts again on a new canvas, with Low saved first when asked. A
