@@ -236,7 +236,13 @@ export interface EngineData {
   idleRpm: number;
   /** Crank + flywheel + MGU-K/H rotor inertia reflected to the crank (kg·m²) */
   inertia: number;
-  /** Ignition cut held after the limiter trips (s) */
+  /**
+   * One cycle of the rev limiter (s), 1 / its frequency (an Assetto Corsa car's LIMITER_HZ). The limiter holds the
+   * engine at `gears.redline_rpm` by tapering the combustion away just under it (`REV_LIMITER_BAND` in
+   * VehiclePhysics.ts) with the throttle left open: it no longer shuts the throttle for this long, which put the whole
+   * overrun drag on the car at every cut. What this sets now: how long the limiter counts as at work after the engine
+   * last ran in its band, for which the MGU-H's harvest and the 2026 torque arbitration stay off
+   */
   limiterCutS: number;
   /**
    * Share of a change in air density that reaches the engine's torque (0.1: a tenth less air costs 1 %), against the
