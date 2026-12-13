@@ -6226,8 +6226,9 @@ export class VehiclePhysics {
     let lockTorque = diff.preload;
     // Four-wheel drive (`AwdData`): the centre coupling's row and the coupled axle's differential. The coupling row
     // (J = ½ on each coupled wheel, −½ on each driven one; its impulse is the coupled axle's torque × h) is a damper of
-    // `rampNmPerRadS`, implicit as the halfshafts' soft rows (γ = 1 / (h · ramp), no spring), clamped one way: in the
-    // drive direction (backwards in reverse), up to `maxTorqueNm`, and only on the throttle
+    // `rampNmPerRadS`, implicit as the halfshafts' soft rows (γ = 1 / (h · ramp), no spring), clamped: in the drive
+    // direction (backwards in reverse) up to `maxTorqueNm`, only on the throttle; the other way up to `overrunTorqueNm`
+    // (none unless the car has one), only off it
     const awd = cfg.awd;
     let accX = 0;
     let accS = 0;
@@ -6254,8 +6255,17 @@ export class VehiclePhysics {
       // forward gear; reverse and neutral, and every car without one, the one figure
       const byGear = awd.centre.maxTorqueByGear && this.gear > 0 ? this.luts.awdCentreByGear : null;
       const cap = (byGear ? byGear.evaluate(this.gear) : awd.centre.maxTorqueNm) * gate * h;
-      if (ratio < 0) xLo = -cap;
-      else xHi = cap;
+      // Off the throttle a coupling with an overrun torque (`overrunTorqueNm`) stays partly closed the other way, the
+      // driven axle's wheels held back by the engine running behind the coupled one's: it hands the coupled axle that
+      // much of the engine braking, on the brakes too
+      const capOverrun = (awd.centre.overrunTorqueNm ?? 0) * (1 - clamp(inp.throttle / AWD_THROTTLE_ENGAGE, 0, 1)) * h;
+      if (ratio < 0) {
+        xLo = -cap;
+        xHi = capOverrun;
+      } else {
+        xHi = cap;
+        xLo = -capOverrun;
+      }
       mS = 1 / (1 / Iw[sl] + 1 / Iw[sr]);
       const sd = awd.secondaryDiff;
       lockPowerS = sd.power * sd.friction_faces * cot(sd.power_ramp_deg);

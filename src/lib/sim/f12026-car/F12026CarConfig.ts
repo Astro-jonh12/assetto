@@ -595,6 +595,13 @@ export interface AwdData {
      * in the low gears than the high ones (an Assetto Corsa car's ctrl_awd2.ini). Absent: `maxTorqueNm` in every gear
      */
     maxTorqueByGear?: LutPoints;
+    /**
+     * The most torque the coupling carries the other way off the throttle (Nm at the axles): with the primary axle's
+     * wheels held back by the engine (a lift, a down-shift) and running behind the secondary's, it hands the secondary
+     * axle that much of the engine braking at the same `rampNmPerRadS`, on the brakes too, so the primary axle's tyres
+     * don't take all of it. Absent or 0: the coupling lets go off the throttle (it works one way only)
+     */
+    overrunTorqueNm?: number;
   };
   /** The secondary axle's differential: locking = preload + power / coast × the torque the coupling hands it */
   secondaryDiff: DifferentialSettingsUnits;
