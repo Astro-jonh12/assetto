@@ -57,7 +57,7 @@ const CardOutline: React.FC<{ track: TrackInfo }> = ({ track }) => {
   const map = useCircuitOutline(track, near);
   const tx = useTranslations("menu.circuitBrowser");
   // Drawn at once when it was already loaded; one that comes in over its skeleton fades up in place
-  const late = useRef(map === undefined).current;
+  const [late] = useState(map === undefined);
   return (
     <span ref={ref} className="absolute inset-0 flex items-center justify-center p-4 pt-9">
       {map ? (
@@ -72,7 +72,7 @@ const CardOutline: React.FC<{ track: TrackInfo }> = ({ track }) => {
 const DetailOutline: React.FC<{ track: TrackInfo }> = ({ track }) => {
   const map = useCircuitOutline(track, true, true);
   const tx = useTranslations("menu.circuitBrowser");
-  const late = useRef(map === undefined).current;
+  const [late] = useState(map === undefined);
   return (
     <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lc-tile bg-lc-well p-3">
       {map ? (
