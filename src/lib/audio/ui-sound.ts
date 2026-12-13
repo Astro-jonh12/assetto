@@ -190,9 +190,9 @@ const GLASS: Record<UiSoundEvent, SoundRecipe> = {
   },
   refuse: {
     layers: [
-      { kind: "tone", note: -12, gain: 1, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.035 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }, { ratio: 3, gain: 0.15, t60: 0.03 }] },
+      { kind: "tone", note: -12, gain: 1, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.015 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }, { ratio: 3, gain: 0.15, t60: 0.03 }] },
       { kind: "noise", gain: 0.5, attack: 0.001, t60: 0.03, filter: "lowpass", hz: 700, q: 0.7 },
-      { kind: "tone", note: -12, at: 0.075, gain: 0.7, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.035 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }] },
+      { kind: "tone", note: -12, at: 0.075, gain: 0.7, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.015 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }] },
       { kind: "noise", at: 0.075, gain: 0.35, attack: 0.001, t60: 0.03, filter: "lowpass", hz: 650, q: 0.7 },
     ],
     db: -16,
@@ -302,9 +302,9 @@ const CARBON: Record<UiSoundEvent, SoundRecipe> = {
   refuse: {
     layers: [
       { kind: "noise", gain: 1, attack: 0.001, t60: 0.035, filter: "lowpass", hz: 600, q: 0.8 },
-      { kind: "tone", note: -17, gain: 0.7, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.03 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
+      { kind: "tone", note: -17, gain: 0.7, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.012 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
       { kind: "noise", at: 0.07, gain: 0.7, attack: 0.001, t60: 0.035, filter: "lowpass", hz: 520, q: 0.8 },
-      { kind: "tone", note: -17, at: 0.07, gain: 0.5, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.03 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
+      { kind: "tone", note: -17, at: 0.07, gain: 0.5, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.012 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
     ],
     db: -13,
     room: 0.02,
@@ -541,6 +541,11 @@ interface Chain {
 
 function buildChain(c: BaseAudioContext, level: number): Chain {
   const input = c.createGain();
+  // No offset: a high-pass far under the lowest note (F#2, 92 Hz) takes out the DC a ratio-1 FM voice makes as it starts
+  const dc = c.createBiquadFilter();
+  dc.type = "highpass";
+  dc.frequency.value = 25;
+  dc.Q.value = 0.5;
   // Soft: a gentle shelf off the top, a low-pass past the air
   const shelf = c.createBiquadFilter();
   shelf.type = "highshelf";
@@ -558,7 +563,8 @@ function buildChain(c: BaseAudioContext, level: number): Chain {
   limiter.oversample = "none";
   const out = c.createGain();
   out.gain.value = level;
-  input.connect(shelf);
+  input.connect(dc);
+  dc.connect(shelf);
   shelf.connect(lowpass);
   lowpass.connect(limiter);
   limiter.connect(out);
@@ -574,7 +580,7 @@ function buildChain(c: BaseAudioContext, level: number): Chain {
   const roomOut = c.createGain();
   roomOut.gain.value = 0.5;
   room.connect(tone);
-  const nodes: AudioNode[] = [input, shelf, lowpass, limiter, out, room, tone, merger, roomOut];
+  const nodes: AudioNode[] = [input, dc, shelf, lowpass, limiter, out, room, tone, merger, roomOut];
   const taps: [number, number, number[]][] = [
     [0.029, 0.22, [0]],
     [0.041, 0.2, [1]],
@@ -592,7 +598,7 @@ function buildChain(c: BaseAudioContext, level: number): Chain {
     nodes.push(delay, fb);
   }
   merger.connect(roomOut);
-  roomOut.connect(shelf);
+  roomOut.connect(dc);
   return { input, room, level: out, nodes, noise: null };
 }
 
