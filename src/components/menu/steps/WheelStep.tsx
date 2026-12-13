@@ -34,7 +34,7 @@ import {
 import { canTestDirection, type FfbStatus, webHidFfb, wheelFfb } from "@/lib/input/wheel-ffb";
 import { BRIDGE_SHELLS, bridgeCommands, type BridgeShell, defaultBridgeShell, NODE_DOWNLOAD_URL, PROJECT_ZIP_URL } from "@/lib/input/bridge-commands";
 import { launcherRunsFfb } from "@/lib/mods/launcher-imports";
-import { captureWheelButton, parseRotation, ROTATION_MAX_DEG, ROTATION_MIN_DEG, wheelTypePatch } from "@/lib/input/wheel-setup";
+import { captureWheelButton, parseRotation, ROTATION_MAX_DEG, ROTATION_MIN_DEG, wheelNotInOwnMode, wheelTypePatch } from "@/lib/input/wheel-setup";
 import { DISCONNECTED_MESSAGE, isFatalHidStatus, NONE_SELECTED_MESSAGE, PAIR_MESSAGE, type WebHidFfbStatus } from "@/lib/input/webhid-ffb";
 import { bridgeDrivesWheel, hidPlatform, isHidOpenRefusal, udevCommands, type HidPlatform } from "@/lib/input/hid-platform";
 import { SUPPORT_LABEL, type SupportLevel, WHEEL_SUPPORT, WHEEL_SUPPORT_SUMMARY } from "@/lib/input/wheel-support";
@@ -832,6 +832,8 @@ export function WheelSetup({ first }: { first?: boolean }) {
   const presetRotation = (WHEEL_ROTATION_PRESETS as readonly number[]).includes(w.rotationDeg);
   const customActive = customRotation || !presetRotation;
   const anyButton = PAD_ACTIONS.some(({ id }) => w.buttons[id]);
+  // The steering device, or any wheel plugged in, still on the id it shows before its driver switches it (#337)
+  const startupWheel = (w.steer ? wheelNotInOwnMode(w.steer.padId) : null) ?? pads.map((p) => wheelNotInOwnMode(p.id)).find((m) => m !== null) ?? null;
 
   return (
     <>
@@ -861,6 +863,13 @@ export function WheelSetup({ first }: { first?: boolean }) {
             {tx("calibrateAll")}
           </Button>
         </SettingRow>
+        {startupWheel ? (
+          <div className="px-2 pb-1" data-wheel-mode={startupWheel.mode}>
+            <StatusLine tone="warn" state={tx("startupMode")}>
+              {tx("startupModeLine", { device: startupWheel.name })}
+            </StatusLine>
+          </div>
+        ) : null}
         {calRow(
           "steer",
           tx("steering"),

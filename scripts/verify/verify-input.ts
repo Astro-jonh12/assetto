@@ -94,6 +94,8 @@ import {
   strongestAxisChange,
   wheelSteerValue,
   isWheelId,
+  documentedPedalAxes,
+  knownPad,
   browserAxesByUsage,
   DocumentedPedalBinder,
   browserSplitsHats,
@@ -117,7 +119,7 @@ import {
   ffbStrengthFor,
   unapplyFfbKnee,
 } from '../../src/lib/input/ffb-shaper';
-import { wheelTypePatch } from '../../src/lib/input/wheel-setup';
+import { wheelNotInOwnMode, wheelTypePatch } from '../../src/lib/input/wheel-setup';
 import { KNOWN_DEVICES, MOZA_DEVICES, MOZA_DPAD_BUTTONS, MOZA_PADDLE_BUTTONS } from '../../src/lib/input/wheel-devices';
 import {
   DIRECTION_TEST_S,
@@ -1466,6 +1468,57 @@ check('known devices: paddles, buttons and the D-pad pre-bound per brand, on the
   assert.deepEqual([...frame([0]).pressed], ['shiftDown']);
   frame([]);
   assert.deepEqual([...frame([], -1).pressed], ['mfdUp']);
+});
+check('wheel reports (#144, #234, #320, #329, #337, #348): each reported device sets itself up as its row says', () => {
+  const hatRest = 1.2857;
+  // Chrome and Edge on Windows name a Thrustmaster without its driver's name by its product id alone ("B677"), as the
+  // reports' "Devices:" lines show; Firefox puts the ids first
+  const reported = [
+    // #144, #320: T150, steering, pedals and buttons worked
+    { id: 'B677 (Vendor: 044f Product: b677)', name: 'T150', layout: true, hidFfb: true },
+    // #329: named a T150 by its owner; b67f is the TMX's id. Steering, pedals and buttons worked
+    { id: 'B67F (Vendor: 044f Product: b67f)', name: 'TMX', layout: true, hidFfb: true },
+    // #234: T128, pedals and buttons worked
+    { id: 'B696 (Vendor: 044f Product: b696)', name: 'T248, T128, or a base in Advanced mode', layout: true, hidFfb: true },
+    // #348: G923 for PlayStation, steering worked
+    { id: 'G923 Racing Wheel for PlayStation and PC (Vendor: 046d Product: c266)', name: 'G923 for PlayStation (PC mode)', layout: true, hidFfb: true },
+    // #337: a T300 RS GT still on its start-up id, in Firefox: it steers, nothing is pre-bound, and the bridge has its force
+    { id: '044f-b65d-B65D', name: 'Thrustmaster FFB Wheel', layout: false, hidFfb: false },
+  ];
+  for (const r of reported) {
+    const known = knownPad(r.id);
+    assert.equal(known?.name, r.name, `${r.id} is the ${r.name}`);
+    assert.equal(known?.kind, 'base');
+    assert.equal(isWheelId(r.id), true);
+    const patch = autoConfigureWheel([pad(r.id, '', [0, 1, 1, 1, 0, 1, 1, 0, 0, hatRest])], DEFAULT_WHEEL_SETTINGS);
+    assert.deepEqual(patch?.steer, { padId: r.id, axis: 0, center: 0, invert: false }, `${r.id} steers on X`);
+    assert.equal(patch?.type, 'belt_gear', `${r.id}: belt / gear`);
+    assert.equal(patch?.rotationDeg, 900, `${r.id}: 900° (#348's 360° was set by hand)`);
+    assert.equal(patch?.hidFfb, r.hidFfb, `${r.id}: force feedback over ${r.hidFfb ? 'WebHID' : 'the bridge'}`);
+    assert.equal(patch?.buttons !== undefined, r.layout, `${r.id}: ${r.layout ? 'paddles and D-pad pre-bound' : 'nothing pre-bound'}`);
+    assert.equal(documentedPedalAxes({ id: r.id }, true) !== null, r.layout, `${r.id}: pedals ${r.layout ? 'bind on their first press' : 'left to Calibrate pedals'}`);
+  }
+  // #144's HID report descriptor of the T150 (input report 7): X 16 bit, then Y, Rz (0x35) and Slider (0x36) 10 bit each,
+  // 13 buttons and a hat (0x39). Chrome puts an axis at its usage − 0x30: the preset reads those and no other
+  const t150 = knownPad('B677 (Vendor: 044f Product: b677)');
+  const usageAxes = [0x30, 0x31, 0x35, 0x36].map((u) => u - 0x30);
+  assert.ok(t150?.pedals);
+  for (const axis of [t150.pedals.throttle, t150.pedals.brake, t150.pedals.clutch]) assert.ok(axis !== null && axis !== 0 && usageAxes.includes(axis), `pedal axis ${axis} is in the T150's report`);
+  for (const b of Object.values(t150.buttons ?? {})) assert.ok(b < 13, `button ${b} is one of the T150's 13`);
+  assert.equal(t150.hatDpad, true);
+});
+check('a wheel still on a start-up id says so (#337): the setup screen tells the player to let its driver switch it', () => {
+  // The T300 RS GT of #337, in Firefox and in Chrome; a TS-XW and an RS50 before their drivers switch them
+  assert.deepEqual(wheelNotInOwnMode('044f-b65d-B65D'), { mode: 'startup', name: 'Thrustmaster FFB Wheel' });
+  assert.equal(wheelNotInOwnMode('Thrustmaster FFB Wheel (Vendor: 044f Product: b65d)')?.mode, 'startup');
+  assert.equal(wheelNotInOwnMode('USB device (Vendor: 044f Product: b691)')?.mode, 'startup');
+  assert.equal(wheelNotInOwnMode('RS50 (Vendor: 046d Product: c275)')?.mode, 'startup');
+  // Once switched, or a wheel with one id only, or no wheel at all: nothing to say
+  assert.equal(wheelNotInOwnMode('Thrustmaster T300RS Racing wheel (Vendor: 044f Product: b66e)'), null);
+  assert.equal(wheelNotInOwnMode('B677 (Vendor: 044f Product: b677)'), null);
+  assert.equal(wheelNotInOwnMode('MOZA R3 (Vendor: 346e Product: 0005)'), null);
+  assert.equal(wheelNotInOwnMode('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)'), null);
+  assert.equal(wheelNotInOwnMode('T-LCM (Vendor: 044f Product: b371)'), null);
 });
 check('known pedals: Logitech and Thrustmaster rest at +1, bound inverted on their first press; the G PRO rests at −1', () => {
   const g29 = 'Logitech G29 Driving Force Racing Wheel (Vendor: 046d Product: c24f)';
