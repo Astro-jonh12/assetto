@@ -280,9 +280,9 @@ All of them run on the two dials, so reduced motion keeps the fades and drops th
 
 ## 12. Sound
 
-The menus have an interface sound, made in the browser with Web Audio (`src/lib/audio/ui-sound.ts`), with no audio files. The aim is a calm, premium sound, like a showroom at night: each cue is an instrument played in a room, not a beep. It sits in the mid register with a warm body under a soft glassy top, with rounded attacks, a breath of air, and a smooth, dark room that carries most of the feel. Every set keeps to one chord, so any run of cues makes harmony. No arcade bleeps, whooshes or bass drops, nothing sharp or cartoonish, and no sound copied or imitated from another game.
+The menus have an interface sound (`src/lib/audio/ui-sound.ts`), off until the player turns it on in Settings > Audio. The aim is a calm, premium sound, like a showroom at night: soft felted or glassy taps and short phrases with a little air and a smooth tail, recorded-sounding rather than electronic. No arcade bleeps, whooshes or bass drops, nothing sharp, and no sound copied or imitated from another game.
 
-A first version was rejected by ear as "too corporate": pure sine and FM pings two octaves higher (D5 to D7), 60 to 110 ms long with no room, on bare fifths, every repeat identical. Measured with the same tools, its confirm fell 20 dB in 68 ms and was gone (-40 dB) by 112 ms, with its energy centred near 960 Hz. The rules below come from that: a lower register, a body that rings, a room, colour chords, and no two taps alike.
+Three of its four sets are short files rendered with [Earshot](https://github.com/Leonxlnx/earshot) from designs learned from CC0 and public-domain recordings; the fourth, Synth, is made in the browser with Web Audio and has no files. Two earlier synthesised versions were rejected by ear, the first as "too corporate" (pure sine and FM pings two octaves up, 60 to 110 ms, no room) and the second as "too AI like" (instruments modelled in code, in a generated room). Synth is the second one, kept as the fallback.
 
 ### Cues
 
@@ -294,72 +294,78 @@ A first version was rejected by ear as "too corporate": pure sine and FM pings t
 | `refuse` | A press on something that cannot be used now | A click on `aria-disabled` or `aria-busy`; a press on a disabled control (a stepper at its end) |
 | `toggleOn`, `toggleOff` | A switch or check box changes | `aria-checked` on `role="switch"` or `checkbox`; a native check box's click |
 | `tab` | Another tab or category is chosen | `aria-selected` becoming true on `role="tab"` |
-| `tick` | A slider or stepper moves a notch; the note walks up the set's chord with the value | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
+| `tick` | A slider or stepper moves a notch; its pitch climbs with the value | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
 | `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
 | `notify` | A toast comes in | The toast's entrance animation (`lc-toast-in`) |
-| `start` | The screen's main action (Drive, Start race) | A click on `data-sound="start"` |
+| `start` | The screen's main action (Drive on the title, Resume in the pause menu) | A click on `data-sound="start"` (the menus' hero action carries it) |
 | `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | Called by the control itself |
 
 State changes only sound when the player brought them about (an input in the last 1.5 s, a held pointer, or a pad): a timer or the page changing a value stays silent.
 
 ### Loudness
 
-Loudness is judged as heard, not by peak: the most a 400 ms window reaches after K-weighting (momentary loudness, as in broadcast metering), with the room included. Every set is levelled to the same ladder, so switching sets does not change the loudness. At full interface volume, with Space and Warmth at their defaults:
+Loudness is judged as heard, not by peak: the most a 400 ms window reaches after K-weighting (momentary loudness, as in broadcast metering). Every set sits on the same ladder, so switching sets does not change the loudness. Measured through the engine at full interface volume (LUFS):
 
-| Cue | Loudness |
-|---|---|
-| `move` | -39 |
-| `tick` | -36 |
-| `holdProgress` | -35 |
-| `toggleOn`, `toggleOff` | -33, -33.5 |
-| `tab` | -32 |
-| `refuse` | -31.5 |
-| `close`, `open` | -30, -29.5 |
-| `back`, `notify` | -29 |
-| `confirm` | -27.5 |
-| `holdDone` | -25 |
-| `start` | -22.5 |
+| Cue | Felt piano | Desk | Marimba | Synth |
+|---|---|---|---|---|
+| `move` | -40.5 | -40.3 | -39.9 | -39 |
+| `tick` | -37.4 | -38.2 | -37.1 | -36 |
+| `holdProgress` | -36.1 | -37.6 | -36.3 | -35 |
+| `toggleOn`, `toggleOff` | -34.1, -35.0 | -33.9, -36.6 | -33.9, -35.1 | -33, -33.5 |
+| `tab` | -32.7 | -34.3 | -32.7 | -32 |
+| `refuse` | -32.8 | -32.2 | -32.5 | -31.5 |
+| `open`, `close` | -30.2, -30.9 | -31.5, -31.6 | -30.2, -30.6 | -29.5, -30 |
+| `back`, `notify` | -30.4, -29.7 | -31.8, -30.4 | -30.0, -29.2 | -29, -29 |
+| `confirm` | -28.1 | -30.0 | -27.8 | -27.5 |
+| `holdDone` | -26.2 | -26.0 | -26.1 | -25 |
+| `start` | -23.7 | -24.3 | -23.2 | -22.5 |
 
-No cue peaks above -11 dBFS, under the limiter's knee at -6 dBFS. The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
+The files are levelled 6 dB above this (by the same measure, in the script that makes them) and played 6 dB down, which keeps a sharp take clear of full scale. No cue peaks above -8 dBFS at full interface volume. The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, a move that follows the mouse is 6 dB quieter, and each play of a file is up to 1 dB and a few cents off (12 for a tap, 5 for a phrase).
 
-Rate limits keep a held key pleasant: a move at most every 80 ms (a pad's 110 ms repeat plays every step; a key's 30 ms repeat plays about every third), a tick every 35 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A new move, tick or hold step cuts the tail of the one before over some 30 to 45 ms, so a run never smears. A cue that arrives within 80 ms of a stronger one gives way to it.
+Rate limits keep a held key pleasant: a move at most every 80 ms (a pad's 110 ms repeat plays every step; a key's 30 ms repeat plays about every third), a tick every 35 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A new move, tick or hold step cuts the tail of the one before over some 30 to 45 ms. A cue that arrives within 80 ms of a stronger one gives way to it.
 
-Lengths, measured: a tap (`move`, `tick`) falls 20 dB in 40 to 90 ms and lives on only as a faint room tail. In Showroom and Lounge the answers (`confirm`, `back`, the switches, `open`, `close`) fall 20 dB in 0.4 to 0.8 s and 40 dB in 1 to 1.5 s, room included; Paddock's are shorter (its switches 20 dB in 80 to 120 ms, its other answers in 0.25 to 0.5 s). `start` and `holdDone` fall 20 dB in 0.6 to 0.8 s and 40 dB in 1.2 to 1.5 s. After 20 moves at the pad's repeat, the room's tail is no louder than after one move, and each tap stands 13 to 25 dB over the gap before it.
+Lengths, measured: a tap (`move`, `tick`, `holdProgress`) is heard for 35 to 95 ms (to 20 dB down) and gone by 180 ms; the taps are damped in the files (full for 45 to 50 ms, then falling with a 20 to 25 ms time constant), so 20 moves at a pad's repeat stay 20 taps, the level dipping 17 to 28 dB between them. Phrases (`confirm`, `back`, `open`, `close`, `notify`, `start`, `holdDone`) end within 0.9 s, tail included.
 
 ### Sets
 
-Three sets share the cue names and are chosen at run time. Each is one instrument in one harmonic world:
+The setting holds one of four sets; the cue names are the same in each.
 
-- **Showroom** (the default), E maj9 (E G# B D# F#), E3 to B5. Soft glass bells over a warm sine body: a fast-fading glassy top at bell-like ratios (2.76, 5.4, 8.9 times the note), a light FM shimmer on the strike, a twin a few cents off on the other side, a breath of band-passed noise on each attack, the deepest room. The cursor is a muted, breathy tap with a hint of B or G#; confirm is a strummed G#, B and F# over a low E (an add9 colour) that rises; back falls from D# to E; start climbs the whole chord and rings.
-- **Lounge**, D maj9 (D F# A C# E), D3 to A5. A tine piano crossed with a vibraphone: an FM bark that dies in 40 ms, a strong partial two octaves up (as a vibraphone bar is tuned), a slow tremolo (about 5 Hz, 3 dB) on the long notes, the same airy room. Warmer and rounder than Showroom.
-- **Paddock**, G 6/9 (G A B D E), G3 to E5. The most tactile: felted taps on a wooden bar, its modes at 3.93 and 9.2 times the note dying within 50 ms (a marimba's shape) over a low felt thock, with light glass for the answers (confirm, back, open, start) and the smallest room.
+- **Felt piano** (the default). A real upright piano played softly, learned note by note from public-domain recordings, in E major in a small studio room. Earshot's tonal figures on it: the cursor and the ticks are single soft notes on E5, confirm a rising fifth, back a falling pair, start a triad. The warmest and closest to the brief.
+- **Desk**. Real hand actions learned from recordings, with no notes: a fingertip on wood for the cursor, a trackpad's click for the ticks, rocker switches for the switches, a key going down for confirm, a page turning for back, a drawer for open and close, a knock for a toast, a heavy switch thrown for start. The most tactile, and the brightest (its switches and its done click have their energy at 3 to 7 kHz, softened by a gentle low-pass).
+- **Marimba**. A real marimba played softly with soft mallets, the same figures as the piano in the same key: woody, round and short.
+- **Synth**. The fallback, made in the browser with no files: soft glass bells over a warm sine body in E maj9, with a breath on each attack and a deep generated room.
 
-A sound is built from notes of the set's instrument, and each note from layers: (a) a soft body (sine or triangle) with a twin a few cents off for warmth and width, (b) a top that decays fast (inharmonic partials, a tine's FM bark, or a bar's modes), (c) a breath of band-passed noise and a felt thock on the attack, and (d) the shared room. Velocity sets both level and brightness, so a soft note is also a darker one. Phrases are strummed, not struck as blocks: each later note comes a few ms late and a little louder or softer, a few cents off. The cursor's move cycles through four variants (a chord tone apart, softer, brighter, a few cents off), so no two moves in a row are the same. `tick` and `holdProgress` walk the chord with their value.
+`tick` and `holdProgress` follow their value by playback rate: the Felt piano's and the Marimba's along C#, D#, E, F#, G# (7 semitones; the hold climbs C#, E, F#, G#), the Desk's 2 semitones either way. Every take of the two tonal sets measures on E major.
 
-The shared chain: the notes pass a gentle saturation (an odd tanh, so no offset), then a high-pass at 25 Hz, the Warmth low-pass (about 7 kHz by default) and a soft limiter. The room is a convolution with an impulse generated in code (no file): 20 ms of pre-delay, a few early reflections, then a diffuse, decorrelated stereo tail whose lows ring about 2 s and highs about 0.6 s, cut again above 5 kHz, so it is long, smooth and dark. Taps send little to it, phrases more, `start` the most. Two settings shape it: **Space** (dry to roomy; default 60 %, a touch roomier than a plain utility would be) and **Warmth** (clear to dark and a little saturated; default 50 %).
+The files are under `public/audio/ui/<set>/`: each cue as Ogg Opus (Chrome, Firefox, Safari 18.4 on) and MP3 (older Safari), four takes of `move` and `tick` that play in random order, never the same twice running, and a `manifest.json` with each take's Earshot design, request, length and loudness. One set is 33 to 60 KB of Opus (the format a browser fetches) or 68 to 100 KB of MP3. `scripts/audio/earshot_ui_sounds.py` holds every request and makes the sets again, bit-exact; `public/audio/ui/README.md` says where they come from. Synth is data in `ui-sound.ts` (`SHOWROOM`, on `SHOWROOM_GLASS`): notes in semitones from D4 with a time, a velocity and a length, noise swells, a level, a room send and, for the cursor, four variants.
 
-Each cue is data (`SHOWROOM`, `LOUNGE` and `PADDOCK` in `ui-sound.ts`, on their instruments): notes in semitones from D4, with a time, a velocity and a length, plus optional noise swells, a level in dB, a room send, a width, a humanising range and, for the cursor, its variants. Tune them there, listen in the kit's Sound section, and measure them (the measurement renders each set offline through the same code).
+The shared chain, for every set: the voices pass a gentle saturation, a high-pass at 25 Hz, a low-pass (about 12 kHz for the sample sets, 11 kHz for Desk, 7 kHz for Synth) and a soft limiter, with a send to a generated room (20 ms pre-delay, a dark tail of about 2 s). The sample sets bring their own small room from Earshot and send only a little to it.
+
+### Settings
+
+Settings > Audio has an Interface sound card: the switch (off by default), the set as four tiles with a line each, and the interface volume (60 %); the set and the volume wait on the switch. They are saved with the other audio settings (`audio.uiSound`, `uiSoundSet`, `uiSoundVolume` in the player's settings) and stay on the device in an account save. The game hands them to the sound as they change (`<UiSound audio={settings.audio} />`), and each row also tells it at once: turning it on plays its own `toggleOn`, and a set's tile press is heard in the set just chosen. The kit's Sound section reads and writes the same settings.
 
 ### The `data-sound` contract
 
 - Mount `<UiSound />` once for a page. Controls need nothing else: the installer listens on the window and the document.
-- `data-sound="<cue>"` on an element, or the closest ancestor that has one, makes its press play that cue. The main action of a screen carries `data-sound="start"`.
+- `data-sound="<cue>"` on an element, or the closest ancestor that has one, makes its press play that cue. A screen's main action carries `data-sound="start"`.
 - `data-sound="none"` silences the element, its children and whatever a press on it brings about in the same moment. Use it on a control that plays its own cue (an audition button, a hold-to-confirm button).
 - One gesture plays one cue: the strongest of what it brought about, in the order start, refuse, open, close, back, toggle, tab, confirm, tick, move.
 - Code calls `playUiSound(cue, { value, pan })` for what the page cannot show (hold to confirm).
 
 ### Never while driving
 
-The installer takes `enabled`. The game mounts it as `<UiSound enabled={!driving} />`: while driving nothing listens, so no cue can play under the car. The HUD keeps its own cues (`hud-cues.ts`).
+The game mounts the installer once, enabled in the menus only: `phase !== "driving" || settingsOpen || (paused && !replayUi.active)`, the condition under which the menus' scrim shows. On track nothing listens, so no cue can play under the car. The HUD keeps its own cues (`hud-cues.ts`).
 
 ### Cost
 
-With the sound off, nothing is attached and nothing is made. Turned on, no AudioContext exists until a gesture and the first cue; it sleeps after 8 s of silence and is closed when the sound is switched off. Voices disconnect themselves when they end. The handlers are passive; the only layout read is the focused control's place across the screen for a slight pan, cached for a second.
+With the sound off, nothing is attached, fetched or made. Turned on, no AudioContext exists until a gesture; the chosen set's files (about 21 requests, 33 to 60 KB) are fetched and decoded then, and only that set's; another set replaces them. A cue that comes while they load waits for them up to 1.2 s, and a set that fails to load stays silent and is not asked for again for 30 s. The context sleeps after 8 s of silence and is closed, with the decoded files, when the sound is switched off. The handlers are passive; the only layout read is the focused control's place across the screen for a slight pan, cached for a second.
+
+The service worker (`public/sw.js`) caches `.ogg`, `.mp3` and `.json` under `/audio/` the first time they are fetched; the offline shell does not precache them, so a set never heard online is silent offline.
 
 ### To do
 
-- **Settings row**: in Settings > Audio, an "Interface sound" switch and an "Interface volume" slider (and the set, Space and Warmth, if they stay a choice), reading `getUiSoundSettings()` and writing `setUiSoundSettings()`. They are saved under `bugesera.uiSound.v1` until they move into the player's settings.
-- **Game mount**: one line beside the menus in the game shell, `<UiSound enabled={!driving} />`, and `setUiSoundMaster(volume, muted)` when the audio settings change (until then the master volume is read from the saved settings at most once a second).
+- **Start race**: the race panel's Start (`RaceRules.tsx`) is a plain button; `data-sound="start"` on it would give it the start cue.
 - **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast is heard through its entrance animation, which reduced motion turns off; `useToasts().show` could call `playUiSound("notify")`.
 
 ## Appendix: reference notes
