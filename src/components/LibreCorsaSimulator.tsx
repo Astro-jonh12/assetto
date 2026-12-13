@@ -115,6 +115,8 @@ import { racePresenceOf, raceRosterOf } from "@/lib/sim/room-ai-roster";
 import type { RaceKind } from "@/lib/sim/race-history";
 import { requestShellSync } from "@/lib/service-worker";
 import { loadStreamerMode, roomFromUrl, stripInviteRoomFromUrl } from "@/lib/net/invite-room";
+import { inviteJoinsAtOnce } from "@/lib/net/invite-join";
+import { shouldAskMpName } from "@/lib/settings/mp-name-prompt";
 import { isBroadcastFeed } from "@/lib/net/broadcast-feed";
 import { BroadcastCard, type BroadcastResult } from "./hud/BroadcastCard";
 import { hasDriveLink, takeCareerLink, takeDriveLink } from "@/lib/home/drive-link";
@@ -2362,10 +2364,14 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       return;
     }
     setPhase("title");
-    if (inviteRoom) {
+    // A driver still on the game's made-up name is asked for one first: the title opens on the Multiplayer panel with
+    // the invite's code in its field (initialPanel, initialRoomCode), the panel asks, and the player presses Join
+    // (net/invite-join.ts; before, the room was joined before the panel could ask)
+    const streamer = loadStreamerMode();
+    if (inviteRoom && inviteJoinsAtOnce({ askName: shouldAskMpName(settingsRef.current.profile), streamer, broadcast })) {
       getMultiplayerManager().joinRoom(inviteRoom);
       // In streamer mode the invite's code leaves the address bar once it is joined
-      if (loadStreamerMode()) stripInviteRoomFromUrl();
+      if (streamer) stripInviteRoomFromUrl();
     }
   }, [session, setPhase, inviteRoom, driveLink, handleTitleStart, broadcast]);
   const handleLoadingDone = useCallback(() => {
@@ -3873,6 +3879,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     careerDrive: career.driving,
     onHostP2PRoom: handleHostP2PRoom,
     onJoinP2PRoom: handleJoinP2PRoom,
+    // The Multiplayer panel's own (both menus spread these props onto it): the name it asks for before hosting or
+    // joining, named here rather than left to `displayPanel.onRenameDriver`; `carId` above is the car its lobby's
+    // Change car list starts on
+    onRenameDriver: renameFromSettings,
     onCreateManualOffer: handleCreateManualOffer,
     onAcceptManualOffer: handleAcceptManualOffer,
     onAcceptManualAnswer: handleAcceptManualAnswer,
