@@ -185,7 +185,7 @@ export const RaceSetupPanel: React.FC<RaceSetupPanelProps> = ({
               })}
             </span>
           </span>
-          <Button ref={startRef} variant="primary" size="lg" onClick={onStart} prompt={mode === "pad" ? <PadGlyph button="menu" family={family} /> : undefined}>
+          <Button ref={startRef} variant="primary" size="lg" onClick={onStart} data-sound="start" prompt={mode === "pad" ? <PadGlyph button="menu" family={family} /> : undefined}>
             {tx("startRace")}
           </Button>
         </div>

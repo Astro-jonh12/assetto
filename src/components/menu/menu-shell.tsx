@@ -9,6 +9,7 @@ import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
 import { CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "@/components/ui/styles";
 import { t } from "@/i18n/runtime";
+import type { UiSoundEvent } from "@/lib/audio/ui-sound-control";
 import { useInputMode } from "./input-mode";
 import { focusables, focusOnHover, useMoveHandler, type Dir } from "./useFocusNav";
 
@@ -219,7 +220,9 @@ export const HeroAction: React.FC<{
   size?: HeroSize;
   /** Shows the cursor without the focus (the kit's state sheets) */
   forceCursor?: boolean;
-}> = ({ id, label, detail, onClick, size = "hero", forceCursor }) => {
+  /** Its interface sound in place of a confirm (docs/DESIGN.md §12): "start" for Drive, none for Resume */
+  sound?: UiSoundEvent;
+}> = ({ id, label, detail, onClick, size = "hero", forceCursor, sound }) => {
   const { mode, family } = useInputMode();
   const s = HERO_SIZE[size];
   return (
@@ -227,7 +230,7 @@ export const HeroAction: React.FC<{
       type="button"
       data-rail-id={id}
       data-nav-default=""
-      data-sound="start"
+      data-sound={sound}
       data-cursor={forceCursor ? "" : undefined}
       onPointerEnter={focusOnHover}
       onClick={onClick}

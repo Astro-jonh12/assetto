@@ -1495,7 +1495,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
           >
             {/* Below lg the rail would stack 13 rows above the panel: the panel takes the screen, Close goes back */}
             <nav className="flex flex-col gap-0.5 max-lg:hidden" data-nav-zone="rail" aria-label={t("mainMenu")}>
-              <HeroAction id={drive.id} label={drive.label} onClick={drive.run!} size="slim" />
+              <HeroAction id={drive.id} label={drive.label} onClick={drive.run!} size="slim" sound="start" />
               {byId(["race", "career", "multiplayer", "challenge"]).map((item) => row(item, "md", true))}
               <div aria-hidden className="h-3" />
               {byId(["circuit", "garage", "conditions", "leaderboard", "settings", "showroom"]).map((item) => row(item, "md", true))}
@@ -1631,7 +1631,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
               aria-label={t("mainMenu")}
             >
               <div className="flex flex-col gap-1 phone:gap-0.5">
-                <HeroAction id={drive.id} label={drive.label} detail={drive.detail} onClick={drive.run!} />
+                <HeroAction id={drive.id} label={drive.label} detail={drive.detail} onClick={drive.run!} sound="start" />
                 {byId(["race", "career", "multiplayer", "challenge"]).map((item) => row(item, "lg"))}
               </div>
               <div className="flex flex-col gap-3 pt-4 compact:pt-2 short:pt-0">

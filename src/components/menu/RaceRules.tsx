@@ -310,7 +310,7 @@ export const RaceRules: React.FC<RaceRulesProps> = ({
           </SettingRow>
           {waiting ? (
             <SettingRow label={tx("readyToRace")}>
-              <Button size="sm" variant="primary" onClick={startRace}>
+              <Button size="sm" variant="primary" onClick={startRace} data-sound="start">
                 {tx("startRace")}
               </Button>
             </SettingRow>

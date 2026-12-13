@@ -91,7 +91,7 @@ function Specimen({ id }: { id: string }) {
         </OptionTileGroup>
         <TextField label="Driver name" value={name} onChange={setName} forceCursor />
         <div className="flex flex-col gap-1">
-          <HeroAction id={`gallery-drive-${id}`} label="Drive" detail="Spa, GT3, dusk" size="slim" onClick={() => undefined} forceCursor />
+          <HeroAction id={`gallery-drive-${id}`} label="Drive" detail="Spa, GT3, dusk" size="slim" onClick={() => undefined} forceCursor sound="start" />
           <RailRow id={`gallery-race-${id}`} label="Race AI" icon="race" forceCursor />
           <RailRow id={`gallery-mp-${id}`} label="Multiplayer" icon="multiplayer" chosen />
           <div className="flex flex-wrap gap-1">
