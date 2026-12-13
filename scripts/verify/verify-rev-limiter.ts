@@ -78,7 +78,6 @@ function floored(cfg: CarPhysicsConfig, gear: number, seconds = 12, window = 4):
     const v = car.velocity.length();
     if (t >= 1.5) out.rpmMax = Math.max(out.rpmMax, car.rpm);
     if (t >= seconds - window) {
-      if (car.rpm >= redline * (1 - RPM_BAND)) out.reached = true;
       out.vMin = Math.min(out.vMin, v * 3.6);
       out.vMax = Math.max(out.vMax, v * 3.6);
       out.rpmMin = Math.min(out.rpmMin, car.rpm);
@@ -86,6 +85,8 @@ function floored(cfg: CarPhysicsConfig, gear: number, seconds = 12, window = 4):
     }
     vPrev = v;
   }
+  // On the limiter for the whole of the window: a car still creeping up to it when the window opens is not measured here
+  out.reached = out.rpmMin >= redline * (1 - RPM_BAND);
   return out;
 }
 
@@ -96,6 +97,9 @@ for (const [name, cfg] of CARS) {
   // The highest gear whose limiter the car reaches on its power on the flat
   let high = top;
   let run = floored(cfg, high);
+  // A car whose power and drag meet at its top gear's limiter (the 488 GTE in sixth) takes far longer to creep onto
+  // it: give the top gear a long run before measuring a gear lower
+  if (!run.reached) run = floored(cfg, high, 60);
   while (!run.reached && high > 2) run = floored(cfg, --high);
   const low = Math.min(2, high - 1);
   for (const [label, r] of [[high === top ? 'top gear' : `gear ${high} (the highest it reaches the limiter in)`, run], [`gear ${low}`, floored(cfg, low)]] as const) {
