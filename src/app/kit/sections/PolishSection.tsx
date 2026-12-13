@@ -61,7 +61,9 @@ const CATEGORIES = [
   { id: "assists", label: "Assists", icon: <Icon name="assists" /> },
 ];
 
-const DRIVERS = ["M. Okafor", "L. Brandt", "You", "S. Ferreira", "K. Tanaka", "R. Haddad", "J. Lindqvist", "A. Novak"];
+/** The player's line: it wears the "You" tag */
+const PLAYER = "A. Rivera";
+const DRIVERS = ["M. Okafor", "L. Brandt", "A. Rivera", "S. Ferreira", "K. Tanaka", "R. Haddad", "J. Lindqvist", "A. Novak"];
 const CARS = ["Porsche 911 GT3 R", "BMW M4 GT3", "Ferrari 296 GT3", "Audi R8 LMS", "McLaren 720S GT3", "Lamborghini Huracán", "Mercedes-AMG GT3", "Aston Martin Vantage"];
 
 interface Entry {
@@ -98,6 +100,8 @@ export function PolishSection() {
   const [tab, setTab] = useState("suspension");
   const [cat, setCat] = useState("graphics");
   const [laps, setLaps] = useState(12);
+  const [lapsLocked, setLapsLocked] = useState(false);
+  const [streakShown, setStreakShown] = useState(0);
   const [credits, setCredits] = useState(48_250);
   const [lap, setLap] = useState(102.811);
   const [fill, setFill] = useState(0.42);
@@ -157,8 +161,11 @@ export function PolishSection() {
       >
         <div className="grid gap-4 lg:grid-cols-3">
           <Card title="Steps roll" bodyClassName="gap-1">
-            <SettingRow label="Race laps" hint="Hold a button: it quickens">
+            <SettingRow label="Race laps" hint="Hold a button: it quickens" disabled={lapsLocked} disabledReason="Locked by the timed race">
               <Stepper value={laps} onChange={setLaps} min={1} max={99} />
+            </SettingRow>
+            <SettingRow label="Timed race" hint="Locks the laps; try it while holding a button">
+              <Toggle checked={lapsLocked} onChange={setLapsLocked} />
             </SettingRow>
             <SettingRow label="Rear wing" hint="Seven steps: each one a tick">
               <Slider value={wing} onChange={setWing} min={0} max={6} format={(v) => `${v}`} />
@@ -186,7 +193,6 @@ export function PolishSection() {
               <span className="lc-lbl">Credits</span>
               <CountingNumber
                 value={credits}
-                format={(n) => Math.round(n).toLocaleString("en-GB")}
                 duration="scene"
                 className="lc-data text-[28px] text-lc-chalk"
               />
@@ -232,7 +238,7 @@ export function PolishSection() {
                   time={lapText(e.best)}
                   gap={i === 0 ? "" : `+${(e.best - board[0].best).toFixed(3)}`}
                   change={e.change}
-                  player={e.name === "You"}
+                  player={e.name === PLAYER}
                   fastest={e.best === fastest}
                 />
               ))}
@@ -249,7 +255,19 @@ export function PolishSection() {
             </Card>
             <AchievementTile icon="podium" title="First podium" description="Finish in the top three of a race" unlocked metal={3} detail="Earned 12 March, Spa" />
             <AchievementTile icon="flyingLap" title="Ten clean laps" description="Ten laps in a row inside track limits" progress={{ done: 7, total: 10 }} />
-            <StreakTile value={9} label="days in a row" history={[true, true, false, true, true, true, true, true, true, true, true, true]} detail="Best run: 14 days" />
+            <StreakTile
+              key={streakShown}
+              value={9}
+              label="days in a row"
+              history={[true, true, false, true, true, true, true, true, true, true, true, true]}
+              detail="Best run: 14 days"
+            />
+            <div>
+              {/* The page's own HTML shows the streak as it stands; one mounted here counts up from 0 */}
+              <Button size="sm" variant="ghost" onClick={() => setStreakShown((n) => n + 1)}>
+                Show the streak again
+              </Button>
+            </div>
           </div>
         </div>
       </Group>
