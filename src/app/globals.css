@@ -1450,7 +1450,13 @@ body {
 }
 .lc-cast-curtain {
   clip-path: inset(0 0 0 100%);
-  animation: lc-cast-curtain 620ms var(--ease-lc) both;
+  /*
+   * Linear, not the house ease-out: a timing function applies to each keyframe interval on its own, and ease-out there
+   * shut the panel in about 80 ms, left it a flat block in the driver's colour until about 370 ms and then dragged a
+   * strip into the card's right edge until the end (a solid red rectangle before a red car's card). Linear keeps the
+   * same wipe (in from the left, a beat, out to the right) with edges that travel the whole way.
+   */
+  animation: lc-cast-curtain 620ms linear both;
 }
 @keyframes lc-cast-rise {
   from {
