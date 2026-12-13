@@ -419,17 +419,16 @@ const stillPeer = (p: InterpolatedPeerState, position: THREE.Vector3, quaternion
 /**
  * The player's telemetry as its rig is posed on the podium: the car as it is (its tyres' wear, its brakes' heat, its
  * lights), parked. Everything a rig moves by is at rest: no speed (the rigs read `speedMs` for the wheels' spin and
- * the rims' blur), neutral, the engine not turning, no steering, no pedal, no cornering or braking force on the driver's
- * head, no slip, no suspension movement. The car itself is still on its cool-down lap, so any of them left as it is
- * shows on the parked car.
+ * the rims' blur), no steering, no pedal, no cornering or braking force on the driver's head, no slip, no suspension
+ * movement. The car itself is still on its cool-down lap, so any of them left as it is shows on the parked car. The
+ * gear and the engine speed stay the lap's: the drive poses the rig from the lap earlier in the same frame, and a
+ * gear that differs between the two poses plays the driver's shift on every one (ported-driver.ts).
  */
 export function podiumStillTelemetry(t: CarTelemetry): CarTelemetry {
   return {
     ...t,
     speedKmh: 0,
     speedMs: 0,
-    rpm: 0,
-    gear: 0,
     throttle: 0,
     brake: 0,
     steering: 0,

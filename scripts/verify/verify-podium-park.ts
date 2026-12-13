@@ -249,11 +249,12 @@ console.log("The telemetry the parked car is posed with");
   check("no speed, in either unit (the rigs spin and blur the wheels by speedMs)", s.speedKmh === 0 && s.speedMs === 0, `${s.speedKmh} km/h, ${s.speedMs} m/s`);
   check("no steering, no pedal", s.steering === 0 && s.steerInput === 0 && s.throttle === 0 && s.brake === 0);
   check("no cornering or braking force (the driver's head leans by them), the car's weight alone", s.lateralG === 0 && s.longitudinalG === 0 && s.verticalG === 1 && s.chassisVerticalG === 1, `${s.lateralG} / ${s.longitudinalG} / ${s.verticalG}`);
-  check("neutral, the engine and the driveshaft not turning (a gear change plays the driver's shift)", s.gear === 0 && s.rpm === 0 && s.driveshaftRadS === 0);
+  check("the driveshaft not turning", s.driveshaftRadS === 0);
+  check("the gear and the engine speed as the drive's own pose has them (a gear that differs between the two poses of a frame plays the driver's shift on each)", s.gear === t.gear && s.rpm === t.rpm);
   check("no slip, no suspension movement, no steering torque", zero(s.tireSlipRatio) && zero(s.wheelSlipRatios) && zero(s.wheelSlipAnglesDeg) && zero(s.suspensionVelocityMs) && s.frontSlipAngleDeg === 0 && s.rearSlipAngleDeg === 0 && s.ffbTorqueNorm === 0);
   check("no power, boost or kerb", s.mgukPowerKw === 0 && s.icePowerKw === 0 && s.totalPowerKw === 0 && s.turboBoostBar === 0 && !s.manualOverrideActive && !s.onKerbLeft && !s.onKerbRight);
   check("the car as it is kept: tyre wear and heat, brake heat, fuel", s.tireWearPct === t.tireWearPct && s.tireTempsC === t.tireTempsC && s.brakeTempsC === t.brakeTempsC && s.fuelKg === 20);
-  check("the car's own telemetry untouched", t.speedMs === 40 && t.gear === 3 && t.lateralG !== 0);
+  check("the car's own telemetry untouched", t.speedMs === 40 && t.lateralG !== 0);
   const bare = podiumStillTelemetry({ ...t, steerInput: undefined, chassisVerticalG: undefined, driveshaftRadS: undefined, ffbTorqueNorm: undefined } as CarTelemetry);
   check("channels a car does not have stay absent", bare.steerInput === undefined && bare.chassisVerticalG === undefined && bare.driveshaftRadS === undefined && bare.ffbTorqueNorm === undefined);
 }
@@ -327,7 +328,7 @@ if (!existsSync(LC26_GLB)) {
   const twice = run(true);
   const last = twice.seen[twice.seen.length - 1];
   check("the shot is on, the player's car on its place (P1, on the centre line at the pole)", twice.shot && twice.parked.distanceTo(new THREE.Vector3(0, 0, 100)) < 1e-6, twice.parked.toArray().join(", "));
-  check("the parked pose gets the telemetry at rest", last.t.speedMs === 0 && last.t.lateralG === 0 && last.t.gear === 0 && last.t.steering === 0);
+  check("the parked pose gets the telemetry at rest", last.t.speedMs === 0 && last.t.lateralG === 0 && last.t.steering === 0);
   check("and four tyres at rest, seated on the road (not on the physics' hubs)", last.wheels?.tyres?.length === 4 && last.wheels.tyres.every((s) => s.onRoad && s.lateralForceN === 0 && s.verticalDeflectionM === 0) && !last.wheels.hubs);
   check("the front wheels straight", twice.spread("steer") === 0 && twice.rows.every((r) => r.steer.every((a) => a === 0)));
   check(
