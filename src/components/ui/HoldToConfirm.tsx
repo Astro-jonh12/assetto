@@ -65,9 +65,7 @@ interface Run {
  */
 const padsWithA = (): number[] => {
   const out: number[] = [];
-  connectedPads().forEach((p, i) => {
-    if (p.mapping === "standard" && p.buttons[0]?.pressed) out.push(i);
-  });
+  for (const p of connectedPads()) if (p.mapping === "standard" && p.buttons[0]?.pressed) out.push(p.index);
   return out;
 };
 
