@@ -563,6 +563,15 @@
       "title": "Recommencez pour appliquer vos changements",
       "body": "Les réglages de course modifiés s'appliquent au prochain départ. Reprendre laisse la course telle quelle."
     },
+    "confirm": {
+      "restartTitle": "Recommencer la course ?",
+      "restartBody": "La course repart de la grille et les tours déjà faits sont perdus.",
+      "restartBodyApply": "La course repart de la grille avec vos changements et les tours déjà faits sont perdus.",
+      "restartBodyOnline": "La course repart de la grille pour tout le monde dans le salon.",
+      "quitTitle": "Revenir au menu principal ?",
+      "quit": "Quitter vers le menu",
+      "keepDriving": "Continuer à rouler"
+    },
     "madeBy": {
       "circuit": "Circuit par <name>{author}</name>",
       "model": "Modèle par <name>{author}</name>",

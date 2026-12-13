@@ -563,6 +563,15 @@
       "title": "Neu starten, um deine Änderungen zu übernehmen",
       "body": "Die geänderten Renneinstellungen gelten ab dem nächsten Start. Fortsetzen lässt das Rennen, wie es ist."
     },
+    "confirm": {
+      "restartTitle": "Rennen neu starten?",
+      "restartBody": "Das Rennen beginnt wieder in der Startaufstellung, die bisher gefahrenen Runden gehen verloren.",
+      "restartBodyApply": "Das Rennen beginnt mit den Änderungen wieder in der Startaufstellung, die bisher gefahrenen Runden gehen verloren.",
+      "restartBodyOnline": "Das Rennen beginnt für alle im Raum wieder in der Startaufstellung.",
+      "quitTitle": "Zurück ins Hauptmenü?",
+      "quit": "Ins Hauptmenü",
+      "keepDriving": "Weiterfahren"
+    },
     "madeBy": {
       "circuit": "Strecke von <name>{author}</name>",
       "model": "Modell von <name>{author}</name>",

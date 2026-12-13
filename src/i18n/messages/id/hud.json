@@ -563,6 +563,15 @@
       "title": "Mulai ulang untuk menerapkan perubahanmu",
       "body": "Pengaturan balapan yang kamu ubah berlaku mulai start berikutnya. Lanjutkan membiarkan balapan seperti adanya."
     },
+    "confirm": {
+      "restartTitle": "Mulai ulang balapan?",
+      "restartBody": "Balapan dimulai lagi dari grid, dan lap yang sudah ditempuh hilang.",
+      "restartBodyApply": "Balapan dimulai lagi dari grid dengan perubahanmu, dan lap yang sudah ditempuh hilang.",
+      "restartBodyOnline": "Balapan dimulai lagi dari grid untuk semua orang di ruang.",
+      "quitTitle": "Keluar ke menu utama?",
+      "quit": "Keluar ke menu",
+      "keepDriving": "Lanjut mengemudi"
+    },
     "madeBy": {
       "circuit": "Sirkuit oleh <name>{author}</name>",
       "model": "Model oleh <name>{author}</name>",

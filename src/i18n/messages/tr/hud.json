@@ -563,6 +563,15 @@
       "title": "Değişiklikleri uygulamak için yeniden başlat",
       "body": "Değiştirdiğin yarış ayarları bir sonraki kalkıştan itibaren geçerli. Devam Et yarışı olduğu gibi bırakır."
     },
+    "confirm": {
+      "restartTitle": "Yarış yeniden başlatılsın mı?",
+      "restartBody": "Yarış gridden yeniden başlar ve şimdiye kadar atılan turlar kaybolur.",
+      "restartBodyApply": "Yarış değişikliklerinle gridden yeniden başlar ve şimdiye kadar atılan turlar kaybolur.",
+      "restartBodyOnline": "Yarış odadaki herkes için gridden yeniden başlar.",
+      "quitTitle": "Ana menüye çıkılsın mı?",
+      "quit": "Menüye çık",
+      "keepDriving": "Sürmeye devam et"
+    },
     "madeBy": {
       "circuit": "Pist: <name>{author}</name>",
       "model": "Model: <name>{author}</name>",

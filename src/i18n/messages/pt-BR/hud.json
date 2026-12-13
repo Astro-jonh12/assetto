@@ -563,6 +563,15 @@
       "title": "Reinicie para aplicar suas alterações",
       "body": "As configurações de corrida que você alterou valem a partir da próxima largada. Continuar mantém a corrida como está."
     },
+    "confirm": {
+      "restartTitle": "Reiniciar a corrida?",
+      "restartBody": "A corrida recomeça do grid e as voltas feitas até agora são perdidas.",
+      "restartBodyApply": "A corrida recomeça do grid com as suas alterações e as voltas feitas até agora são perdidas.",
+      "restartBodyOnline": "A corrida recomeça do grid para todos na sala.",
+      "quitTitle": "Sair para o menu principal?",
+      "quit": "Sair para o menu",
+      "keepDriving": "Continuar pilotando"
+    },
     "madeBy": {
       "circuit": "Circuito por <name>{author}</name>",
       "model": "Modelo por <name>{author}</name>",

@@ -563,6 +563,15 @@
       "title": "重新开始以应用更改",
       "body": "你更改的赛事设置会从下次起跑开始生效。「继续驾驶」则让赛事维持原样。"
     },
+    "confirm": {
+      "restartTitle": "重新开始赛事？",
+      "restartBody": "赛事将从发车格重新开始，目前跑过的圈数会丢失。",
+      "restartBodyApply": "赛事将套用你的更改从发车格重新开始，目前跑过的圈数会丢失。",
+      "restartBodyOnline": "房间里的所有人都将从发车格重新开始赛事。",
+      "quitTitle": "返回主菜单？",
+      "quit": "返回菜单",
+      "keepDriving": "继续驾驶"
+    },
     "madeBy": {
       "circuit": "赛道作者：<name>{author}</name>",
       "model": "模型作者：<name>{author}</name>",

@@ -563,6 +563,15 @@
       "title": "변경 사항을 적용하려면 재시작하세요",
       "body": "변경한 레이스 설정은 다음 스타트부터 적용됩니다. 계속하면 레이스가 그대로 유지됩니다."
     },
+    "confirm": {
+      "restartTitle": "레이스를 재시작할까요?",
+      "restartBody": "레이스가 그리드에서 다시 시작되며, 지금까지 달린 랩은 사라집니다.",
+      "restartBodyApply": "변경 사항을 적용해 레이스가 그리드에서 다시 시작되며, 지금까지 달린 랩은 사라집니다.",
+      "restartBodyOnline": "방에 있는 모두의 레이스가 그리드에서 다시 시작됩니다.",
+      "quitTitle": "메인 메뉴로 나갈까요?",
+      "quit": "메뉴로 나가기",
+      "keepDriving": "계속 주행"
+    },
     "madeBy": {
       "circuit": "서킷 제작: <name>{author}</name>",
       "model": "모델 제작: <name>{author}</name>",

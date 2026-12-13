@@ -563,6 +563,15 @@
       "title": "Restart to apply your changes",
       "body": "Your updated race settings take effect on restart. Resuming keeps the current race as is."
     },
+    "confirm": {
+      "restartTitle": "Restart the race?",
+      "restartBody": "The race starts again from the grid, and the laps so far are lost.",
+      "restartBodyApply": "The race starts again from the grid with your changes, and the laps so far are lost.",
+      "restartBodyOnline": "The race starts again from the grid for everyone in the room.",
+      "quitTitle": "Quit to the main menu?",
+      "quit": "Quit to menu",
+      "keepDriving": "Keep driving"
+    },
     "madeBy": {
       "circuit": "Circuit by <name>{author}</name>",
       "model": "Model by <name>{author}</name>",

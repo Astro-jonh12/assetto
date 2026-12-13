@@ -563,6 +563,15 @@
       "title": "重新開始以套用變更",
       "body": "你變更的賽事設定會從下次起跑開始生效。繼續駕駛則讓賽事維持原樣。"
     },
+    "confirm": {
+      "restartTitle": "重新開始賽事？",
+      "restartBody": "賽事將從發車格重新開始，目前跑過的圈數會遺失。",
+      "restartBodyApply": "賽事將套用你的變更從發車格重新開始，目前跑過的圈數會遺失。",
+      "restartBodyOnline": "房間裡的所有人都將從發車格重新開始賽事。",
+      "quitTitle": "返回主選單？",
+      "quit": "返回選單",
+      "keepDriving": "繼續駕駛"
+    },
     "madeBy": {
       "circuit": "賽道作者：<name>{author}</name>",
       "model": "模型作者：<name>{author}</name>",
