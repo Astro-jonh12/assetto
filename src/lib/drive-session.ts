@@ -6201,6 +6201,8 @@ export class DriveSession {
             if (!disposed) {
               menuWarmupSettled = true;
               setMenuReady(true);
+              // An early circuit's parse waited for this (checkAssets)
+              if (builtCircuit.modelBytesEarly) recheckAssets();
             }
           });
       });
@@ -6373,7 +6375,10 @@ export class DriveSession {
       if (disposed) return;
       const tasks = assetProgress.get().tasks;
       if (tasks.filter((t) => t.id === "car").every(settledTask)) {
-        triggerTrackLoad();
+        // The circuit's bytes already coming in at low priority since the session began (modelBytesEarly): heading for
+        // the menus, its parse waits for the garage's warm-up so the two never share the main thread; else (or a drive
+        // waiting for it) it goes now, as the deferred download does
+        if (!builtCircuit.modelBytesEarly || menuWarmupSettled || !preferMenuNow) triggerTrackLoad();
         if (!menuWarmupStarted) startMenuWarmup();
       }
       if (warmupStarted) return;

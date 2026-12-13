@@ -36,6 +36,8 @@ import { loadVenueLayout } from "@/lib/render/venue-model";
 import { tieredAnisotropy } from "@/lib/render/texture-anisotropy";
 import { disposeTree } from "@/lib/render/dispose-tree";
 import { venueModelFiles, type VenueModelFiles, type VenuePair } from "@/lib/venue-models";
+import { mobileClassGpu } from "@/lib/vr/headset";
+import { isXboxBrowser } from "@/lib/browser-support";
 
 /** Nodes of fences, nets and wire whose materials have generic names (a model's "Track_Fences_Safety_Mesh") */
 const THIN_NODE = /fence|wire|chain|cage|catch|(^|[^a-z])net([^a-z]|$)/i;
@@ -66,6 +68,11 @@ export interface BuiltCircuitScene {
   setStartLights: (redCount: number | null) => void;
   /** Starts downloading the circuit GLB when `buildCircuitScene` was called with `deferModel: true` (idempotent) */
   startModelLoad: () => void;
+  /**
+   * Deferred, the circuit's bytes are already coming in at low priority (earlyModelBytes): `startModelLoad` then only
+   * lets them be parsed, so the caller may hold it until the main thread is free of the menus' own warm-up
+   */
+  modelBytesEarly: boolean;
   /**
    * The authored track root once the GLB is in the scene (Track_Collider_* nodes included, hidden), e.g. for
    * `TrackColliderQuery.fromTrackRoot`. Never settles when the GLB cannot load (headless or fallback track).
@@ -310,7 +317,12 @@ function loadTrackGlb(
   /** Material names excluded from casting shadows (track data `noShadowMaterials`) */
   noShadowMaterials: readonly string[] = [],
   /** Returns true once the owning `BuiltCircuitScene` has been disposed */
-  isDisposed: () => boolean = () => false
+  isDisposed: () => boolean = () => false,
+  /**
+   * Early bytes (deferModel with earlyModelBytes): the files come in at once at low priority, and everything else (the
+   * track's task, parsing, a venue's pair, the scenery) waits for this to settle, as the deferred load waited to start
+   */
+  parseGate?: Promise<void>
 ): void {
   const cutMaterialNames = new Set(cutMaterials);
   const roadMaterialNames = new Set(roadMaterials);
@@ -326,23 +338,48 @@ function loadTrackGlb(
   const gen = ++trackLoadGen;
   const current = () => gen === trackLoadGen && !isDisposed();
   resetSceneryInstances();
-  const sceneryLoad = Promise.all(sceneryUrls.map(loadSceneryInstances));
+  const loadScenery = () => Promise.all(sceneryUrls.map(loadSceneryInstances));
+  const sceneryLoad = parseGate ? parseGate.then(loadScenery) : loadScenery();
 
   // `?colliders=1`: draw the physics surfaces (by type) and barriers over the scan, to check them against it
   const showColliders = new URLSearchParams(window.location.search).get("colliders") === "1";
   /** Each source material's decal clones, by polygon offset and decal flag: meshes that share a material share them */
   const decalClones = new WeakMap<THREE.Material, Map<string, THREE.Material>>();
-  assetProgress.begin("track");
+  type ProgressNote = { loaded: number; total: number; lengthComputable?: boolean };
+  // Early bytes: the track's task begins once the gate opens (so the watchdog's stall clock starts with it), and shows
+  // at once what came in before
+  let taskBegun = !parseGate;
+  let earlyNote: ProgressNote | null = null;
+  if (parseGate) {
+    void parseGate.then(() => {
+      if (!current()) return;
+      taskBegun = true;
+      assetProgress.begin("track");
+      if (earlyNote) assetProgress.progress("track", earlyNote);
+    });
+  } else assetProgress.begin("track");
   // A superseded download keeps running: its bytes must not move the newer load's progress bar
-  const onProgress = (event: { loaded: number; total: number; lengthComputable?: boolean }) => {
-    if (current()) assetProgress.progress("track", event);
+  const onProgress = (event: ProgressNote) => {
+    if (!current()) return;
+    if (taskBegun) assetProgress.progress("track", event);
+    else earlyNote = { loaded: event.loaded, total: event.total, lengthComputable: event.lengthComputable };
   };
   // Circuit scans are meshopt-compressed (scripts/tracks/compress-track-glb.mjs)
   const ownUrl = url;
-  const loadGlb = (file: string) =>
-    createGltfLoader()
-      .loadAsync(withBasePath(file), onProgress)
+  const loadGlb = (file: string) => {
+    if (!parseGate) {
+      return createGltfLoader()
+        .loadAsync(withBasePath(file), onProgress)
+        .then((gltf) => gltf.scene);
+    }
+    // Early: the file at once at low priority, beneath the car's; parsed (main-thread work) once the gate opens. The
+    // loader is made then too, so it takes the KTX2 loader as a load made at that point would
+    const full = withBasePath(file);
+    const bytes = new THREE.FileLoader().setResponseType("arraybuffer").setPriority("low").loadAsync(full, onProgress);
+    return Promise.all([bytes, parseGate])
+      .then(([data]) => createGltfLoader().parseAsync(data as ArrayBuffer, THREE.LoaderUtils.extractUrlBase(full)))
       .then((gltf) => gltf.scene);
+  };
   // A model rebuilt since the track data went up (model-builds.ts); the track data's own if it can't load
   const rebuiltUrl = modelBuildUrl(url);
   const loadOwnGlb = () =>
@@ -362,7 +399,9 @@ function loadTrackGlb(
   const transcoded = <T>(load: Promise<T>) => (ktx2 ? Promise.all([load, ktx2Ready()]).then(([result]) => result) : load);
   // A layout of a venue with a shared model loads that pair (the same scene); its own GLB if the pair can't load
   const loadPair = (files: VenuePair, label: string, fallback: () => Promise<THREE.Group>) => {
-    const pair = loadVenueLayout(withBasePath(files.layoutUrl), withBasePath(files.sharedUrl), onProgress);
+    // A venue's pair loads and parses in one: early, it waits for the gate whole, as the deferred load did
+    const loadBoth = () => loadVenueLayout(withBasePath(files.layoutUrl), withBasePath(files.sharedUrl), onProgress);
+    const pair = parseGate ? parseGate.then(loadBoth) : loadBoth();
     return (files === split?.ktx2 ? transcoded(pair) : pair).catch((err) => {
       if (!current()) throw new SupersededLoad();
       console.warn("%s not available, falling back:", label, err);
@@ -601,8 +640,36 @@ function loadTrackGlb(
     .catch((err) => {
       if (err instanceof SupersededLoad || !current()) return;
       console.warn("Using fallback procedural track geometry:", err);
-      assetProgress.fail("track");
+      // Early bytes that failed before the gate: the track's task fails once it would have begun
+      if (parseGate) void parseGate.then(() => current() && assetProgress.fail("track"));
+      else assetProgress.fail("track");
     });
+}
+
+/**
+ * Whether a deferred circuit's bytes may come in while the car loads, with only their parsing deferred: where the
+ * browser takes a fetch's priority hint, so a "low" download yields to the car's ("auto"), and not on a phone-class
+ * device or an Xbox, whose memory would then hold the circuit's file beside the car's as that is parsed. Elsewhere the
+ * whole load waits, as before, so the car's GLB gets the bandwidth first.
+ */
+function earlyModelBytes(): boolean {
+  if (typeof window === "undefined" || typeof Request === "undefined") return false;
+  if (mobileClassGpu() || isXboxBrowser()) return false;
+  // `?earlycircuit=0`: the whole load waits, to compare the two orders (docs/PERFORMANCE.md, URL parameters)
+  if (new URLSearchParams(window.location.search).get("earlycircuit") === "0") return false;
+  // A browser that knows the hint reads it from the request's options
+  let read = false;
+  try {
+    new Request("data:,", {
+      get priority() {
+        read = true;
+        return "low";
+      },
+    } as RequestInit);
+  } catch {
+    return false;
+  }
+  return read;
 }
 
 function createAsphaltTexture(): THREE.CanvasTexture {
@@ -1677,14 +1744,17 @@ export function buildCircuitScene(
     applySemaphoreMaterials(redCount);
   };
 
-  // Asynchronously load the circuit's own model (browser only), optionally deferred until the car GLB settles
+  // Asynchronously load the circuit's own model (browser only), optionally deferred until the car GLB settles. Deferred
+  // where a fetch's priority is honoured (earlyModelBytes), its bytes come in at once at low priority and only the rest
+  // of the load (parsing, the track's task) waits for startModelLoad
   let circuitDisposed = false;
   let resolveTrackRoot: (root: THREE.Object3D) => void = () => {};
   const trackRoot = new Promise<THREE.Object3D>((resolve) => (resolveTrackRoot = resolve));
   let modelLoadStarted = false;
-  const startModelLoad = () => {
-    if (modelLoadStarted || circuitDisposed) return;
-    modelLoadStarted = true;
+  const modelBytesEarly = Boolean(options?.deferModel && track.meshUrl && earlyModelBytes());
+  let openParseGate = () => {};
+  const parseGate = modelBytesEarly ? new Promise<void>((resolve) => (openParseGate = resolve)) : undefined;
+  const loadModel = () =>
     loadTrackGlb(
       track.meshUrl,
       glbGroup,
@@ -1710,10 +1780,17 @@ export function buildCircuitScene(
       samples.map((p) => ({ x: p.position.x, z: p.position.z, reach: p.width / 2 + 15 })),
       track.noShadowMeshes ?? [],
       track.noShadowMaterials ?? [],
-      () => circuitDisposed
+      () => circuitDisposed,
+      parseGate
     );
+  const startModelLoad = () => {
+    if (modelLoadStarted || circuitDisposed) return;
+    modelLoadStarted = true;
+    if (parseGate) openParseGate();
+    else loadModel();
   };
-  if (!options?.deferModel) startModelLoad();
+  if (parseGate) loadModel();
+  else if (!options?.deferModel) startModelLoad();
 
   const dispose = () => {
     if (circuitDisposed) return;
@@ -1738,6 +1815,7 @@ export function buildCircuitScene(
     updateDynamicRacingLine,
     setStartLights,
     startModelLoad,
+    modelBytesEarly,
     trackRoot,
     dispose,
   };
