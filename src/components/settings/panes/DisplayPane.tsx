@@ -133,7 +133,7 @@ export function GraphicsTab() {
         <Badge tone="warn" size="sm">
           {tx("experimental")}
         </Badge>
-        <Button size="sm" variant="secondary" disabled={vrOff !== null || env.vrActive} onClick={() => env.onEnterVr?.()}>
+        <Button size="sm" variant="secondary" disabledReason={vrOff ?? undefined} disabled={env.vrActive} onClick={() => env.onEnterVr?.()}>
           {env.vrActive ? tx("inVr") : tx("enterVr")}
         </Button>
       </SettingRow>
@@ -248,7 +248,12 @@ export function CameraTab() {
           disabled={!env.onOpenSeatPanel}
           disabledReason={tx("adjustSeatOff", { key: cameraKey, button: cameraButton })}
         >
-          <Button size="sm" variant="secondary" disabled={!env.onOpenSeatPanel} onClick={() => env.onOpenSeatPanel?.()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabledReason={env.onOpenSeatPanel ? undefined : tx("adjustSeatOff", { key: cameraKey, button: cameraButton })}
+            onClick={() => env.onOpenSeatPanel?.()}
+          >
             {tx("adjust")}
           </Button>
         </SettingRow>
@@ -257,7 +262,7 @@ export function CameraTab() {
           disabled={!nudged}
           disabledReason={tx("resetSeatsOff")}
         >
-          <Button size="sm" variant="danger" disabled={!nudged} onClick={() => setAsking(true)}>
+          <Button size="sm" variant="danger" disabledReason={nudged ? undefined : tx("resetSeatsOff")} onClick={() => setAsking(true)}>
             {tx("resetSeatsButton")}
           </Button>
         </SettingRow>
@@ -330,7 +335,7 @@ export function ScreensTab() {
       >
         <div className="flex flex-col gap-3 px-1 pt-1">
           <ScreensDiagram screens={screens} aspect={aspect} label={tx("diagramLabel")} />
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-lc-slate tabular-nums">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-lc-ui-sm text-lc-slate tabular-nums">
             <li>{tx("picture", { width: cm(rig.w), height: cm(rig.h) })}</li>
             <li>{tx("trueFov", { degrees: trueFovDeg.toFixed(1) })}</li>
             {total !== null ? <li>{tx("total", { degrees: Math.round(total) })}</li> : null}

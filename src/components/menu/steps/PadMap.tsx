@@ -21,8 +21,9 @@ import { cx } from "@/components/ui/styles";
 import { PAD_BUTTON_NAMES as NAMES, type PadFamily } from "../input-mode";
 import type { PadState } from "../useMenuNav";
 
-/** Standard-mapping buttons 0..11 as the glyphs name them */
-const GLYPH: readonly PadButtonName[] = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "l3", "r3"];
+/** Standard-mapping buttons 0..11 as the glyphs name them (the setup's one copy: the controller card reads it too) */
+export const PAD_GLYPHS: readonly PadButtonName[] = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "l3", "r3"];
+const GLYPH = PAD_GLYPHS;
 
 type Row = {
   key: string;
