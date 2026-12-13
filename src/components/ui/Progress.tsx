@@ -23,8 +23,10 @@ const CREEP_MAX = 0.08;
 export interface ProgressBarProps {
   /** 0..1, or `"indeterminate"` while there is no measure yet */
   value: number | "indeterminate";
-  /** What is under way, for screen readers ("Downloading Spa-Francorchamps") */
-  label: string;
+  /** What is under way, for screen readers ("Downloading Spa-Francorchamps"); or name it by `labelledBy` */
+  label?: string;
+  /** The id of an element whose words name it (a toast's title), in place of `label` */
+  labelledBy?: string;
   /** The fill's colour by meaning (default `neutral`, fog); `info` for a download, `good` once it is done */
   tone?: Tone;
   /** `md` the 8 px groove (Meter's), `sm` 4 px inside a toast */
@@ -51,27 +53,36 @@ function drawnBar(fill: HTMLElement): number | null {
 }
 
 /**
+ * The run toward a new value: from where the fill is drawn now, to the value (never back), then creeping on toward a
+ * ceiling worked out from the value itself, so a stream of updates never carries the drawing ahead of the work
+ */
+export function progressRun(drawn: number, value: number, creep: boolean): { from: number; to: number; creep: number } {
+  const to = Math.max(drawn, value);
+  const ceiling = value >= 1 || !creep ? value : Math.min(1, value + Math.min(CREEP_MAX, (1 - value) * CREEP_SHARE));
+  return { from: drawn, to, creep: Math.max(to, ceiling) };
+}
+
+/**
  * A progress bar: an 8 px (or 4 px) groove, the fill in its tone with a lit leading edge, right to left mirrored.
  * Indeterminate, a short band sweeps across it (a still, dimmed fill under reduced motion).
  */
-export function ProgressBar({ value, label, tone = "neutral", size = "md", valueText, creep = true, className }: ProgressBarProps) {
+export function ProgressBar({ value, label, labelledBy, tone = "neutral", size = "md", valueText, creep = true, className }: ProgressBarProps) {
   const indeterminate = value === "indeterminate";
   const v = indeterminate ? 0 : clamp01(value);
   const fillRef = useRef<HTMLSpanElement>(null);
   // What the fill runs: from where it was drawn, to the value (never back), then on to the creep point
   const [run, setRun] = useState<{ from: number; to: number; creep: number; name: "a" | "b" | null }>({ from: v, to: v, creep: v, name: null });
-  const first = useRef(true);
+  // The inputs the last run was made for: a mount, or an effect run twice (strict mode), is no new value
+  const ranFor = useRef({ v, indeterminate, creep });
   useLayoutEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    const was = ranFor.current;
+    if (was.v === v && was.indeterminate === indeterminate && was.creep === creep) return;
+    ranFor.current = { v, indeterminate, creep };
     if (indeterminate) return;
     const fill = fillRef.current;
-    const now = fill ? (drawnBar(fill) ?? run.to) : run.to;
-    const to = Math.max(now, v);
-    const ahead = to >= 1 || !creep ? to : Math.min(1, to + Math.min(CREEP_MAX, (1 - to) * CREEP_SHARE));
-    setRun((r) => ({ from: now, to, creep: ahead, name: r.name === "a" ? "b" : "a" }));
+    const drawn = fill ? (drawnBar(fill) ?? run.to) : run.to;
+    const next = progressRun(drawn, v, creep);
+    setRun((r) => ({ ...next, name: r.name === "a" ? "b" : "a" }));
     // Only a new value restarts the run; `run` is read as it stood
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, indeterminate, creep]);
@@ -79,7 +90,8 @@ export function ProgressBar({ value, label, tone = "neutral", size = "md", value
   return (
     <span
       role="progressbar"
-      aria-label={label}
+      aria-label={labelledBy ? undefined : label || undefined}
+      aria-labelledby={labelledBy}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : pct}
@@ -180,7 +192,9 @@ export function RingArcs({ plan, rightRef, leftRef }: RingArcsProps) {
 
 export interface ProgressRingProps {
   value: number | "indeterminate";
-  label: string;
+  /** What is under way, for screen readers; or name it by `labelledBy` */
+  label?: string;
+  labelledBy?: string;
   tone?: Tone;
   size?: keyof typeof RING_SIZE;
   valueText?: string;
@@ -194,18 +208,18 @@ const RING_MS = 300;
  * A progress ring: a faint track and an arc that turns clockwise from the top. Indeterminate, a quarter arc spins (a
  * still quarter under reduced motion). Read out as a progress bar.
  */
-export function ProgressRing({ value, label, tone = "neutral", size = "md", valueText, className }: ProgressRingProps) {
+export function ProgressRing({ value, label, labelledBy, tone = "neutral", size = "md", valueText, className }: ProgressRingProps) {
   const indeterminate = value === "indeterminate";
   const v = indeterminate ? 0 : clamp01(value);
   const rightRef = useRef<HTMLSpanElement>(null);
   const leftRef = useRef<HTMLSpanElement>(null);
   const [plan, setPlan] = useState<RingPlan>(() => planRing(v, v, 0));
-  const first = useRef(true);
+  // The inputs the last turn was planned for: a mount, or an effect run twice (strict mode), is no new value
+  const ranFor = useRef({ v, indeterminate });
   useLayoutEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    const was = ranFor.current;
+    if (was.v === v && was.indeterminate === indeterminate) return;
+    ranFor.current = { v, indeterminate };
     if (indeterminate) return;
     const now = drawnRing(rightRef.current, leftRef.current) ?? 0;
     setPlan(planRing(now, Math.max(now, v), RING_MS));
@@ -215,7 +229,8 @@ export function ProgressRing({ value, label, tone = "neutral", size = "md", valu
   return (
     <span
       role="progressbar"
-      aria-label={label}
+      aria-label={labelledBy ? undefined : label || undefined}
+      aria-labelledby={labelledBy}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : pct}
