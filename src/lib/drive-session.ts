@@ -123,7 +123,7 @@ import { AiOpponentField, aiDriversFor, type AiDriverDef } from "@/lib/sim/ai-op
 import { requiresTwoDryCompounds, resolveRaceRules } from "@/lib/sim/race-rules";
 import { rulesForSetup, startAiRace, type RaceSetup } from "@/lib/sim/race-setup";
 import { raceSetupFor } from "@/lib/sim/session-race-setup";
-import { JumpStartWatch, ReactionWatch, RollingStartSpeedWatch } from "@/lib/sim/race-start";
+import { JumpStartWatch, launchAssisted, ReactionWatch, rollingAutoLimiterMs, RollingStartSpeedWatch } from "@/lib/sim/race-start";
 import { peerWakeEmitters, TrackEnvironment } from "@/lib/sim/track-environment";
 import type { WakeEmitterCar } from "@/lib/sim/aero-wake";
 import { GamepadHaptics } from "@/lib/sim/gamepad-haptics";
@@ -1418,6 +1418,8 @@ export class DriveSession {
     const kbInput = { throttle: 0, brake: 0, clutch: 0, padClutch: 0 };
     /** A manual start: the clutch watched through the lights, and Gear up held as the clutch when none is bound */
     const jumpWatch = new JumpStartWatch();
+    /** The assisted launch's limiter holds the car to a rolling start's formation pace this frame (`rollingAutoLimiterMs`) */
+    let rollingAutoLimiterOn = false;
     const rollingSpeedWatch = new RollingStartSpeedWatch();
     let wasRollingFormation = false;
     /** The reaction to the lights going out, for the HUD */
@@ -8259,12 +8261,22 @@ export class DriveSession {
           !physics.telemetry.pitLane && physics.telemetry.race?.phase === "racing"
             ? physics.telemetry.race.rollingFormation?.paceMs
             : undefined;
+        // An assisted launch holds a rolling start's formation pace by itself, in an AI race and online (race-start.ts
+        // `rollingAutoLimiterMs`); a manual launch leaves it to the driver and the Pit limiter key
+        const rollingAutoMs = coolDown.active
+          ? undefined
+          : rollingAutoLimiterMs({
+              paceMs: rollingPaceMs,
+              assisted: launchAssisted({ autoGearbox: settingsNow.autoGearbox, ownLaunch: settingsNow.race.launch, roomManualStart: mpRace?.start.manualStart }),
+              autopilot: physics.aiAutopilot,
+            });
         const effectiveLimiterMs =
           !coolDown.active && pitStop.limiterOn
             ? rollingPaceMs !== undefined && rollingPaceMs > 0
               ? Math.min(pitStop.limitKmh / 3.6, rollingPaceMs)
               : pitStop.limitKmh / 3.6
-            : undefined;
+            : rollingAutoMs;
+        rollingAutoLimiterOn = rollingAutoMs !== undefined;
         if (!coolDown.active) pitStop.filterInputs(inputs, Math.abs(physics.vxMs), effectiveLimiterMs);
         physics.speedLimiterMs = effectiveLimiterMs;
         // (the worker steps a frozen car no more than the page does)
@@ -8407,13 +8419,15 @@ export class DriveSession {
           // Reflect the driver's actual pit speed limiter on the rolling-start HUD gauge (never forced artificially)
           physics.telemetry.race = {
             ...status,
-            rollingFormation: { ...rfNow, limiterActive: !physics.aiAutopilot && pitStop.limiterOn },
+            rollingFormation: { ...rfNow, limiterActive: !physics.aiAutopilot && (pitStop.limiterOn || rollingAutoLimiterOn) },
           };
         }
         // Automatically release a manually engaged pit limiter when green flag drops on track (not in the pit lane)
-        if (wasRollingFormation && !rfNow && !physics.telemetry.pitLane && pitStop.limiterOn) {
+        // (and the assisted launch's own limiter with it)
+        if (wasRollingFormation && !rfNow && !physics.telemetry.pitLane && (pitStop.limiterOn || rollingAutoLimiterOn)) {
           pitStop.releaseManualLimiter();
           physics.speedLimiterMs = undefined;
+          rollingAutoLimiterOn = false;
         }
         wasRollingFormation = Boolean(rfNow);
         const penaltiesEnabled = !mpRace || mpRace.start.rules?.penalties !== false;

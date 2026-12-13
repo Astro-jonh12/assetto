@@ -414,6 +414,27 @@ export function applySpeedLimiter(
 }
 
 /**
+ * Whether a start is the assisted launch for this player: always with the automatic gearbox, else by the room's
+ * Launch setting where it has one (a scheduled race has none), else by the player's own
+ */
+export function launchAssisted(s: { autoGearbox: boolean; ownLaunch: RaceStartMode; roomManualStart?: boolean }): boolean {
+  if (s.autoGearbox) return true;
+  return !(s.roomManualStart ?? s.ownLaunch === 'manual');
+}
+
+/**
+ * The assisted launch's own limiter through a rolling start's formation (m/s), or undefined: the car is held to the
+ * formation pace (the circuit's pit limit, `rollingStartLimitMs`) without the driver finding the Pit limiter key, and
+ * let go when the formation ends (no pace: the green flag). A manual launch keeps the speed the driver's own, as does
+ * the autopilot's car. Players at a room's rolling start were penalised at once for a limit nothing held them to
+ * (playtest, Dec 2026)
+ */
+export function rollingAutoLimiterMs(s: { paceMs: number | undefined; assisted: boolean; autopilot: boolean }): number | undefined {
+  if (!s.assisted || s.autopilot) return undefined;
+  return s.paceMs !== undefined && Number.isFinite(s.paceMs) && s.paceMs > 0 ? s.paceMs : undefined;
+}
+
+/**
  * Advances a rolling start's countdown state monotonically as P1 approaches Start/Finish:
  *   stageOrder 0: 'formation' (hold formation speed)
  *   stageOrder 1: 'ready'     ("GET READY", ~4.2–3.0 s out)

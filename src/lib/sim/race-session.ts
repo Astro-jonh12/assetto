@@ -823,7 +823,11 @@ export class MultiplayerRace {
     return this.rollingFormation && this.latestFrame?.phase === "racing" ? this.rollingPaceMs : undefined;
   }
 
-  /** Forced speed limiter (m/s): always undefined so the driver controls speed manually or via the pit speed limiter */
+  /**
+   * Forced speed limiter (m/s): always undefined, the race itself forces none. An assisted launch's limiter through the
+   * formation is the page's, by the player's launch (race-start.ts `rollingAutoLimiterMs`); a manual launch has the
+   * Pit limiter key
+   */
   get rollingLimiterMs(): number | undefined {
     return undefined;
   }
