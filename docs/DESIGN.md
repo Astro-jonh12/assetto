@@ -363,11 +363,11 @@ None of these move in this pass; this is how each maps when its screen is next t
 | `SeatPrompt`, `StallPrompt` | Prompt with `hint` (the seat key or pad button), `once`, `driving: true` | Gap: both show while driving today with a button. While quiet the centre holds actions back, so the note shows without its button until the pause, or waits for it |
 | `GpuLostNotice` | Stays a dialog | Nothing works until the player chooses |
 | `BrowserAdviceNotice` | Prompt, `once` per device, with its one button | Gap: it is drawn over the loading screen too; the centre would need `tiers.bottom` above loading |
-| The simulator's GPU toasts (`ToastRegion`) | Already on the stack through `useToasts` | Motion, fold and holds come with no change at the call site. A fourth GPU toast in a burst now waits up to 1.5 s for its place |
+| The simulator's GPU toasts (`ToastRegion`) | Already on the stack through `useToasts` | Motion, fold and holds come with no change at the call site. It has two notices, so the wait for a fourth never applies |
 | The sound-on-first-input hint | Prompt, `priority: "low"`, dismissed by the first input | |
 | The preparing cover | Stays a cover; passes `covered` to the centre | |
 | `mpCarNotice` (multiplayer car swap) | Top toast, caution, `key: "mp-car"` | Drops its hand-written `lc-toast-in` and fixed position |
-| Settings' sticky region | `<NotificationSlot slot="settings">` in place of the map over `toasts` | Today it maps `useToasts(2600)` into standalone `Toast`s: they gain the entrance but no exit and no fold. Its timers now run only while Settings is mounted, as before, and a fourth waits up to 1.5 s |
+| Settings' sticky region | `<NotificationSlot slot="settings">` in place of the map over `toasts` | Today it maps `useToasts(2600)` into standalone `Toast`s: they gain the entrance but no exit and no fold. It dismisses its notice before showing the next, so one shows at a time and the wait for a fourth never applies; its timers run only while Settings is mounted, as before |
 | `TrackGate`'s error and start lines | Top toasts while the gate shows (danger for the error) | Its `BrowserAdviceNotice` placement next to them goes with it |
 
 Other gaps: the game's root has to pass `over` as its screens open and close (see Over a screen), and `padJump` while its menus own the pad. Skins (the HUD's banner styles) have no notification look yet, so a message while driving uses the HUD glass in every layout.
