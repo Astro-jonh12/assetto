@@ -164,5 +164,18 @@
     "tyres": "{title} (tyres)",
     "engineSound": "{title} (engine sound)",
     "sound": "{title} (sound)"
+  },
+  "notifications": {
+    "region": "Notifications",
+    "promptsRegion": "Prompts",
+    "screenRegion": "Messages on this screen",
+    "dismiss": "Dismiss",
+    "notNow": "Not now",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, one {once} other {# times}}"
+  },
+  "hold": {
+    "again": "Press again to confirm",
+    "spoken": "Hold to confirm, or press twice."
   }
 }

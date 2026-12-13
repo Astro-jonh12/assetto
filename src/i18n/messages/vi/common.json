@@ -164,5 +164,18 @@
     "tyres": "{title} (lốp)",
     "engineSound": "{title} (tiếng động cơ)",
     "sound": "{title} (âm thanh)"
+  },
+  "notifications": {
+    "region": "Thông báo",
+    "promptsRegion": "Gợi ý",
+    "screenRegion": "Tin nhắn trên màn hình này",
+    "dismiss": "Đóng",
+    "notNow": "Để sau",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, other {# lần}}"
+  },
+  "hold": {
+    "again": "Nhấn lần nữa để xác nhận",
+    "spoken": "Nhấn giữ để xác nhận, hoặc nhấn hai lần."
   }
 }

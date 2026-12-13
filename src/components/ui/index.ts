@@ -71,3 +71,41 @@ export { useChangedSinceMount } from "./use-changed";
 export { UiSound, type UiSoundProps } from "./sound/UiSound";
 export { useUiSound, useUiSoundSettings, uiSoundListening } from "./sound/useUiSound";
 // ---- end of interface sound ----
+
+// ---- Notifications and prompts (docs/DESIGN.md "Notifications and prompts") ----
+export {
+  notifications,
+  notify,
+  createNotificationStore,
+  defaultDuration,
+  onceSeen,
+  markOnceSeen,
+  clearOnceSeen,
+  TONE_DURATION_MS,
+  type DismissReason,
+  type InputHintSpec,
+  type NotificationAction,
+  type NotificationClock,
+  type NotificationInput,
+  type NotificationItem,
+  type NotificationPriority,
+  type NotificationSlotName,
+  type NotificationSnapshot,
+  type NotificationStore,
+  type NotificationTone,
+  type SlotConfig,
+} from "./notifications";
+export {
+  NotificationCentre,
+  NotificationSlot,
+  NotificationCard,
+  useNotifications,
+  type NotificationCardProps,
+  type NotificationCentreProps,
+  type NotificationOver,
+  type NotificationSlotProps,
+} from "./NotificationCentre";
+export { PromptPill, InputHint, NOTIFICATION_ICON, NOTIFICATION_TONE, type InputHintProps, type PromptPillProps } from "./PromptPill";
+export { HoldToConfirm, type HoldFeedback, type HoldToConfirmProps } from "./HoldToConfirm";
+export { ProgressBar, ProgressRing, type ProgressBarProps, type ProgressRingProps } from "./Progress";
+// ---- end of notifications ----

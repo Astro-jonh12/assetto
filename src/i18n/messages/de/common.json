@@ -164,5 +164,18 @@
     "tyres": "{title} (Reifen)",
     "engineSound": "{title} (Motorsound)",
     "sound": "{title} (Sound)"
+  },
+  "notifications": {
+    "region": "Benachrichtigungen",
+    "promptsRegion": "Hinweise",
+    "screenRegion": "Meldungen auf diesem Bildschirm",
+    "dismiss": "Schließen",
+    "notNow": "Nicht jetzt",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, one {einmal} other {#-mal}}"
+  },
+  "hold": {
+    "again": "Zum Bestätigen noch einmal drücken",
+    "spoken": "Zum Bestätigen gedrückt halten oder zweimal drücken."
   }
 }

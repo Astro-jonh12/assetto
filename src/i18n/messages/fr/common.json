@@ -164,5 +164,18 @@
     "tyres": "{title} (pneus)",
     "engineSound": "{title} (son moteur)",
     "sound": "{title} (son)"
+  },
+  "notifications": {
+    "region": "Notifications",
+    "promptsRegion": "Suggestions",
+    "screenRegion": "Messages de cet écran",
+    "dismiss": "Fermer",
+    "notNow": "Pas maintenant",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, one {# fois} other {# fois}}"
+  },
+  "hold": {
+    "again": "Appuyez à nouveau pour confirmer",
+    "spoken": "Maintenez pour confirmer, ou appuyez deux fois."
   }
 }

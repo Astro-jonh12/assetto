@@ -164,5 +164,18 @@
     "tyres": "{title}（輪胎）",
     "engineSound": "{title}（引擎聲）",
     "sound": "{title}（音效）"
+  },
+  "notifications": {
+    "region": "通知",
+    "promptsRegion": "提示",
+    "screenRegion": "此畫面上的訊息",
+    "dismiss": "關閉",
+    "notNow": "稍後再說",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, other {# 次}}"
+  },
+  "hold": {
+    "again": "再按一次以確認",
+    "spoken": "長按以確認，或按兩次。"
   }
 }

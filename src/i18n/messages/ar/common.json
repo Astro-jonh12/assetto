@@ -164,5 +164,18 @@
     "tyres": "{title} (الإطارات)",
     "engineSound": "{title} (صوت المحرك)",
     "sound": "{title} (الصوت)"
+  },
+  "notifications": {
+    "region": "الإشعارات",
+    "promptsRegion": "التلميحات",
+    "screenRegion": "الرسائل في هذه الشاشة",
+    "dismiss": "إغلاق",
+    "notNow": "ليس الآن",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, zero {لا مرة} one {مرة واحدة} two {مرتان} few {# مرات} many {# مرة} other {# مرة}}"
+  },
+  "hold": {
+    "again": "اضغط مرة أخرى للتأكيد",
+    "spoken": "اضغط مطولًا للتأكيد، أو اضغط مرتين."
   }
 }

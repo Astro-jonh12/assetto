@@ -164,5 +164,18 @@
     "tyres": "{title} (타이어)",
     "engineSound": "{title} (엔진 사운드)",
     "sound": "{title} (사운드)"
+  },
+  "notifications": {
+    "region": "알림",
+    "promptsRegion": "안내",
+    "screenRegion": "이 화면의 메시지",
+    "dismiss": "닫기",
+    "notNow": "나중에",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, other {#회}}"
+  },
+  "hold": {
+    "again": "확인하려면 한 번 더 누르세요",
+    "spoken": "길게 눌러 확인하거나 두 번 누르세요."
   }
 }

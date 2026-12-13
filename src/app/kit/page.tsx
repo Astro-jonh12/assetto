@@ -5,6 +5,7 @@ import { UiSound } from "@/components/ui/sound/UiSound";
 import { CoreSection } from "./sections/CoreSection";
 import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
+import { NotificationsSection } from "./sections/NotificationsSection";
 import { PolishSection } from "./sections/PolishSection";
 import { ShapesSection } from "./sections/ShapesSection";
 import { SoundSection } from "./sections/SoundSection";
@@ -22,6 +23,7 @@ const SECTIONS = [
   { id: "sound", label: "Sound" },
   { id: "controls", label: "Controls" },
   { id: "layers", label: "Motion and layers" },
+  { id: "notifications", label: "Notifications" },
   { id: "symbols", label: "Symbols and badges" },
   { id: "logo", label: "Logo" },
   { id: "tokens", label: "Tokens" },
@@ -66,6 +68,9 @@ export default function KitPage() {
         </section>
         <section id="layers" className="scroll-mt-20">
           <LayersSection />
+        </section>
+        <section id="notifications" className="scroll-mt-20">
+          <NotificationsSection />
         </section>
         <section id="symbols" className="scroll-mt-20">
           <SymbolsSection />
