@@ -96,7 +96,7 @@ import {
   resolveLiveTunerPresetPatch,
 } from "@/lib/sim/live-tuner-presets";
 import { revRangeFor, SHIFT_BEEP_BELOW_LIMITER_RPM } from "@/lib/sim/rev-range";
-import { WING_MIRROR_FAR_M, WING_MIRROR_HALF_FAR_M, WingMirrors } from "@/lib/render/wing-mirrors";
+import { PlainMirrorGlass, WING_MIRROR_FAR_M, WING_MIRROR_HALF_FAR_M, WingMirrors } from "@/lib/render/wing-mirrors";
 import { portedMirrorMeshes } from "@/lib/render/mirror-reflection";
 import { VIRTUAL_MIRROR_FAR_M, VIRTUAL_MIRROR_HALF_FAR_M, VirtualMirror } from "@/lib/render/virtual-mirror";
 import { virtualMirrorWanted } from "@/lib/render/virtual-mirror-auto";
@@ -2659,6 +2659,8 @@ export class DriveSession {
     let virtualMirrorShown = false;
     // Live wing mirrors (created once a car's GLB attaches) and the mirror cadence clock (used by applyGraphics)
     let wingMirrors: WingMirrors | null = null;
+    /** The authored mirror glass of a ported car that gets no live mirrors (none marked in its GLB): darkened while Car mirrors is off */
+    let plainMirrors: PlainMirrorGlass | null = null;
     const mirrorClock = new MirrorClock(prepared ? true : MIRROR_EVERY_FRAME_BELOW_42FPS);
 
     // Three screens (Settings > Display > Screens): each screen draws its own view (TripleViewRig), turned and framed
@@ -3419,6 +3421,8 @@ export class DriveSession {
       wheelDisplay = null;
       wingMirrors?.dispose();
       wingMirrors = null;
+      plainMirrors?.dispose();
+      plainMirrors = null;
       lc26ExtrasFor = null;
       portedMirrorsFor = null;
       gt3Dash?.dispose();
@@ -9530,7 +9534,15 @@ export class DriveSession {
               wingMirrors.dispose();
               wingMirrors = null;
             }
+            plainMirrors?.dispose();
+            plainMirrors = null;
             const glass = portedMirrorMeshes(portedBody);
+            // No mirrors marked in this GLB and none built another way (the GT3's patches): its authored mirror finish
+            // shows as it is, so it gets the off glass too while Car mirrors is off
+            if (!glass.length && !wingMirrors) {
+              const plain = new PlainMirrorGlass(portedBody);
+              if (plain.found) plainMirrors = plain;
+            }
             if (glass.length) {
               wingMirrors?.dispose();
               const extMirrorOverrides = carRig.getExtFx?.()?.getMirrorOverrides();
@@ -10516,6 +10528,9 @@ export class DriveSession {
           !(planNow?.halfMirrors && vmOn && wingMirrors?.outside && !view.mirrorsInShot) &&
           !podium.playing &&
           (warmupSettled || !prepared);
+        // Switched off by the player, in a view from the seat: the glass is dark, not the polished mirror the outside views
+        // show (which, with no live picture, was a flat bright polygon in front of the driver: wing-mirrors.ts)
+        const mirrorsOffInShot = view.mirrorsInShot && !carMirrorsOn(settingsNow.graphics, inVr);
         // On WebGL when the reflection probe is off (Low) or skipped, step ProbeReach once per frame so mirrors still cull
         if (!prepared && !probeStepped && mirrorReachSwitch.enabled && (vmActive || wingActive)) {
           reflectionProbe.viewReach.step();
@@ -10534,7 +10549,8 @@ export class DriveSession {
         // too, where they are the only rear view
         setPassScope("mirrors");
         try {
-          wingMirrors?.update(mirrorRefresh, wingActive, carRig.chassisGroup);
+          wingMirrors?.update(mirrorRefresh, wingActive, carRig.chassisGroup, mirrorsOffInShot);
+          plainMirrors?.setOff(mirrorsOffInShot);
         } finally {
           setPassScope(null);
         }
@@ -10896,6 +10912,7 @@ export class DriveSession {
       multiplayerSync.onStatusChange = undefined;
       wheelDisplay?.dispose();
       wingMirrors?.dispose();
+      plainMirrors?.dispose();
       gt3Dash?.dispose();
       portedDash?.dispose();
       dropHeadlights(carHeadlights);

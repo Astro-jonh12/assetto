@@ -21,6 +21,7 @@ import {
   withCarMirrors,
   type GraphicsQuality,
 } from "../../src/lib/settings/player-settings";
+import * as wingMirrorsModule from "../../src/lib/render/wing-mirrors";
 import { WingMirrors } from "../../src/lib/render/wing-mirrors";
 
 let failed = 0;
@@ -104,7 +105,67 @@ check("... on the live glass", glassShown() === 0);
 mirrors.update(true, false, body);
 mirrors.update(true, false, body);
 check("switched off mid-drive: no more renders, plain glass again (not a frozen picture)", fake.renders() === afterOn && glassShown() === 2);
+
+// ---- Mirrors switched off by the setting, in a view that shows them: dark "off" glass, not the polished glass (playtest:
+// on Low the mirrors were flat bright polygons, the silver glass reflecting the stand-in sky)
+const worn = () => {
+  const out: THREE.Material[] = [];
+  body.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) out.push((o as THREE.Mesh).material as THREE.Material);
+  });
+  return out;
+};
+const updateOff = mirrors.update.bind(mirrors) as (refresh: boolean, enabled: boolean, chassis: THREE.Object3D, off?: boolean) => void;
+updateOff(true, false, body, true);
+const offNow = worn();
+const off = offNow[0] as THREE.MeshStandardMaterial;
+check("off by the setting: neither mirror wears the polished glass", glassShown() === 0);
+check("... both wear one shared material", offNow.length === 2 && offNow[0] === offNow[1]);
+const lum = off.color ? 0.2126 * off.color.r + 0.7152 * off.color.g + 0.0722 * off.color.b : 1;
+check("... dark, not a metal mirror, slightly glossy", lum < 0.03 && off.metalness === 0 && off.roughness >= 0.15 && off.roughness <= 0.5, `luminance ${lum.toFixed(3)}, metalness ${off.metalness}, roughness ${off.roughness}`);
+check("... and no rear view is rendered for it", fake.renders() === afterOn);
+updateOff(true, false, body, false);
+check("out of shot again (a chase view): the polished glass is back", glassShown() === 2);
+updateOff(true, false, body, true);
+updateOff(true, true, body, false);
+check("switched on from off: the live glass", glassShown() === 0 && !worn().includes(off) && fake.renders() === afterOn + 1);
+updateOff(true, false, body, true);
+const unlive = mirrors.showLiveForWarmUp();
+unlive();
+check("the warm-up's live frame hands the off glass back", worn().every((m) => m === off));
+let offDisposed = false;
+off.addEventListener("dispose", () => void (offDisposed = true));
 mirrors.dispose();
+check("disposed with the mirrors: the car's own glass is back and the off material is freed", glassShown() === 2 && offDisposed);
+
+// ---- A car that gets no live mirrors at all (a ported car with no mirror meshes): its authored mirror finish is
+// darkened the same way while the setting is off, and only that finish
+const PlainMirrorGlass = (wingMirrorsModule as { PlainMirrorGlass?: typeof import("../../src/lib/render/wing-mirrors").PlainMirrorGlass }).PlainMirrorGlass;
+check("a car with no live mirrors has its own switch (PlainMirrorGlass)", typeof PlainMirrorGlass === "function");
+if (PlainMirrorGlass) {
+  const car = new THREE.Group();
+  const chrome = new THREE.MeshStandardMaterial({ name: "EXT_Mirror", metalness: 1, roughness: 0.03, color: 0xcccccc });
+  const housing = new THREE.MeshStandardMaterial({ name: "mirror_housing", metalness: 0.2, roughness: 0.5, color: 0x202020 });
+  const paint = new THREE.MeshStandardMaterial({ name: "Chrome_trim", metalness: 1, roughness: 0.03 });
+  const glassMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), chrome);
+  const housingMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), housing);
+  const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.02, 0.02), paint);
+  car.add(glassMesh, housingMesh, trimMesh);
+  const plain = new PlainMirrorGlass(car);
+  check("it finds the mirror-finish glass", plain.found);
+  plain.setOff(true);
+  const dark = glassMesh.material as THREE.MeshStandardMaterial;
+  check("off: the mirror glass is dark", dark !== chrome && dark.metalness === 0 && dark.color.r < 0.1);
+  check("... the housing and the chrome trim are left alone", housingMesh.material === housing && trimMesh.material === paint);
+  plain.setOff(false);
+  check("on again: the car's own glass", glassMesh.material === chrome);
+  plain.setOff(true);
+  plain.dispose();
+  check("disposed: the car's own glass is back", glassMesh.material === chrome);
+  const none = new PlainMirrorGlass(new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), housing)));
+  check("a car with no such glass: nothing found, nothing to do", !none.found);
+  none.dispose();
+}
 
 // ---- The session and the settings screen
 const root = join(__dirname, "..", "..");
@@ -112,6 +173,8 @@ const session = readFileSync(join(root, "src/lib/drive-session.ts"), "utf8");
 const wingActive = session.slice(session.indexOf("const wingActive ="), session.indexOf("const wingActive =") + 200);
 check("the session gates the car mirrors' pass on the switch (headset-aware)", /carMirrorsOn\(settingsNow\.graphics, inVr\)\s*&&/.test(wingActive));
 check("the HUD mirror's auto mode isn't tied to the switch", !/carMirrorsCoverSides:[^,]*carMirrorsOn/.test(session));
+check("the session shows the off glass where the view has the mirrors in shot and the switch is off", /const mirrorsOffInShot = view\.mirrorsInShot && !carMirrorsOn\(settingsNow\.graphics, inVr\);/.test(session) && /wingMirrors\?\.update\(mirrorRefresh, wingActive, carRig\.chassisGroup, mirrorsOffInShot\)/.test(session));
+check("... and on a car with no live mirrors", /plainMirrors\?\.setOff\(mirrorsOffInShot\)/.test(session));
 const pane = readFileSync(join(root, "src/components/settings/panes/DisplayPane.tsx"), "utf8");
 const graphicsRows = pane.slice(pane.indexOf("export function GraphicsTab"), pane.indexOf("first\n", pane.indexOf("export function GraphicsTab")));
 check("the Mirrors row is in Display > Graphics", /\bcarMirrors,/.test(graphicsRows));
