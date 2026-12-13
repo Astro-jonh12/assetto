@@ -64,7 +64,7 @@ import {
   TILT_LINEARITY_MAX,
   TILT_LINEARITY_MIN,
 } from "@/lib/input/touch-input";
-import { KB_STEER_RETURN_S, KB_STEER_RISE_S } from "@/lib/input/keyboard-steer";
+import { KB_STEER_RETURN_S, KB_STEER_RISE_S, KB_STEER_SENSITIVITY_DEFAULT, KB_STEER_SENSITIVITY_MAX, KB_STEER_SENSITIVITY_MIN } from "@/lib/input/keyboard-steer";
 import { FREE_LOOK_RANGE_MAX, FREE_LOOK_RANGE_MIN } from "@/lib/input/free-look";
 import { HELMET_CAM_STRENGTH_MAX, HELMET_CAM_STRENGTH_MIN } from "@/lib/render/head-motion";
 import { GYRO_LOCK_MAX_DEG, GYRO_LOCK_MIN_DEG, GYRO_SENSITIVITY_MAX, GYRO_SENSITIVITY_MIN } from "@/lib/input/gyro-steer";
@@ -335,6 +335,8 @@ export interface KeyboardTuning extends DeviceAssistTuning {
   /** Steering ramp to the speed limit and back to centre (s) */
   steerRiseS: number;
   steerReturnS: number;
+  /** Steering sensitivity: how quickly a held key steers in, × each car's own curve (0.5..1.5, keyboard-steer.ts) */
+  steerSensitivity: number;
   /** Throttle while the half-throttle key is held with throttle (0.2..0.9) */
   halfThrottle: number;
   /** Brake while the half-brake key is held (0.2..0.9) */
@@ -679,6 +681,7 @@ export const DEFAULT_KEYBOARD_TUNING: KeyboardTuning = {
   brakeRiseS: 0.17,
   steerRiseS: KB_STEER_RISE_S,
   steerReturnS: KB_STEER_RETURN_S,
+  steerSensitivity: KB_STEER_SENSITIVITY_DEFAULT,
   halfThrottle: 0.5,
   halfBrake: 0.5,
   exitAssist: true,
@@ -704,6 +707,7 @@ export const KEYBOARD_FEEL_FIELDS = [
   "brakeRiseS",
   "steerRiseS",
   "steerReturnS",
+  "steerSensitivity",
   "halfThrottle",
   "halfBrake",
 ] as const satisfies readonly (keyof KeyboardTuning)[];
@@ -1257,6 +1261,7 @@ function parseKeyboardTuning(v: unknown): KeyboardTuning {
     brakeRiseS: num(v.brakeRiseS, 0, 1, d.brakeRiseS),
     steerRiseS: num(v.steerRiseS, 0.05, 1, d.steerRiseS),
     steerReturnS: num(v.steerReturnS, 0.05, 1, d.steerReturnS),
+    steerSensitivity: num(v.steerSensitivity, KB_STEER_SENSITIVITY_MIN, KB_STEER_SENSITIVITY_MAX, d.steerSensitivity),
     halfThrottle: num(v.halfThrottle, 0.2, 0.9, d.halfThrottle),
     halfBrake: num(v.halfBrake, 0.2, 0.9, d.halfBrake),
     exitAssist: bool(v.exitAssist, d.exitAssist),
