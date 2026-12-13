@@ -141,6 +141,7 @@ import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WID
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
 import { racingLineShown } from "@/lib/render/racing-line-shown";
+import { CURSOR_KEEP_SELECTOR, cursorHidesNow, cursorRestartsOnResume } from "@/lib/input/cursor-hide";
 import { PreRaceShowDirector, type ShowGridRow } from "@/lib/render/pre-race-show";
 import { placeStartOrbit } from "@/lib/render/start-orbit";
 import { StartCameraPlan, type StartCameraShot } from "@/lib/show/start-camera";
@@ -4310,8 +4311,8 @@ export class DriveSession {
     };
     syncUltraParticles();
 
-    // Auto-hide the mouse cursor over the game canvas after 2 s of inactivity while actively driving
-    const CURSOR_HIDE_IDLE_MS = 2000;
+    // Auto-hide the mouse cursor over the game canvas while actively driving: after 2 s at rest, or a moment with a
+    // wheel or a pad driving (input/cursor-hide.ts)
     let cursorHidden = false;
     let cursorLastMoveMs = performance.now();
     let cursorEligibleLast = false;
@@ -7605,10 +7606,12 @@ export class DriveSession {
       } else if (!cursorEligibleLast) {
         cursorEligibleLast = true;
         cursorOverUi = false;
-        cursorLastMoveMs = nowMs;
+        // (a drive resumed from the wheel or a pad: the mouse's own last move counts, so no cursor comes back with it)
+        if (cursorRestartsOnResume(device.source)) cursorLastMoveMs = nowMs;
         setCursorHidden(false);
-      } else if (!cursorHidden && !cursorOverUi && nowMs - cursorLastMoveMs >= CURSOR_HIDE_IDLE_MS) {
-        const modalOpen = document.querySelector('[role="dialog"], [role="menu"], [data-hud-editor]') !== null;
+      } else if (!cursorHidden && cursorHidesNow({ nowMs, lastMoveMs: cursorLastMoveMs, overUi: cursorOverUi, source: device.source })) {
+        // Something modal, an open menu or the HUD editor keeps it; a HUD card that only informs (the lap summary) does not
+        const modalOpen = document.querySelector(CURSOR_KEEP_SELECTOR) !== null;
         if (!modalOpen) setCursorHidden(true);
         else cursorLastMoveMs = nowMs;
       }
