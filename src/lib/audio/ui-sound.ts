@@ -1,13 +1,16 @@
 /**
  * Interface sound: short cues the menus make as the player moves, confirms, goes back, switches a tab or opens a panel
- * (docs/DESIGN.md §12). Synthesised on the spot with Web Audio, from the recipes below: no audio files, no
- * dependencies. Three sets share one vocabulary of events (Glass, Carbon, Hybrid), each a table of data.
+ * (docs/DESIGN.md §12). Synthesised on the spot with Web Audio, from the data below: no audio files, no dependencies.
  *
- *   voice: oscillators (sine / triangle, light FM, a partial or two) and short filtered noise, each on its own
- *          click-free envelope → the voice's level → a slight pan ┬→ high shelf → low-pass → limiter → interface level
- *                                                                 └→ a small room (three short feedback delays) ┘
+ * Each set is an instrument played in a room, not a set of beeps. A note is built from layers:
+ *   (a) a soft body (sine or triangle) with a slightly detuned twin on the other side for width and warmth,
+ *   (b) a top that decays fast: glassy inharmonic partials, a tine's FM bark, or a bar's modes,
+ *   (c) a breath of band-passed noise on the attack, and for the felted sets a low thock,
+ * and how hard it is struck (velocity) sets both its level and its brightness. Each set keeps to one chord palette
+ * (Showroom E maj9, Lounge D maj9, Paddock G 6/9), so any run of cues makes harmony, and a value walks that palette.
  *
- * Every pitched part sits on one scale (D major pentatonic), so cues that follow each other stay consonant.
+ *   notes ┬→ dry bus → gentle saturation ─┬→ DC high-pass → Warmth low-pass → limiter → interface level → out
+ *         └→ room send → pre-delay → convolution room (a generated impulse) → high-cut → Space level ┘
  *
  * Costs nothing until asked: no context and no node exist before the first sound is wanted, and with the sound off
  * nothing is ever made. The context is created only after the page has had a user gesture (the autoplay rules), is
@@ -15,7 +18,8 @@
  * voice stops and disconnects itself when it ends. A cue the browser does not let sound yet is dropped, never queued
  * (bar one held for a context that is starting: it sounds if the start takes under DEFER_MAX_MS). Nothing here throws.
  *
- * The same synthesis renders into an OfflineAudioContext (renderUiSound), which is how the sets are measured.
+ * The same synthesis, with the same round robin, repeat dip and tail ducking, renders into an OfflineAudioContext
+ * (renderUiSound, renderUiSequence), which is how the sets are measured.
  */
 import { SETTINGS_STORAGE_KEY } from "../settings/interface-settings";
 
@@ -50,65 +54,78 @@ export const UI_SOUND_WHEN: Record<UiSoundEvent, string> = {
   toggleOn: "A switch or check box turns on",
   toggleOff: "A switch or check box turns off",
   tab: "Another tab or category is chosen (LB / RB, Q / E, a click)",
-  tick: "A slider or stepper moves a notch; its pitch follows the value",
+  tick: "A slider or stepper moves a notch; its note follows the value up the set's chord",
   open: "A dialog or panel opens",
   close: "A dialog or panel closes",
   notify: "A toast appears",
   start: "The screen's main action: Drive, Start race",
-  holdProgress: "A hold-to-confirm press fills a step; its pitch rises",
+  holdProgress: "A hold-to-confirm press fills a step; its note rises",
   holdDone: "A hold-to-confirm press completes",
 };
 
-// ---- The scale -----------------------------------------------------------------------------------------------------
+// ---- Pitch -----------------------------------------------------------------------------------------------------------
 
 /** Every note is given in semitones from D4 */
 const ROOT_HZ = 293.6648;
-/** D major pentatonic: D E F# A B */
-const SCALE = [0, 2, 4, 7, 9] as const;
-
 export const noteHz = (semitones: number): number => ROOT_HZ * 2 ** (semitones / 12);
 
-/** The scale's notes from `from` to `to` (semitones from D4), in order */
-export function scaleNotes(from: number, to: number): number[] {
-  const out: number[] = [];
-  for (let octave = Math.floor(from / 12) - 1; octave <= Math.ceil(to / 12) + 1; octave++) {
-    for (const s of SCALE) {
-      const n = octave * 12 + s;
-      if (n >= from && n <= to) out.push(n);
-    }
-  }
-  return out;
-}
-
-/** The note a value 0..1 lands on, walking the scale from `from` to `to`: a slider dragged plays a scale */
-export function followNote(value: number, from: number, to: number): number {
-  const notes = scaleNotes(from, to);
-  if (!notes.length) return from;
+/** The note a value 0..1 lands on along a walk of notes (a slider dragged plays a run up the chord) */
+export function walkNote(value: number, walk: readonly number[]): number {
+  if (!walk.length) return 0;
   const v = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
-  return notes[Math.round(v * (notes.length - 1))];
+  return walk[Math.round(v * (walk.length - 1))];
 }
 
-// ---- Recipes (data) ------------------------------------------------------------------------------------------------
+// ---- Instruments and recipes (data) --------------------------------------------------------------------------------
 
+/** How a set's notes are made. Times in s, levels linear, at full velocity */
+export interface Instrument {
+  /** (a) The body. Its fall to -60 dB is `t60` at A4, longer for lower notes: t60 × (440 / pitch) ^ slope */
+  body: { wave: "sine" | "triangle"; gain: number; attack: number; t60: number; slope: number };
+  /** A twin of the body `cents` off, on the other side of the stereo field: warmth and width */
+  chorus?: { cents: number; gain: number; width: number };
+  /** (b) FM on the body: a tine's bark. Depth `index` × pitch, falling to a twentieth over `decay` */
+  fm?: { ratio: number; index: number; decay: number };
+  /** (b) Partials over the pitch, inharmonic for glass or a bar; their own fall */
+  partials?: readonly { ratio: number; gain: number; t60: number }[];
+  /** (c) Breath: band-passed noise on the attack, centred on `ratio` × the pitch (kept within 500 Hz to 6 kHz) */
+  breath?: { gain: number; ratio: number; q: number; attack: number; t60: number };
+  /** (c) Felt: a low-passed noise thock under the strike */
+  felt?: { gain: number; hz: number; t60: number };
+  /** A slow tremolo on notes that ring at least `minT60` */
+  tremolo?: { hz: number; depth: number; minT60: number };
+  /** How much a soft note darkens: the top and breath scale by velocity ^ bright */
+  bright: number;
+}
+
+/** A note of the set's instrument */
+export interface Note {
+  /** Semitones from D4; in a recipe that follows a value, from the value's note */
+  n: number;
+  /** s after the sound's start (humanising adds a few ms to all but the first) */
+  at?: number;
+  /** 0..1, how hard it is struck (default 0.6) */
+  vel?: number;
+  /** A slower rise for a swell, s */
+  attack?: number;
+  /** Its own fall to -60 dB, s (default the instrument's for its pitch) */
+  t60?: number;
+  /** -1..1 in the stereo field (default spread by the recipe's width) */
+  pan?: number;
+}
+
+/** A raw layer, for what is not a note: a swell of air, a thud */
 export interface ToneLayer {
   kind: "tone";
-  /** Semitones from the sound's base: D4, or for a sound that follows a value, the value's note */
+  /** Semitones from D4 */
   note: number;
-  /** Start, s after the sound's own start */
   at?: number;
   wave?: "sine" | "triangle";
-  /** Peak level, linear */
   gain: number;
-  /** Rise, s (at least 1 ms: click-free) */
   attack: number;
-  /** Time to fall 60 dB after the rise, s */
   t60: number;
   /** A pitch glide: semitones over `time` s */
   glide?: { semis: number; time: number };
-  /** Light FM: a sine at `ratio` × the pitch, its depth `index` × the pitch falling to a twentieth over `decay` s */
-  fm?: { ratio: number; index: number; decay: number };
-  /** Sine partials over the pitch: `ratio`, `gain` relative to the layer, their own fall (default the layer's) */
-  partials?: readonly { ratio: number; gain: number; t60?: number; cents?: number }[];
 }
 
 export interface NoiseLayer {
@@ -120,257 +137,617 @@ export interface NoiseLayer {
   filter: "bandpass" | "lowpass" | "highpass";
   hz: number;
   q: number;
-  /** The filter moves to this over the layer's rise and fall */
+  /** The filter moves to this over the layer's rise and most of its fall */
   sweepTo?: number;
 }
 
 export type SoundLayer = ToneLayer | NoiseLayer;
 
 export interface SoundRecipe {
-  layers: readonly SoundLayer[];
-  /** The sound's level, dB over the layers as written */
+  notes: readonly Note[];
+  layers?: readonly SoundLayer[];
+  /** The sound's level, dB over the notes as written */
   db: number;
-  /** What goes to the small room, 0 to 1 */
+  /** Sent to the room, 0 to 1 (scaled by the Space setting) */
   room: number;
-  /** Per play: pitch (cents either way), level (dB either way), FM depth and noise filter (a fraction either way) */
-  vary?: { cents?: number; db?: number; timbre?: number };
-  /** The pitch follows a value 0..1 along the scale from `from` to `to` (semitones from D4) */
-  follow?: { from: number; to: number };
+  /** The set's instrument changed for this sound (a muted cursor tap, glass on a felted set's confirm) */
+  voice?: Partial<Instrument>;
+  /** Spread of the notes across the stereo field, 0 to 1 */
+  width?: number;
+  /** Humanising per play: later notes up to `ms` late, velocity and pitch (cents) either way */
+  human?: { ms?: number; vel?: number; cents?: number };
+  /** Round robin: each play takes the next (a step up or down the chord, a velocity factor, a few cents) */
+  variants?: readonly { dn?: number; vel?: number; cents?: number }[];
+  /** The notes ride on a value 0..1 along this walk (semitones from D4) */
+  follow?: readonly number[];
 }
 
-export type UiSoundSetId = "glass" | "carbon" | "hybrid";
+export type UiSoundSetId = "showroom" | "lounge" | "paddock";
 
 export interface UiSoundSet {
   label: string;
   /** One line for the picker */
   description: string;
+  /** The chord the set keeps to (for the docs and the kit) */
+  palette: string;
+  instrument: Instrument;
   sounds: Record<UiSoundEvent, SoundRecipe>;
 }
 
 /*
- * Notes, in semitones from D4: F#2 -20, A2 -17, D3 -12, D4 0, A4 7, D5 12, E5 14, A5 19, D6 24, E6 26, F#6 28, A6 31,
- * D7 36. `db` places each cue on a ladder, measured as peak and as energy over 400 ms through the chain at full level
- * (the scratch harness renders every cue offline): move < tick < toggle < confirm and back < start, with a set's cues
- * matched in energy to the same cue of the other set so switching sets keeps the balance.
+ * Notes in semitones from D4: E3 -10, G3 -7, A3 -5, B3 -3, D4 0, E4 2, F#4 4, G4 5, G#4 6, A4 7, B4 9, C#5 11, D5 12,
+ * D#5 13, E5 14, F#5 16, G#5 18, A5 19, B5 21. `db` places each cue on the ladder, judged by K-weighted loudness of the
+ * render through the chain at full level with Space and Warmth at their defaults (the scratch harness): move under tick,
+ * under the switches, under confirm and back, under start.
  */
 
-const GLASS: Record<UiSoundEvent, SoundRecipe> = {
+// Showroom: E maj9 (E G# B D# F#). Soft glass over a warm body, breath on the attack, a deep room
+const SHOWROOM_WALK = [2, 4, 6, 9, 13, 14, 16, 18, 21] as const;
+const SHOWROOM_GLASS: Instrument = {
+  body: { wave: "sine", gain: 1, attack: 0.006, t60: 0.9, slope: 0.5 },
+  chorus: { cents: 6, gain: 0.32, width: 0.5 },
+  fm: { ratio: 1, index: 0.3, decay: 0.03 },
+  partials: [
+    { ratio: 2.76, gain: 0.45, t60: 0.35 },
+    { ratio: 5.4, gain: 0.2, t60: 0.15 },
+    { ratio: 8.93, gain: 0.08, t60: 0.06 },
+  ],
+  breath: { gain: 0.5, ratio: 3, q: 1.1, attack: 0.005, t60: 0.07 },
+  felt: { gain: 0.5, hz: 600, t60: 0.025 },
+  bright: 1.2,
+};
+
+const SHOWROOM: Record<UiSoundEvent, SoundRecipe> = {
   move: {
-    layers: [
-      { kind: "tone", note: 24, gain: 1, attack: 0.0015, t60: 0.06, fm: { ratio: 3, index: 0.55, decay: 0.012 }, partials: [{ ratio: 2, gain: 0.16, t60: 0.03, cents: 3 }] },
-    ],
-    db: -23.2,
+    notes: [{ n: 9, vel: 0.32, t60: 0.18 }],
+    voice: {
+      partials: [
+        { ratio: 2.76, gain: 0.25, t60: 0.07 },
+        { ratio: 5.4, gain: 0.08, t60: 0.035 },
+      ],
+      breath: { gain: 1.3, ratio: 4, q: 0.9, attack: 0.004, t60: 0.06 },
+      felt: { gain: 2, hz: 700, t60: 0.018 },
+      chorus: { cents: 5, gain: 0.2, width: 0.3 },
+    },
+    variants: [{}, { vel: 0.85, cents: -4 }, { dn: -3, vel: 0.95 }, { vel: 1.1, cents: 3 }],
+    human: { vel: 0.05, cents: 3 },
+    db: -18.9,
     room: 0.1,
-    vary: { cents: 9, db: 0.8, timbre: 0.25 },
   },
   tick: {
-    layers: [{ kind: "tone", note: 0, gain: 1, attack: 0.0015, t60: 0.05, fm: { ratio: 2, index: 0.4, decay: 0.008 }, partials: [{ ratio: 3, gain: 0.07, t60: 0.02 }] }],
-    db: -20.3,
-    room: 0.1,
-    vary: { cents: 3, db: 0.4, timbre: 0.1 },
-    follow: { from: 12, to: 36 },
+    notes: [{ n: 0, vel: 0.38, t60: 0.26 }],
+    follow: SHOWROOM_WALK,
+    voice: { breath: { gain: 0.8, ratio: 4, q: 1, attack: 0.004, t60: 0.05 } },
+    human: { vel: 0.04, cents: 2 },
+    db: -18.9,
+    room: 0.14,
   },
   confirm: {
-    layers: [
-      { kind: "tone", note: 12, gain: 0.8, attack: 0.002, t60: 0.1, fm: { ratio: 2, index: 0.9, decay: 0.03 }, partials: [{ ratio: 2, gain: 0.25, t60: 0.06, cents: 4 }] },
-      { kind: "tone", note: 19, at: 0.042, gain: 1, attack: 0.002, t60: 0.15, fm: { ratio: 2, index: 1, decay: 0.04 }, partials: [{ ratio: 2, gain: 0.28, t60: 0.1, cents: -4 }, { ratio: 3, gain: 0.07, t60: 0.05 }] },
+    notes: [
+      { n: 6, vel: 0.5, t60: 0.7 },
+      { n: 9, at: 0.06, vel: 0.58, t60: 0.85 },
+      { n: 16, at: 0.075, vel: 0.5, t60: 0.95 },
+      { n: -10, at: 0.06, vel: 0.32, t60: 0.8 },
     ],
-    db: -14.7,
-    room: 0.16,
-    vary: { cents: 3, db: 0.3 },
+    width: 0.5,
+    human: { ms: 8, vel: 0.05, cents: 3 },
+    db: -21.9,
+    room: 0.42,
   },
   back: {
-    layers: [
-      { kind: "tone", note: 14, gain: 0.8, attack: 0.002, t60: 0.08, fm: { ratio: 1, index: 0.6, decay: 0.03 } },
-      { kind: "tone", note: 7, at: 0.04, gain: 1, attack: 0.002, t60: 0.12, fm: { ratio: 1, index: 0.5, decay: 0.04 }, partials: [{ ratio: 2, gain: 0.2, t60: 0.07 }] },
+    notes: [
+      { n: 13, vel: 0.42, t60: 0.55 },
+      { n: 9, at: 0.06, vel: 0.44, t60: 0.65 },
+      { n: 2, at: 0.075, vel: 0.4, t60: 0.75 },
     ],
-    db: -14.6,
-    room: 0.14,
-    vary: { cents: 3, db: 0.3 },
+    width: 0.45,
+    human: { ms: 8, vel: 0.05, cents: 3 },
+    db: -19.9,
+    room: 0.38,
   },
   refuse: {
-    layers: [
-      { kind: "tone", note: -12, gain: 1, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.015 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }, { ratio: 3, gain: 0.15, t60: 0.03 }] },
-      { kind: "noise", gain: 0.5, attack: 0.001, t60: 0.03, filter: "lowpass", hz: 700, q: 0.7 },
-      { kind: "tone", note: -12, at: 0.075, gain: 0.7, attack: 0.002, t60: 0.07, glide: { semis: -5, time: 0.015 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.045 }] },
-      { kind: "noise", at: 0.075, gain: 0.35, attack: 0.001, t60: 0.03, filter: "lowpass", hz: 650, q: 0.7 },
+    notes: [
+      { n: -10, vel: 0.45, t60: 0.14 },
+      { n: -10, at: 0.1, vel: 0.32, t60: 0.12 },
     ],
-    db: -16,
-    room: 0.05,
-    vary: { cents: 4, db: 0.3 },
+    voice: {
+      body: { wave: "triangle", gain: 1, attack: 0.004, t60: 0.2, slope: 0 },
+      partials: [],
+      fm: undefined,
+      chorus: undefined,
+      breath: { gain: 1.2, ratio: 3, q: 0.8, attack: 0.004, t60: 0.06 },
+      felt: { gain: 2.5, hz: 380, t60: 0.05 },
+    },
+    human: { ms: 6, vel: 0.04 },
+    db: -10.8,
+    room: 0.12,
   },
   toggleOn: {
-    layers: [
-      { kind: "tone", note: 19, gain: 0.7, attack: 0.0015, t60: 0.06, fm: { ratio: 2, index: 0.7, decay: 0.01 } },
-      { kind: "tone", note: 24, at: 0.035, gain: 1, attack: 0.0015, t60: 0.08, fm: { ratio: 2, index: 0.8, decay: 0.015 }, partials: [{ ratio: 2, gain: 0.15, t60: 0.04 }] },
+    notes: [
+      { n: 9, vel: 0.42, t60: 0.4 },
+      { n: 16, at: 0.05, vel: 0.46, t60: 0.5 },
     ],
-    db: -16.8,
-    room: 0.1,
-    vary: { cents: 3, db: 0.3 },
+    width: 0.35,
+    human: { ms: 5, vel: 0.04, cents: 3 },
+    db: -20.9,
+    room: 0.28,
   },
   toggleOff: {
-    layers: [
-      { kind: "tone", note: 24, gain: 0.7, attack: 0.0015, t60: 0.05, fm: { ratio: 2, index: 0.7, decay: 0.01 } },
-      { kind: "tone", note: 19, at: 0.035, gain: 0.9, attack: 0.0015, t60: 0.08, fm: { ratio: 2, index: 0.6, decay: 0.012 } },
+    notes: [
+      { n: 16, vel: 0.36, t60: 0.35 },
+      { n: 9, at: 0.05, vel: 0.4, t60: 0.45 },
     ],
-    db: -16.7,
-    room: 0.1,
-    vary: { cents: 3, db: 0.3 },
+    width: 0.35,
+    human: { ms: 5, vel: 0.04, cents: 3 },
+    db: -20,
+    room: 0.26,
   },
   tab: {
-    layers: [
-      { kind: "noise", gain: 0.35, attack: 0.012, t60: 0.07, filter: "bandpass", hz: 2200, q: 1.2, sweepTo: 5000 },
-      { kind: "tone", note: 26, at: 0.01, gain: 1, attack: 0.0015, t60: 0.1, fm: { ratio: 3, index: 0.5, decay: 0.015 }, partials: [{ ratio: 2, gain: 0.12, t60: 0.05 }] },
+    notes: [
+      { n: 4, vel: 0.4, attack: 0.03, t60: 0.6 },
+      { n: 13, at: 0.025, vel: 0.3, attack: 0.04, t60: 0.6 },
     ],
-    db: -18.2,
-    room: 0.12,
-    vary: { cents: 4, db: 0.4, timbre: 0.1 },
+    layers: [{ kind: "noise", gain: 0.5, attack: 0.05, t60: 0.22, filter: "bandpass", hz: 1300, q: 1.1, sweepTo: 3400 }],
+    width: 0.5,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -22.1,
+    room: 0.36,
   },
   open: {
-    layers: [
-      { kind: "noise", gain: 0.5, attack: 0.07, t60: 0.15, filter: "bandpass", hz: 600, q: 0.9, sweepTo: 3600 },
-      { kind: "tone", note: 12, gain: 0.6, attack: 0.02, t60: 0.2, fm: { ratio: 2, index: 0.4, decay: 0.08 } },
-      { kind: "tone", note: 19, at: 0.03, gain: 0.55, attack: 0.02, t60: 0.21, partials: [{ ratio: 2, gain: 0.2, t60: 0.1 }] },
-      { kind: "tone", note: 28, at: 0.07, gain: 0.35, attack: 0.004, t60: 0.17, fm: { ratio: 3, index: 0.5, decay: 0.02 } },
+    notes: [
+      { n: 2, vel: 0.42, attack: 0.09, t60: 0.8 },
+      { n: 9, at: 0.03, vel: 0.38, attack: 0.1, t60: 0.8 },
+      { n: 16, at: 0.07, vel: 0.34, attack: 0.08, t60: 0.8 },
+      { n: 18, at: 0.15, vel: 0.3, t60: 0.7 },
     ],
-    db: -14.6,
-    room: 0.2,
-    vary: { cents: 2, db: 0.3, timbre: 0.05 },
+    layers: [{ kind: "noise", gain: 0.6, attack: 0.12, t60: 0.45, filter: "bandpass", hz: 500, q: 0.9, sweepTo: 2800 }],
+    width: 0.6,
+    human: { ms: 8, vel: 0.04, cents: 3 },
+    db: -23,
+    room: 0.5,
   },
   close: {
-    layers: [
-      { kind: "noise", gain: 0.45, attack: 0.015, t60: 0.11, filter: "bandpass", hz: 3400, q: 0.9, sweepTo: 650 },
-      { kind: "tone", note: 19, gain: 0.6, attack: 0.004, t60: 0.08, fm: { ratio: 2, index: 0.5, decay: 0.02 } },
-      { kind: "tone", note: 12, at: 0.04, gain: 0.7, attack: 0.004, t60: 0.12, partials: [{ ratio: 2, gain: 0.18, t60: 0.08 }] },
+    notes: [
+      { n: 13, vel: 0.34, attack: 0.02, t60: 0.45 },
+      { n: 9, at: 0.05, vel: 0.34, attack: 0.03, t60: 0.55 },
+      { n: 2, at: 0.1, vel: 0.38, attack: 0.04, t60: 0.65 },
     ],
-    db: -13.8,
-    room: 0.16,
-    vary: { cents: 2, db: 0.3, timbre: 0.05 },
+    layers: [{ kind: "noise", gain: 0.55, attack: 0.03, t60: 0.38, filter: "bandpass", hz: 2600, q: 0.9, sweepTo: 500 }],
+    width: 0.55,
+    human: { ms: 8, vel: 0.04, cents: 3 },
+    db: -21,
+    room: 0.46,
   },
   notify: {
-    layers: [
-      { kind: "tone", note: 19, gain: 0.8, attack: 0.002, t60: 0.2, fm: { ratio: 2, index: 1.2, decay: 0.06 }, partials: [{ ratio: 2, gain: 0.2, t60: 0.1 }] },
-      { kind: "tone", note: 26, at: 0.09, gain: 1, attack: 0.002, t60: 0.23, fm: { ratio: 2, index: 1.1, decay: 0.06 }, partials: [{ ratio: 2, gain: 0.18, t60: 0.1 }] },
+    notes: [
+      { n: 18, vel: 0.46, t60: 0.7 },
+      { n: 21, at: 0.11, vel: 0.44, t60: 0.9 },
+      { n: 9, at: 0.11, vel: 0.28, t60: 0.8 },
     ],
-    db: -14.5,
-    room: 0.2,
+    width: 0.5,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -23.2,
+    room: 0.48,
   },
   start: {
-    layers: [
-      { kind: "tone", note: 12, gain: 0.7, attack: 0.002, t60: 0.11, fm: { ratio: 2, index: 0.9, decay: 0.03 } },
-      { kind: "tone", note: 19, at: 0.05, gain: 0.75, attack: 0.002, t60: 0.13, fm: { ratio: 2, index: 0.9, decay: 0.03 } },
-      { kind: "tone", note: 24, at: 0.1, gain: 0.8, attack: 0.002, t60: 0.15, fm: { ratio: 2, index: 1, decay: 0.035 }, partials: [{ ratio: 2, gain: 0.2, t60: 0.08 }] },
-      { kind: "tone", note: 31, at: 0.15, gain: 0.9, attack: 0.002, t60: 0.19, fm: { ratio: 2, index: 1, decay: 0.04 }, partials: [{ ratio: 2, gain: 0.16, t60: 0.1 }] },
-      { kind: "noise", gain: 0.15, attack: 0.1, t60: 0.16, filter: "highpass", hz: 3000, q: 0.7 },
+    notes: [
+      { n: -10, vel: 0.42, t60: 1.4 },
+      { n: 2, vel: 0.46, t60: 1.0 },
+      { n: 6, at: 0.075, vel: 0.5, t60: 1.0 },
+      { n: 9, at: 0.15, vel: 0.55, t60: 1.1 },
+      { n: 13, at: 0.225, vel: 0.58, t60: 1.2 },
+      { n: 16, at: 0.3, vel: 0.62, t60: 1.5 },
+      { n: 21, at: 0.32, vel: 0.36, t60: 1.4 },
     ],
-    db: -9.6,
-    room: 0.2,
+    layers: [{ kind: "noise", gain: 0.25, attack: 0.18, t60: 0.5, filter: "highpass", hz: 4200, q: 0.7 }],
+    width: 0.6,
+    human: { ms: 8, vel: 0.04, cents: 3 },
+    db: -22,
+    room: 0.58,
   },
   holdProgress: {
-    layers: [{ kind: "tone", note: 0, gain: 1, attack: 0.0015, t60: 0.06, fm: { ratio: 2, index: 0.5, decay: 0.01 } }],
-    db: -18.6,
-    room: 0.1,
-    follow: { from: 12, to: 24 },
-  },
-  holdDone: {
-    layers: [
-      { kind: "tone", note: 24, gain: 0.7, attack: 0.002, t60: 0.24, fm: { ratio: 2, index: 1, decay: 0.05 }, partials: [{ ratio: 2, gain: 0.2, t60: 0.11 }] },
-      { kind: "tone", note: 31, gain: 0.55, attack: 0.002, t60: 0.25, fm: { ratio: 2, index: 0.8, decay: 0.05 } },
-      { kind: "tone", note: 36, at: 0.04, gain: 0.3, attack: 0.002, t60: 0.19 },
-      { kind: "noise", gain: 0.1, attack: 0.03, t60: 0.13, filter: "highpass", hz: 4000, q: 0.7 },
-    ],
-    db: -13,
+    notes: [{ n: 0, vel: 0.36, t60: 0.3 }],
+    follow: [2, 4, 6, 9, 13, 14],
+    human: { vel: 0.03, cents: 2 },
+    db: -19.1,
     room: 0.18,
   },
+  holdDone: {
+    notes: [
+      { n: -10, vel: 0.36, t60: 1.2 },
+      { n: 2, vel: 0.46, t60: 1.0 },
+      { n: 9, at: 0.016, vel: 0.5, t60: 1.1 },
+      { n: 13, at: 0.032, vel: 0.5, t60: 1.1 },
+      { n: 18, at: 0.05, vel: 0.46, t60: 1.3 },
+    ],
+    width: 0.6,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -23,
+    room: 0.55,
+  },
 };
 
-/** A click: a short band of noise, the spine of the Carbon set */
-const click = (hz: number, at = 0, gain = 1, q = 4, t60 = 0.016): NoiseLayer => ({ kind: "noise", at, gain, attack: 0.0008, t60, filter: "bandpass", hz, q });
-/** A ping: a short sine on the scale under a click, so the clicks stay in key */
-const ping = (note: number, at = 0, gain = 0.35, t60 = 0.035, wave: "sine" | "triangle" = "sine"): ToneLayer => ({ kind: "tone", note, at, gain, attack: 0.001, t60, wave });
+// Lounge: D maj9 (D F# A C# E). A tine piano crossed with a vibraphone: FM bark, the bar's 4th partial, slow tremolo
+const LOUNGE_WALK = [-5, 0, 2, 4, 7, 11, 14, 16, 19] as const;
+const LOUNGE_TINE: Instrument = {
+  body: { wave: "sine", gain: 1, attack: 0.003, t60: 1.5, slope: 0.6 },
+  chorus: { cents: 5, gain: 0.38, width: 0.55 },
+  fm: { ratio: 1, index: 2.2, decay: 0.04 },
+  partials: [
+    { ratio: 4, gain: 0.45, t60: 0.35 },
+    { ratio: 10, gain: 0.08, t60: 0.06 },
+  ],
+  breath: { gain: 0.3, ratio: 5, q: 1.5, attack: 0.003, t60: 0.04 },
+  tremolo: { hz: 5.2, depth: 0.26, minT60: 0.8 },
+  bright: 1.4,
+};
 
-const CARBON: Record<UiSoundEvent, SoundRecipe> = {
-  move: { layers: [click(3200, 0, 1, 4, 0.018), ping(36, 0, 0.35, 0.03)], db: -14, room: 0.04, vary: { cents: 10, db: 0.8, timbre: 0.1 } },
-  tick: { layers: [click(2600, 0, 0.9, 5, 0.012), ping(0, 0, 0.5, 0.03)], db: -13, room: 0.04, vary: { cents: 3, db: 0.4, timbre: 0.08 }, follow: { from: 12, to: 36 } },
+const LOUNGE: Record<UiSoundEvent, SoundRecipe> = {
+  move: {
+    notes: [{ n: 7, vel: 0.3, t60: 0.22 }],
+    voice: {
+      fm: { ratio: 1, index: 1.2, decay: 0.025 },
+      partials: [{ ratio: 4, gain: 0.2, t60: 0.07 }],
+      breath: { gain: 1, ratio: 4, q: 1, attack: 0.003, t60: 0.05 },
+      felt: { gain: 1.2, hz: 650, t60: 0.018 },
+      chorus: { cents: 4, gain: 0.2, width: 0.3 },
+    },
+    variants: [{}, { vel: 0.85, cents: -4 }, { dn: 4, vel: 0.9 }, { vel: 1.1, cents: 3 }],
+    human: { vel: 0.05, cents: 3 },
+    db: -18.6,
+    room: 0.1,
+  },
+  tick: {
+    notes: [{ n: 0, vel: 0.36, t60: 0.3 }],
+    follow: LOUNGE_WALK,
+    human: { vel: 0.04, cents: 2 },
+    db: -18.6,
+    room: 0.14,
+  },
   confirm: {
-    layers: [click(1800, 0, 0.9, 3, 0.02), click(3400, 0.026, 0.8, 4, 0.018), ping(19, 0.026, 0.45, 0.07, "triangle"), ping(31, 0.026, 0.2, 0.045)],
-    db: -8,
-    room: 0.05,
-    vary: { cents: 3, db: 0.3, timbre: 0.05 },
+    notes: [
+      { n: 4, vel: 0.5, t60: 0.9 },
+      { n: 7, at: 0.065, vel: 0.56, t60: 1.1 },
+      { n: 14, at: 0.08, vel: 0.48, t60: 1.2 },
+      { n: -12, at: 0.065, vel: 0.3, t60: 1.0 },
+    ],
+    width: 0.5,
+    human: { ms: 9, vel: 0.05, cents: 3 },
+    db: -21.7,
+    room: 0.4,
   },
-  back: { layers: [click(2400, 0, 0.8, 3, 0.018), click(1300, 0.024, 0.85, 3, 0.02), ping(7, 0.024, 0.5, 0.07, "triangle")], db: -8, room: 0.05, vary: { cents: 3, db: 0.3, timbre: 0.05 } },
+  back: {
+    notes: [
+      { n: 14, vel: 0.42, t60: 0.7 },
+      { n: 11, at: 0.065, vel: 0.42, t60: 0.8 },
+      { n: 7, at: 0.08, vel: 0.4, t60: 0.9 },
+    ],
+    width: 0.45,
+    human: { ms: 9, vel: 0.05, cents: 3 },
+    db: -19.2,
+    room: 0.36,
+  },
   refuse: {
-    layers: [
-      { kind: "noise", gain: 1, attack: 0.001, t60: 0.035, filter: "lowpass", hz: 600, q: 0.8 },
-      { kind: "tone", note: -17, gain: 0.7, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.012 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
-      { kind: "noise", at: 0.07, gain: 0.7, attack: 0.001, t60: 0.035, filter: "lowpass", hz: 520, q: 0.8 },
-      { kind: "tone", note: -17, at: 0.07, gain: 0.5, attack: 0.002, t60: 0.05, glide: { semis: -3, time: 0.012 }, partials: [{ ratio: 2, gain: 0.45, t60: 0.035 }] },
+    notes: [
+      { n: -5, vel: 0.42, t60: 0.14 },
+      { n: -5, at: 0.1, vel: 0.3, t60: 0.12 },
     ],
-    db: -13,
-    room: 0.02,
-    vary: { cents: 4, db: 0.3 },
+    voice: {
+      fm: { ratio: 1, index: 0.5, decay: 0.02 },
+      partials: [],
+      chorus: undefined,
+      tremolo: undefined,
+      breath: { gain: 1, ratio: 3, q: 0.8, attack: 0.004, t60: 0.05 },
+      felt: { gain: 2.5, hz: 360, t60: 0.05 },
+    },
+    human: { ms: 6, vel: 0.04 },
+    db: -12.1,
+    room: 0.12,
   },
-  toggleOn: { layers: [click(2200, 0, 0.8, 4, 0.015), click(3600, 0.022, 0.9, 5, 0.014), ping(31, 0.022, 0.3, 0.04)], db: -8, room: 0.04, vary: { cents: 3, db: 0.3, timbre: 0.05 } },
-  toggleOff: { layers: [click(3600, 0, 0.8, 5, 0.014), click(2000, 0.022, 0.9, 4, 0.016), ping(24, 0.022, 0.3, 0.04)], db: -9, room: 0.04, vary: { cents: 3, db: 0.3, timbre: 0.05 } },
-  tab: { layers: [click(2800, 0, 0.7, 5, 0.01), click(3300, 0.016, 0.75, 5, 0.01), click(3900, 0.032, 0.8, 5, 0.012), ping(26, 0.032, 0.3, 0.045)], db: -9, room: 0.05, vary: { cents: 3, db: 0.3, timbre: 0.06 } },
-  open: {
-    layers: [
-      { kind: "noise", gain: 0.5, attack: 0.02, t60: 0.07, filter: "bandpass", hz: 900, q: 2, sweepTo: 2800 },
-      click(3000, 0.075, 0.8, 4, 0.016),
-      ping(24, 0.075, 0.35, 0.07, "triangle"),
+  toggleOn: {
+    notes: [
+      { n: 7, vel: 0.42, t60: 0.5 },
+      { n: 14, at: 0.05, vel: 0.46, t60: 0.65 },
     ],
-    db: -8,
-    room: 0.06,
-    vary: { cents: 2, db: 0.3, timbre: 0.05 },
+    width: 0.35,
+    human: { ms: 5, vel: 0.04, cents: 3 },
+    db: -20.4,
+    room: 0.26,
+  },
+  toggleOff: {
+    notes: [
+      { n: 14, vel: 0.36, t60: 0.45 },
+      { n: 7, at: 0.05, vel: 0.4, t60: 0.6 },
+    ],
+    width: 0.35,
+    human: { ms: 5, vel: 0.04, cents: 3 },
+    db: -19.7,
+    room: 0.24,
+  },
+  tab: {
+    notes: [
+      { n: 4, vel: 0.4, attack: 0.025, t60: 0.6 },
+      { n: 11, at: 0.025, vel: 0.3, attack: 0.035, t60: 0.6 },
+    ],
+    layers: [{ kind: "noise", gain: 0.18, attack: 0.05, t60: 0.2, filter: "bandpass", hz: 1200, q: 1.1, sweepTo: 3000 }],
+    width: 0.5,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -21.7,
+    room: 0.34,
+  },
+  open: {
+    notes: [
+      { n: 0, vel: 0.42, attack: 0.08, t60: 1.1 },
+      { n: 7, at: 0.03, vel: 0.38, attack: 0.09, t60: 1.1 },
+      { n: 14, at: 0.07, vel: 0.34, attack: 0.07, t60: 1.1 },
+      { n: 16, at: 0.15, vel: 0.3, t60: 1.0 },
+    ],
+    layers: [{ kind: "noise", gain: 0.26, attack: 0.12, t60: 0.42, filter: "bandpass", hz: 500, q: 0.9, sweepTo: 2500 }],
+    width: 0.6,
+    human: { ms: 8, vel: 0.04, cents: 3 },
+    db: -22,
+    room: 0.48,
   },
   close: {
-    layers: [
-      { kind: "noise", gain: 0.5, attack: 0.01, t60: 0.07, filter: "bandpass", hz: 2800, q: 2, sweepTo: 900 },
-      click(1500, 0.07, 0.8, 3, 0.02),
-      ping(12, 0.07, 0.4, 0.07, "triangle"),
+    notes: [
+      { n: 11, vel: 0.34, attack: 0.02, t60: 0.55 },
+      { n: 7, at: 0.05, vel: 0.34, attack: 0.03, t60: 0.65 },
+      { n: 0, at: 0.1, vel: 0.38, attack: 0.04, t60: 0.85 },
     ],
-    db: -9,
-    room: 0.05,
-    vary: { cents: 2, db: 0.3, timbre: 0.05 },
+    layers: [{ kind: "noise", gain: 0.22, attack: 0.03, t60: 0.36, filter: "bandpass", hz: 2400, q: 0.9, sweepTo: 500 }],
+    width: 0.55,
+    human: { ms: 8, vel: 0.04, cents: 3 },
+    db: -22.9,
+    room: 0.44,
   },
-  notify: { layers: [click(3000, 0, 0.6, 4, 0.015), ping(31, 0, 0.6, 0.09), click(3400, 0.085, 0.6, 4, 0.015), ping(36, 0.085, 0.7, 0.12)], db: -12, room: 0.06 },
-  start: {
-    layers: [
-      click(800, 0, 1, 2, 0.035),
-      ping(-12, 0, 0.5, 0.08, "triangle"),
-      click(3200, 0.04, 0.8, 4, 0.02),
-      ping(12, 0.04, 0.45, 0.16, "triangle"),
-      ping(19, 0.04, 0.35, 0.16, "triangle"),
-      ping(36, 0.04, 0.2, 0.06),
+  notify: {
+    notes: [
+      { n: 11, vel: 0.46, t60: 0.9 },
+      { n: 14, at: 0.11, vel: 0.44, t60: 1.2 },
+      { n: 7, at: 0.11, vel: 0.28, t60: 1.0 },
     ],
-    db: -6.5,
+    width: 0.5,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -21.5,
+    room: 0.46,
+  },
+  start: {
+    notes: [
+      { n: -12, vel: 0.4, t60: 1.6 },
+      { n: 0, vel: 0.46, t60: 1.2 },
+      { n: 4, at: 0.075, vel: 0.5, t60: 1.2 },
+      { n: 7, at: 0.15, vel: 0.55, t60: 1.3 },
+      { n: 11, at: 0.225, vel: 0.58, t60: 1.4 },
+      { n: 14, at: 0.3, vel: 0.62, t60: 1.7 },
+      { n: 19, at: 0.32, vel: 0.34, t60: 1.6 },
+    ],
+    layers: [{ kind: "noise", gain: 0.1, attack: 0.18, t60: 0.5, filter: "highpass", hz: 4000, q: 0.7 }],
+    width: 0.6,
+    human: { ms: 9, vel: 0.04, cents: 3 },
+    db: -21.7,
+    room: 0.55,
+  },
+  holdProgress: {
+    notes: [{ n: 0, vel: 0.36, t60: 0.32 }],
+    follow: [0, 2, 4, 7, 11, 14],
+    human: { vel: 0.03, cents: 2 },
+    db: -18,
+    room: 0.16,
+  },
+  holdDone: {
+    notes: [
+      { n: -12, vel: 0.36, t60: 1.4 },
+      { n: 0, vel: 0.46, t60: 1.2 },
+      { n: 7, at: 0.016, vel: 0.5, t60: 1.3 },
+      { n: 11, at: 0.032, vel: 0.5, t60: 1.3 },
+      { n: 16, at: 0.05, vel: 0.46, t60: 1.5 },
+    ],
+    width: 0.6,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -22.3,
+    room: 0.52,
+  },
+};
+
+// Paddock: G 6/9 (G A B D E). Felted taps with a bar's damped modes; light glass on the answers; the smallest room
+const PADDOCK_WALK = [-7, -5, -3, 0, 2, 5, 7, 9, 12, 14] as const;
+const PADDOCK_FELT: Instrument = {
+  body: { wave: "sine", gain: 1, attack: 0.004, t60: 0.3, slope: 0.3 },
+  chorus: { cents: 4, gain: 0.22, width: 0.3 },
+  partials: [
+    { ratio: 3.93, gain: 0.5, t60: 0.05 },
+    { ratio: 9.2, gain: 0.18, t60: 0.018 },
+  ],
+  breath: { gain: 0.35, ratio: 3, q: 1, attack: 0.003, t60: 0.03 },
+  felt: { gain: 2, hz: 750, t60: 0.022 },
+  bright: 1,
+};
+const PADDOCK_GLASS: Partial<Instrument> = {
+  body: { wave: "sine", gain: 1, attack: 0.005, t60: 0.75, slope: 0.4 },
+  chorus: { cents: 5, gain: 0.3, width: 0.45 },
+  partials: [
+    { ratio: 2.76, gain: 0.16, t60: 0.25 },
+    { ratio: 5.4, gain: 0.06, t60: 0.1 },
+  ],
+  breath: { gain: 0.4, ratio: 3, q: 1.1, attack: 0.004, t60: 0.05 },
+  felt: { gain: 0.8, hz: 650, t60: 0.02 },
+};
+
+const PADDOCK: Record<UiSoundEvent, SoundRecipe> = {
+  move: {
+    notes: [{ n: 0, vel: 0.38, t60: 0.14 }],
+    variants: [{}, { vel: 0.85, cents: -4 }, { dn: 2, vel: 0.92 }, { vel: 1.1, cents: 3 }],
+    human: { vel: 0.05, cents: 3 },
+    db: -18.1,
+    room: 0.05,
+  },
+  tick: {
+    notes: [{ n: 0, vel: 0.4, t60: 0.16 }],
+    follow: PADDOCK_WALK,
+    human: { vel: 0.04, cents: 2 },
+    db: -16.1,
     room: 0.06,
   },
-  holdProgress: { layers: [click(3000, 0, 0.7, 5, 0.01), ping(0, 0, 0.5, 0.035)], db: -13, room: 0.03, follow: { from: 12, to: 24 } },
-  holdDone: { layers: [click(1600, 0, 0.9, 3, 0.02), click(3600, 0.025, 0.8, 4, 0.016), ping(24, 0.025, 0.45, 0.14, "triangle"), ping(31, 0.025, 0.3, 0.12)], db: -8, room: 0.05 },
+  confirm: {
+    notes: [
+      { n: 9, vel: 0.5, t60: 0.6 },
+      { n: 14, at: 0.055, vel: 0.52, t60: 0.75 },
+      { n: -7, at: 0.055, vel: 0.3, t60: 0.5 },
+    ],
+    voice: PADDOCK_GLASS,
+    width: 0.4,
+    human: { ms: 6, vel: 0.05, cents: 3 },
+    db: -16.7,
+    room: 0.2,
+  },
+  back: {
+    notes: [
+      { n: 12, vel: 0.42, t60: 0.5 },
+      { n: 5, at: 0.055, vel: 0.44, t60: 0.6 },
+    ],
+    voice: PADDOCK_GLASS,
+    width: 0.35,
+    human: { ms: 6, vel: 0.05, cents: 3 },
+    db: -16.6,
+    room: 0.18,
+  },
+  refuse: {
+    notes: [
+      { n: -7, vel: 0.5, t60: 0.1 },
+      { n: -7, at: 0.09, vel: 0.36, t60: 0.09 },
+    ],
+    voice: { partials: [], chorus: undefined, felt: { gain: 3, hz: 400, t60: 0.045 }, breath: { gain: 0.8, ratio: 3, q: 0.8, attack: 0.003, t60: 0.04 } },
+    human: { ms: 5, vel: 0.04 },
+    db: -11.6,
+    room: 0.04,
+  },
+  toggleOn: {
+    notes: [
+      { n: 5, vel: 0.44, t60: 0.16 },
+      { n: 12, at: 0.045, vel: 0.5, t60: 0.22 },
+    ],
+    human: { ms: 4, vel: 0.04, cents: 3 },
+    width: 0.25,
+    db: -15.4,
+    room: 0.06,
+  },
+  toggleOff: {
+    notes: [
+      { n: 12, vel: 0.4, t60: 0.14 },
+      { n: 5, at: 0.045, vel: 0.44, t60: 0.2 },
+    ],
+    human: { ms: 4, vel: 0.04, cents: 3 },
+    width: 0.25,
+    db: -14.9,
+    room: 0.06,
+  },
+  tab: {
+    notes: [
+      { n: 2, vel: 0.42, t60: 0.2 },
+      { n: 9, at: 0.03, vel: 0.34, t60: 0.22 },
+    ],
+    layers: [{ kind: "noise", gain: 0.14, attack: 0.03, t60: 0.14, filter: "bandpass", hz: 1200, q: 1.2, sweepTo: 2600 }],
+    human: { ms: 5, vel: 0.04, cents: 3 },
+    width: 0.35,
+    db: -13.6,
+    room: 0.1,
+  },
+  open: {
+    notes: [
+      { n: 0, vel: 0.42, attack: 0.05, t60: 0.6 },
+      { n: 9, at: 0.035, vel: 0.38, attack: 0.05, t60: 0.6 },
+      { n: 14, at: 0.08, vel: 0.34, t60: 0.6 },
+    ],
+    voice: PADDOCK_GLASS,
+    layers: [{ kind: "noise", gain: 0.2, attack: 0.08, t60: 0.3, filter: "bandpass", hz: 500, q: 0.9, sweepTo: 2200 }],
+    width: 0.45,
+    human: { ms: 7, vel: 0.04, cents: 3 },
+    db: -19.5,
+    room: 0.22,
+  },
+  close: {
+    notes: [
+      { n: 12, vel: 0.34, attack: 0.015, t60: 0.4 },
+      { n: 5, at: 0.05, vel: 0.36, attack: 0.02, t60: 0.5 },
+    ],
+    voice: PADDOCK_GLASS,
+    layers: [{ kind: "noise", gain: 0.18, attack: 0.02, t60: 0.26, filter: "bandpass", hz: 2200, q: 0.9, sweepTo: 500 }],
+    width: 0.4,
+    human: { ms: 7, vel: 0.04, cents: 3 },
+    db: -16.6,
+    room: 0.2,
+  },
+  notify: {
+    notes: [
+      { n: 9, vel: 0.46, t60: 0.6 },
+      { n: 14, at: 0.1, vel: 0.44, t60: 0.8 },
+    ],
+    voice: PADDOCK_GLASS,
+    width: 0.4,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -17.2,
+    room: 0.22,
+  },
+  start: {
+    notes: [
+      { n: -7, vel: 0.44, t60: 0.9 },
+      { n: 0, at: 0.06, vel: 0.48, t60: 0.8 },
+      { n: 5, at: 0.12, vel: 0.52, t60: 0.85 },
+      { n: 9, at: 0.18, vel: 0.56, t60: 0.95 },
+      { n: 14, at: 0.24, vel: 0.6, t60: 1.2 },
+    ],
+    voice: PADDOCK_GLASS,
+    width: 0.5,
+    human: { ms: 7, vel: 0.04, cents: 3 },
+    db: -16.7,
+    room: 0.26,
+  },
+  holdProgress: {
+    notes: [{ n: 0, vel: 0.4, t60: 0.16 }],
+    follow: [0, 2, 5, 7, 9, 12],
+    human: { vel: 0.03, cents: 2 },
+    db: -15.1,
+    room: 0.06,
+  },
+  holdDone: {
+    notes: [
+      { n: -7, vel: 0.4, t60: 0.8 },
+      { n: 2, at: 0.015, vel: 0.48, t60: 0.8 },
+      { n: 9, at: 0.03, vel: 0.5, t60: 0.9 },
+      { n: 14, at: 0.045, vel: 0.48, t60: 1.0 },
+    ],
+    voice: PADDOCK_GLASS,
+    width: 0.5,
+    human: { ms: 6, vel: 0.04, cents: 3 },
+    db: -16.7,
+    room: 0.24,
+  },
 };
-
-/** The cursor, values and switches from Carbon; confirming, going back, tabs and panels from Glass */
-const HYBRID_FROM_CARBON: ReadonlySet<UiSoundEvent> = new Set(["move", "tick", "holdProgress", "toggleOn", "toggleOff", "refuse"]);
 
 export const UI_SOUND_SETS: Record<UiSoundSetId, UiSoundSet> = {
-  glass: {
-    label: "Glass",
-    description: "Soft glassy tones on one scale: a light tick to move, a rising pair to confirm, an airy sweep to open.",
-    sounds: GLASS,
+  showroom: {
+    label: "Showroom",
+    description: "Soft glass bells over a warm body, a breath on every touch, in a deep, dark room. Calm and premium.",
+    palette: "E maj9: E G# B D# F#",
+    instrument: SHOWROOM_GLASS,
+    sounds: SHOWROOM,
   },
-  carbon: {
-    label: "Carbon",
-    description: "Dry, short clicks like a car's switchgear, each with a faint pitched ping so it stays in key.",
-    sounds: CARBON,
+  lounge: {
+    label: "Lounge",
+    description: "A tine piano crossed with a vibraphone: a warm bark, a slow tremolo on the long notes, an airy room.",
+    palette: "D maj9: D F# A C# E",
+    instrument: LOUNGE_TINE,
+    sounds: LOUNGE,
   },
-  hybrid: {
-    label: "Hybrid",
-    description: "Carbon clicks for the cursor, sliders and switches; Glass tones to confirm, go back, change tab and open panels.",
-    sounds: Object.fromEntries(UI_SOUND_EVENTS.map((e) => [e, HYBRID_FROM_CARBON.has(e) ? CARBON[e] : GLASS[e]])) as Record<UiSoundEvent, SoundRecipe>,
+  paddock: {
+    label: "Paddock",
+    description: "Felted taps with a wooden knock and light glass on the answers. The most tactile, with the smallest room.",
+    palette: "G 6/9: G A B D E",
+    instrument: PADDOCK_FELT,
+    sounds: PADDOCK,
   },
 };
-export const UI_SOUND_SET_IDS = ["glass", "carbon", "hybrid"] as const satisfies readonly UiSoundSetId[];
+export const UI_SOUND_SET_IDS = ["showroom", "lounge", "paddock"] as const satisfies readonly UiSoundSetId[];
 
 /**
  * How often each event may sound and how many of it may ring at once (the oldest is faded when one more comes). A held
@@ -378,21 +755,26 @@ export const UI_SOUND_SET_IDS = ["glass", "carbon", "hybrid"] as const satisfies
  * thins out the keys; one that comes too soon is dropped.
  */
 const POLICY: Record<UiSoundEvent, { gapMs: number; maxSame: number }> = {
-  move: { gapMs: 45, maxSame: 2 },
-  tick: { gapMs: 30, maxSame: 2 },
+  move: { gapMs: 80, maxSame: 2 },
+  tick: { gapMs: 35, maxSame: 3 },
   holdProgress: { gapMs: 40, maxSame: 2 },
-  confirm: { gapMs: 60, maxSame: 2 },
-  back: { gapMs: 60, maxSame: 2 },
-  refuse: { gapMs: 120, maxSame: 1 },
-  toggleOn: { gapMs: 50, maxSame: 2 },
-  toggleOff: { gapMs: 50, maxSame: 2 },
-  tab: { gapMs: 50, maxSame: 2 },
-  open: { gapMs: 100, maxSame: 1 },
-  close: { gapMs: 100, maxSame: 1 },
-  notify: { gapMs: 200, maxSame: 2 },
-  start: { gapMs: 200, maxSame: 1 },
-  holdDone: { gapMs: 200, maxSame: 1 },
+  confirm: { gapMs: 80, maxSame: 2 },
+  back: { gapMs: 80, maxSame: 2 },
+  refuse: { gapMs: 150, maxSame: 1 },
+  toggleOn: { gapMs: 60, maxSame: 2 },
+  toggleOff: { gapMs: 60, maxSame: 2 },
+  tab: { gapMs: 70, maxSame: 2 },
+  open: { gapMs: 120, maxSame: 1 },
+  close: { gapMs: 120, maxSame: 1 },
+  notify: { gapMs: 250, maxSame: 2 },
+  start: { gapMs: 250, maxSame: 1 },
+  holdDone: { gapMs: 250, maxSame: 1 },
 };
+/**
+ * A new cursor move, tick or hold step cuts the tail of the one before over this time constant (s), so a held key
+ * stays a clear run of taps and never smears into mud
+ */
+const DUCK_TAU: Partial<Record<UiSoundEvent, number>> = { move: 0.03, tick: 0.045, holdProgress: 0.045 };
 /** Ringing at once, all events together; past it the oldest goes */
 const MAX_VOICES = 10;
 /** A run of quick repeats (a held arrow, a dragged slider) sinks by this much per repeat, to at most REPEAT_DIP_MAX_DB */
@@ -410,7 +792,7 @@ const DEFER_MAX_MS = 250;
 export const MAX_PAN = 0.3;
 /** Followed by the mouse, the cursor's move is this much quieter and at most this often */
 export const HOVER_DB = -6;
-export const HOVER_GAP_MS = 60;
+export const HOVER_GAP_MS = 100;
 
 // ---- Settings ------------------------------------------------------------------------------------------------------
 
@@ -422,14 +804,27 @@ export interface UiSoundSettings {
   set: UiSoundSetId;
   /** The cursor following the mouse makes its (quieter) move sound too */
   hover: boolean;
+  /** The room, 0 (dry) to 1 (roomy) */
+  space: number;
+  /** 0 (bright, clean) to 1 (dark, a touch of saturation) */
+  warmth: number;
 }
 
 /** Its own key for now (the settings row in Settings > Audio can move it into the player's settings later) */
 export const UI_SOUND_STORAGE_KEY = "bugesera.uiSound.v1";
-export const DEFAULT_UI_SOUND_SETTINGS: UiSoundSettings = Object.freeze({ enabled: false, volume: 0.6, set: "glass", hover: true });
+export const DEFAULT_UI_SOUND_SETTINGS: UiSoundSettings = Object.freeze({
+  enabled: false,
+  volume: 0.6,
+  set: "showroom",
+  hover: true,
+  space: 0.6,
+  warmth: 0.5,
+});
 
 let settings: UiSoundSettings | null = null;
 const settingsListeners = new Set<() => void>();
+
+const unit = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 
 function parseSettings(raw: string | null): UiSoundSettings {
   const d = DEFAULT_UI_SOUND_SETTINGS;
@@ -440,14 +835,20 @@ function parseSettings(raw: string | null): UiSoundSettings {
     const o = v as Record<string, unknown>;
     return {
       enabled: typeof o.enabled === "boolean" ? o.enabled : d.enabled,
-      volume: typeof o.volume === "number" && Number.isFinite(o.volume) ? Math.min(1, Math.max(0, o.volume)) : d.volume,
-      set: o.set === "glass" || o.set === "carbon" || o.set === "hybrid" ? o.set : d.set,
+      volume: unit(o.volume, d.volume),
+      // A set from an earlier version (glass, carbon, hybrid) falls back to the default
+      set: typeof o.set === "string" && (UI_SOUND_SET_IDS as readonly string[]).includes(o.set) ? (o.set as UiSoundSetId) : d.set,
       hover: typeof o.hover === "boolean" ? o.hover : d.hover,
+      space: unit(o.space, d.space),
+      warmth: unit(o.warmth, d.warmth),
     };
   } catch {
     return d;
   }
 }
+
+const sameSettings = (a: UiSoundSettings, b: UiSoundSettings) =>
+  a.enabled === b.enabled && a.volume === b.volume && a.set === b.set && a.hover === b.hover && a.space === b.space && a.warmth === b.warmth;
 
 /** The interface sound's settings (the same object until they change, for useSyncExternalStore) */
 export function getUiSoundSettings(): UiSoundSettings {
@@ -467,7 +868,7 @@ export function getUiSoundSettings(): UiSoundSettings {
 export function setUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSettings {
   const prev = getUiSoundSettings();
   const next = parseSettings(JSON.stringify({ ...prev, ...patch }));
-  if (next.enabled === prev.enabled && next.volume === prev.volume && next.set === prev.set && next.hover === prev.hover) return prev;
+  if (sameSettings(prev, next)) return prev;
   settings = next;
   try {
     window.localStorage.setItem(UI_SOUND_STORAGE_KEY, JSON.stringify(next));
@@ -526,7 +927,7 @@ function masterLevel(): number {
   return masterRead.level;
 }
 
-// ---- Synthesis (shared by the live engine and the offline renders) ---------------------------------------------------
+// ---- The chain (shared by the live engine and the offline renders) -----------------------------------------------
 
 interface Chain {
   /** Voices in (dry) */
@@ -535,71 +936,98 @@ interface Chain {
   room: GainNode;
   /** The interface level */
   level: GainNode;
+  /** The room's return (Space) */
+  wet: GainNode;
+  /** Warmth: the low-pass over everything, and the drive into the saturation and back out */
+  warm: BiquadFilterNode;
+  drive: GainNode;
+  makeup: GainNode;
   nodes: AudioNode[];
   noise: AudioBuffer | null;
 }
 
-function buildChain(c: BaseAudioContext, level: number): Chain {
+/** The room's return for a Space setting: none at 0, as tuned at the default 0.6, +6.6 dB at 1 */
+const wetGain = (space: number) => Math.pow(Math.max(0, space) / DEFAULT_UI_SOUND_SETTINGS.space, 1.5);
+/** Warmth's low-pass: 16 kHz at 0, about 7 kHz at the default 0.5, 3 kHz at 1 */
+const warmHz = (warmth: number) => 16000 * Math.pow(3000 / 16000, Math.min(1, Math.max(0, warmth)));
+/** Warmth's drive into the saturation: 1 (barely) to 2.5 (a little colour on the peaks) */
+const driveFor = (warmth: number) => 1 + 1.5 * Math.min(1, Math.max(0, warmth));
+/** The saturation's input range: its curve covers ±SAT_RANGE */
+const SAT_RANGE = 4;
+
+function buildChain(c: BaseAudioContext, level: number, tone: { space: number; warmth: number }): Chain {
   const input = c.createGain();
-  // No offset: a high-pass far under the lowest note (F#2, 92 Hz) takes out the DC a ratio-1 FM voice makes as it starts
+  // Gentle saturation on the dry notes only (the room is not driven): an odd tanh, so no offset, unity for quiet signals
+  const drive = c.createGain();
+  const shaper = c.createWaveShaper();
+  shaper.curve = saturationCurve();
+  shaper.oversample = "2x";
+  const makeup = c.createGain();
+  const d = driveFor(tone.warmth);
+  drive.gain.value = d / SAT_RANGE;
+  makeup.gain.value = SAT_RANGE / d;
+  const sum = c.createGain();
+  // No offset: a high-pass far under the lowest note (E3, 165 Hz)
   const dc = c.createBiquadFilter();
   dc.type = "highpass";
   dc.frequency.value = 25;
   dc.Q.value = 0.5;
-  // Soft: a gentle shelf off the top, a low-pass past the air
-  const shelf = c.createBiquadFilter();
-  shelf.type = "highshelf";
-  shelf.frequency.value = 4500;
-  shelf.gain.value = -4;
-  const lowpass = c.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.value = 11000;
-  lowpass.Q.value = 0.5;
+  const warm = c.createBiquadFilter();
+  warm.type = "lowpass";
+  warm.frequency.value = warmHz(tone.warmth);
+  warm.Q.value = 0.6;
   // A safety limiter for overlaps only: a soft knee above -6 dBFS that every cue alone stays under, so the level ladder
   // stays as tuned. A waveshaper rather than a DynamicsCompressor: Chrome's compressor starts cold and swallows the
-  // first short cues after it is built (a 20 ms blip came out 6.6 dB low and 6 ms late), and adds its own make-up gain
+  // first short cues after it is built, and adds its own make-up gain
   const limiter = c.createWaveShaper();
   limiter.curve = softLimitCurve();
   limiter.oversample = "none";
   const out = c.createGain();
   out.gain.value = level;
-  input.connect(dc);
-  dc.connect(shelf);
-  shelf.connect(lowpass);
-  lowpass.connect(limiter);
+  input.connect(drive);
+  drive.connect(shaper);
+  shaper.connect(makeup);
+  makeup.connect(sum);
+  sum.connect(dc);
+  dc.connect(warm);
+  warm.connect(limiter);
   limiter.connect(out);
   out.connect(c.destination);
 
-  // The room: three short feedback delays spread across the two sides, darkened, very low
+  // The room: a pre-delay, then a generated stereo impulse (diffuse, dark, about 2 s), its top cut again, at Space's level
   const room = c.createGain();
-  const tone = c.createBiquadFilter();
-  tone.type = "lowpass";
-  tone.frequency.value = 3200;
-  tone.Q.value = 0.5;
-  const merger = c.createChannelMerger(2);
-  const roomOut = c.createGain();
-  roomOut.gain.value = 0.5;
-  room.connect(tone);
-  const nodes: AudioNode[] = [input, dc, shelf, lowpass, limiter, out, room, tone, merger, roomOut];
-  const taps: [number, number, number[]][] = [
-    [0.029, 0.22, [0]],
-    [0.041, 0.2, [1]],
-    [0.057, 0.16, [0, 1]],
-  ];
-  for (const [seconds, feedback, sides] of taps) {
-    const delay = c.createDelay(0.1);
-    delay.delayTime.value = seconds;
-    const fb = c.createGain();
-    fb.gain.value = feedback;
-    tone.connect(delay);
-    delay.connect(fb);
-    fb.connect(delay);
-    for (const side of sides) delay.connect(merger, 0, side);
-    nodes.push(delay, fb);
+  const predelay = c.createDelay(0.1);
+  predelay.delayTime.value = 0.02;
+  const verb = c.createConvolver();
+  verb.normalize = false;
+  verb.buffer = roomImpulse(c);
+  const cut = c.createBiquadFilter();
+  cut.type = "lowpass";
+  cut.frequency.value = 5200;
+  cut.Q.value = 0.5;
+  const wet = c.createGain();
+  wet.gain.value = wetGain(tone.space);
+  room.connect(predelay);
+  predelay.connect(verb);
+  verb.connect(cut);
+  cut.connect(wet);
+  wet.connect(sum);
+  const nodes: AudioNode[] = [input, drive, shaper, makeup, sum, dc, warm, limiter, out, room, predelay, verb, cut, wet];
+  return { input, room, level: out, wet, warm, drive, makeup, nodes, noise: null };
+}
+
+/** tanh over ±SAT_RANGE, scaled into ±1: with the drive before and the make-up after, quiet notes pass unchanged */
+let satCurve: Float32Array<ArrayBuffer> | null = null;
+function saturationCurve(): Float32Array<ArrayBuffer> {
+  if (satCurve) return satCurve;
+  const n = 4097;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i++) {
+    const x = ((i / (n - 1)) * 2 - 1) * SAT_RANGE;
+    curve[i] = Math.tanh(x) / SAT_RANGE;
   }
-  merger.connect(roomOut);
-  roomOut.connect(dc);
-  return { input, room, level: out, nodes, noise: null };
+  satCurve = curve;
+  return curve;
 }
 
 /** Straight through up to half scale (-6 dBFS), then a tanh knee that never passes 0.95; odd, so it adds no DC */
@@ -617,6 +1045,58 @@ function softLimitCurve(): Float32Array<ArrayBuffer> {
   }
   limitCurve = curve;
   return curve;
+}
+
+/**
+ * The room's impulse, made once per sample rate from a fixed seed: a few early reflections, then a diffuse tail of
+ * decorrelated noise on each side that rises over 6 ms and falls, its highs faster than its lows (two bands: the lows
+ * ring 2.1 s to -60 dB, the highs 0.6 s), so the room is dark and smooth. Scaled to unit energy per side.
+ */
+const ROOM_S = 2.2;
+const impulses = new Map<number, [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]>();
+function roomImpulse(c: BaseAudioContext): AudioBuffer {
+  const sr = c.sampleRate;
+  let data = impulses.get(sr);
+  if (!data) {
+    const n = Math.ceil(ROOM_S * sr);
+    const rng = mulberry32(0x900d);
+    const sides: Float32Array<ArrayBuffer>[] = [];
+    // Per-sample decay factors, so the loop is a few multiplies a sample (it runs once, on the first cue)
+    const aLow = 1 - Math.exp((-2 * Math.PI * 1400) / sr);
+    const kLow = 10 ** (-3 / (2.1 * sr));
+    const kHigh = 10 ** (-3 / (0.6 * sr));
+    const riseN = Math.round(0.006 * sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const out = new Float32Array(new ArrayBuffer(n * 4));
+      let low = 0;
+      let gLow = 2.2;
+      let gHigh = 0.5;
+      for (let i = 0; i < n; i++) {
+        const w = rng() * 2 - 1;
+        low += aLow * (w - low);
+        out[i] = (i < riseN ? i / riseN : 1) * (low * gLow + (w - low) * gHigh);
+        gLow *= kLow;
+        gHigh *= kHigh;
+      }
+      // Early reflections: a handful of taps in the first 50 ms, different on each side
+      const taps = ch === 0 ? [0.007, 0.013, 0.021, 0.031, 0.043] : [0.009, 0.016, 0.024, 0.035, 0.047];
+      taps.forEach((s, k) => {
+        const i = Math.round(s * sr);
+        if (i < n) out[i] += (k % 2 ? -1 : 1) * 0.5 * 0.8 ** k;
+      });
+      let energy = 0;
+      for (let i = 0; i < n; i++) energy += out[i] * out[i];
+      const scale = 1 / Math.sqrt(energy || 1);
+      for (let i = 0; i < n; i++) out[i] *= scale;
+      sides.push(out);
+    }
+    data = [sides[0], sides[1]];
+    impulses.set(sr, data);
+  }
+  const buf = c.createBuffer(2, data[0].length, sr);
+  buf.copyToChannel(data[0], 0);
+  buf.copyToChannel(data[1], 1);
+  return buf;
 }
 
 /** A second of white noise, zero mean, made once per context from a fixed seed */
@@ -648,6 +1128,7 @@ export function mulberry32(seed: number): () => number {
 }
 
 const dbToGain = (db: number) => 10 ** (db / 20);
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** A click-free envelope: a linear rise, an exponential fall of 60 dB, then a few ms down to true zero */
 function envelope(p: AudioParam, t: number, attack: number, t60: number, peak: number): number {
@@ -668,8 +1149,10 @@ export interface VoiceOptions {
   /** dB over the recipe's level */
   db?: number;
   rng?: () => number;
-  /** Nothing to the room (the measurement reads pitch from the dry voice) */
+  /** Nothing to the room (the measurement reads the notes alone) */
   dry?: boolean;
+  /** Which of the recipe's round-robin variants (counted up by the performer) */
+  variant?: number;
 }
 
 interface Built {
@@ -679,111 +1162,217 @@ interface Built {
   end: number;
 }
 
+interface Bag {
+  nodes: AudioNode[];
+  sources: AudioScheduledSourceNode[];
+}
+
+function panner(c: BaseAudioContext, pan: number, into: AudioNode, bag: Bag): AudioNode {
+  if (pan === 0 || typeof c.createStereoPanner !== "function") return into;
+  const p = c.createStereoPanner();
+  p.pan.value = clamp(pan, -1, 1);
+  p.connect(into);
+  bag.nodes.push(p);
+  return p;
+}
+
+function osc(c: BaseAudioContext, type: OscillatorType, hz: number, at: number, stop: number, into: AudioNode, bag: Bag): OscillatorNode {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(hz, at);
+  o.connect(into);
+  o.start(at);
+  o.stop(stop);
+  bag.nodes.push(o);
+  bag.sources.push(o);
+  return o;
+}
+
+function noise(c: BaseAudioContext, chain: Chain, rng: () => number, at: number, stop: number, filter: BiquadFilterNode, bag: Bag): void {
+  const src = c.createBufferSource();
+  src.buffer = noiseBuffer(c, chain);
+  src.loop = true;
+  src.connect(filter);
+  src.start(at, rng() * 0.9);
+  src.stop(stop);
+  bag.nodes.push(src, filter);
+  bag.sources.push(src);
+}
+
+/** One note of an instrument, into `into`; returns when it has fallen silent */
+function buildNote(
+  c: BaseAudioContext,
+  chain: Chain,
+  inst: Instrument,
+  hz: number,
+  at: number,
+  vel: number,
+  opts: { attack?: number; t60?: number; pan: number; rng: () => number },
+  into: AudioNode,
+  bag: Bag,
+): number {
+  const v = clamp(vel, 0.02, 1);
+  const bright = Math.pow(v, inst.bright);
+  const body = inst.body;
+  const t60 = opts.t60 ?? body.t60 * Math.pow(440 / hz, body.slope);
+  const attack = Math.max(0.001, opts.attack ?? body.attack);
+  const end = at + attack + t60 + 0.004 + 0.006;
+  const nyquist = c.sampleRate * 0.45;
+
+  // The note's level, then its tremolo, then its place in the field
+  const level = c.createGain();
+  level.gain.value = 0.25 + 0.75 * v;
+  bag.nodes.push(level);
+  let head: AudioNode = panner(c, opts.pan, into, bag);
+  if (inst.tremolo && t60 >= inst.tremolo.minT60) {
+    const trem = c.createGain();
+    trem.gain.value = 1 - inst.tremolo.depth / 2;
+    const amount = c.createGain();
+    amount.gain.value = inst.tremolo.depth / 2;
+    amount.connect(trem.gain);
+    bag.nodes.push(trem, amount);
+    osc(c, "sine", inst.tremolo.hz * (0.95 + 0.1 * opts.rng()), at, end, amount, bag);
+    trem.connect(head);
+    head = trem;
+  }
+  level.connect(head);
+
+  // (a) The body, and its twin a few cents off on the other side
+  const bodyAmp = c.createGain();
+  bodyAmp.connect(level);
+  bag.nodes.push(bodyAmp);
+  envelope(bodyAmp.gain, at, attack, t60, body.gain);
+  const carrier = osc(c, body.wave, hz, at, end, bodyAmp, bag);
+  if (inst.chorus) {
+    const twinAmp = c.createGain();
+    bag.nodes.push(twinAmp);
+    envelope(twinAmp.gain, at, attack * 1.5, t60 * 0.85, inst.chorus.gain * (0.25 + 0.75 * v));
+    const side = opts.pan >= 0 ? -1 : 1;
+    twinAmp.connect(panner(c, clamp(opts.pan + side * inst.chorus.width, -1, 1), into, bag));
+    osc(c, body.wave, hz * 2 ** (inst.chorus.cents / 1200), at, end, twinAmp, bag);
+  }
+  // (b) The top: FM on the body, and partials that die away fast
+  if (inst.fm && inst.fm.index > 0) {
+    const depth = c.createGain();
+    const d0 = Math.max(1e-3, hz * inst.fm.index * bright);
+    depth.gain.setValueAtTime(d0, at);
+    depth.gain.exponentialRampToValueAtTime(d0 * 0.05, at + Math.max(0.003, inst.fm.decay));
+    depth.connect(carrier.frequency);
+    bag.nodes.push(depth);
+    osc(c, "sine", hz * inst.fm.ratio, at, end, depth, bag);
+  }
+  for (const p of inst.partials ?? []) {
+    const f = hz * p.ratio;
+    if (f > nyquist || p.gain <= 0) continue;
+    const amp = c.createGain();
+    amp.connect(level);
+    bag.nodes.push(amp);
+    const pEnd = envelope(amp.gain, at, Math.min(attack, 0.003), p.t60, p.gain * bright) + 0.006;
+    osc(c, "sine", f, at, pEnd, amp, bag);
+  }
+  // (c) Breath on the attack, felt under it
+  if (inst.breath && inst.breath.gain > 0) {
+    const filter = c.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = clamp(hz * inst.breath.ratio, 500, 6000);
+    filter.Q.value = inst.breath.q;
+    const amp = c.createGain();
+    filter.connect(amp);
+    amp.connect(level);
+    bag.nodes.push(amp);
+    const bEnd = envelope(amp.gain, at, inst.breath.attack, inst.breath.t60, inst.breath.gain * (0.3 + 0.7 * bright)) + 0.006;
+    noise(c, chain, opts.rng, at, bEnd, filter, bag);
+  }
+  if (inst.felt && inst.felt.gain > 0) {
+    const filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = inst.felt.hz * (0.6 + 0.6 * v);
+    filter.Q.value = 0.7;
+    const amp = c.createGain();
+    filter.connect(amp);
+    amp.connect(level);
+    bag.nodes.push(amp);
+    const fEnd = envelope(amp.gain, at, 0.0015, inst.felt.t60, inst.felt.gain * v) + 0.006;
+    noise(c, chain, opts.rng, at, fEnd, filter, bag);
+  }
+  return end;
+}
+
+/** A raw layer (a swell of air, a thud), into `into`; returns its end */
+function buildLayer(c: BaseAudioContext, chain: Chain, layer: SoundLayer, at: number, rng: () => number, into: AudioNode, bag: Bag): number {
+  const amp = c.createGain();
+  amp.connect(into);
+  bag.nodes.push(amp);
+  const stop = envelope(amp.gain, at, layer.attack, layer.t60, layer.gain) + 0.006;
+  if (layer.kind === "tone") {
+    const hz = noteHz(layer.note);
+    const o = osc(c, layer.wave ?? "sine", hz, at, stop, amp, bag);
+    if (layer.glide) o.frequency.exponentialRampToValueAtTime(hz * 2 ** (layer.glide.semis / 12), at + layer.glide.time);
+  } else {
+    const filter = c.createBiquadFilter();
+    filter.type = layer.filter;
+    filter.frequency.setValueAtTime(layer.hz, at);
+    filter.Q.value = layer.q;
+    if (layer.sweepTo) filter.frequency.exponentialRampToValueAtTime(layer.sweepTo, at + layer.attack + layer.t60 * 0.6);
+    filter.connect(amp);
+    noise(c, chain, rng, at, stop, filter, bag);
+  }
+  return stop;
+}
+
 /** Builds and schedules one sound at `t` on the context's clock. The caller owns the result's lifetime */
-function buildVoice(c: BaseAudioContext, chain: Chain, recipe: SoundRecipe, t: number, o: VoiceOptions): Built {
+function buildVoice(c: BaseAudioContext, chain: Chain, set: UiSoundSet, recipe: SoundRecipe, t: number, o: VoiceOptions): Built {
   const rng = o.rng ?? Math.random;
-  const vary = recipe.vary ?? {};
   const spread = (amount = 0) => (rng() * 2 - 1) * amount;
-  const cents = spread(vary.cents);
-  const timbre = 1 + spread(vary.timbre);
-  const base = recipe.follow ? followNote(o.value ?? 0, recipe.follow.from, recipe.follow.to) : 0;
-  const nodes: AudioNode[] = [];
-  const sources: AudioScheduledSourceNode[] = [];
-  let end = t;
+  const inst: Instrument = recipe.voice ? { ...set.instrument, ...recipe.voice } : set.instrument;
+  const human = recipe.human ?? {};
+  const variant = recipe.variants?.length ? recipe.variants[(o.variant ?? 0) % recipe.variants.length] : undefined;
+  const base = recipe.follow ? walkNote(o.value ?? 0, recipe.follow) : 0;
+  const bag: Bag = { nodes: [], sources: [] };
 
   const out = c.createGain();
-  out.gain.value = dbToGain(recipe.db + (o.db ?? 0) + spread(vary.db));
-  nodes.push(out);
-  let tail: AudioNode = out;
-  const pan = Math.max(-1, Math.min(1, o.pan ?? 0));
-  if (pan !== 0 && typeof c.createStereoPanner === "function") {
-    const panner = c.createStereoPanner();
-    panner.pan.value = pan;
-    out.connect(panner);
-    nodes.push(panner);
-    tail = panner;
-  }
-  tail.connect(chain.input);
+  out.gain.value = dbToGain(recipe.db + (o.db ?? 0));
+  bag.nodes.push(out);
+  const tail = panner(c, clamp(o.pan ?? 0, -1, 1), chain.input, bag);
+  if (tail === chain.input) out.connect(chain.input);
+  else out.connect(tail);
   if (recipe.room > 0 && !o.dry) {
     const send = c.createGain();
     send.gain.value = recipe.room;
-    tail.connect(send);
+    out.connect(send);
     send.connect(chain.room);
-    nodes.push(send);
+    bag.nodes.push(send);
   }
 
-  for (const layer of recipe.layers) {
-    const at = t + (layer.at ?? 0);
-    if (layer.kind === "tone") {
-      const hz = noteHz(base + layer.note) * 2 ** (cents / 1200);
-      const amp = c.createGain();
-      amp.connect(out);
-      nodes.push(amp);
-      const stopAt = envelope(amp.gain, at, layer.attack, layer.t60, layer.gain) + 0.006;
-      const osc = c.createOscillator();
-      osc.type = layer.wave ?? "sine";
-      osc.frequency.setValueAtTime(hz, at);
-      if (layer.glide) osc.frequency.exponentialRampToValueAtTime(hz * 2 ** (layer.glide.semis / 12), at + layer.glide.time);
-      osc.connect(amp);
-      nodes.push(osc);
-      sources.push(osc);
-      osc.start(at);
-      osc.stop(stopAt);
-      if (layer.fm) {
-        const mod = c.createOscillator();
-        mod.type = "sine";
-        mod.frequency.setValueAtTime(hz * layer.fm.ratio, at);
-        if (layer.glide) mod.frequency.exponentialRampToValueAtTime(hz * layer.fm.ratio * 2 ** (layer.glide.semis / 12), at + layer.glide.time);
-        const depth = c.createGain();
-        const d0 = Math.max(1e-3, hz * layer.fm.index * timbre);
-        depth.gain.setValueAtTime(d0, at);
-        depth.gain.exponentialRampToValueAtTime(d0 * 0.05, at + Math.max(0.002, layer.fm.decay));
-        mod.connect(depth);
-        depth.connect(osc.frequency);
-        nodes.push(mod, depth);
-        sources.push(mod);
-        mod.start(at);
-        mod.stop(stopAt);
-      }
-      for (const p of layer.partials ?? []) {
-        const pOsc = c.createOscillator();
-        pOsc.type = "sine";
-        pOsc.frequency.setValueAtTime(hz * p.ratio * 2 ** ((p.cents ?? 0) / 1200), at);
-        if (layer.glide) pOsc.frequency.exponentialRampToValueAtTime(hz * p.ratio * 2 ** ((layer.glide.semis * 100 + (p.cents ?? 0)) / 1200), at + layer.glide.time);
-        const pAmp = c.createGain();
-        const pEnd = envelope(pAmp.gain, at, layer.attack, p.t60 ?? layer.t60, layer.gain * p.gain) + 0.006;
-        pOsc.connect(pAmp);
-        pAmp.connect(out);
-        nodes.push(pOsc, pAmp);
-        sources.push(pOsc);
-        pOsc.start(at);
-        pOsc.stop(pEnd);
-        end = Math.max(end, pEnd);
-      }
-      end = Math.max(end, stopAt);
-    } else {
-      const src = c.createBufferSource();
-      src.buffer = noiseBuffer(c, chain);
-      src.loop = true;
-      const filter = c.createBiquadFilter();
-      filter.type = layer.filter;
-      const hz = layer.hz * (1 + spread(vary.timbre) * 0.5);
-      filter.frequency.setValueAtTime(hz, at);
-      filter.Q.value = layer.q;
-      const amp = c.createGain();
-      const stopAt = envelope(amp.gain, at, layer.attack, layer.t60, layer.gain) + 0.006;
-      if (layer.sweepTo) filter.frequency.exponentialRampToValueAtTime(layer.sweepTo * (hz / layer.hz), at + layer.attack + layer.t60 * 0.6);
-      src.connect(filter);
-      filter.connect(amp);
-      amp.connect(out);
-      nodes.push(src, filter, amp);
-      sources.push(src);
-      src.start(at, rng() * 0.9);
-      src.stop(stopAt);
-      end = Math.max(end, stopAt);
-    }
+  let end = t;
+  const count = recipe.notes.length;
+  recipe.notes.forEach((note, i) => {
+    const late = i > 0 && human.ms ? (rng() * human.ms) / 1000 : 0;
+    const at = t + (note.at ?? 0) + late;
+    const cents = (variant?.cents ?? 0) + spread(human.cents);
+    const hz = noteHz(base + note.n + (variant?.dn ?? 0)) * 2 ** (cents / 1200);
+    const vel = (note.vel ?? 0.6) * (variant?.vel ?? 1) + spread(human.vel);
+    const width = recipe.width ?? 0;
+    const pan = note.pan ?? (count > 1 && width ? width * (i % 2 ? 1 : -1) * (0.4 + (0.6 * i) / (count - 1)) : 0);
+    end = Math.max(end, buildNote(c, chain, inst, hz, at, vel, { attack: note.attack, t60: note.t60, pan, rng }, out, bag));
+  });
+  for (const layer of recipe.layers ?? []) end = Math.max(end, buildLayer(c, chain, layer, t + (layer.at ?? 0), rng, out, bag));
+  return { out, nodes: bag.nodes, sources: bag.sources, end };
+}
+
+/** Cuts a voice's tail from `at` over the time constant `tau` (a newer tap has come); returns its new end */
+function duck(b: Built, at: number, tau: number): number {
+  const stop = Math.min(b.end, at + tau * 7);
+  try {
+    const g = b.out.gain;
+    if (typeof g.cancelAndHoldAtTime === "function") g.cancelAndHoldAtTime(at);
+    else g.cancelScheduledValues(at);
+    g.setTargetAtTime(0, at, tau);
+    for (const s of b.sources) s.stop(stop);
+  } catch {
+    return b.end;
   }
-  return { out, nodes, sources, end };
+  return stop;
 }
 
 function disconnectAll(nodes: readonly AudioNode[]): void {
@@ -796,20 +1385,53 @@ function disconnectAll(nodes: readonly AudioNode[]): void {
   }
 }
 
-// ---- The live engine -------------------------------------------------------------------------------------------------
+// ---- The performer: rate limits, round robin, the repeat dip and tail ducking (live and offline alike) ---------------
 
-interface Voice {
+interface Played {
   event: UiSoundEvent;
   /** On the context's clock */
   start: number;
   end: number;
   built: Built;
+}
+
+class Performer {
+  private last = new Map<UiSoundEvent, number>();
+  private runs = new Map<UiSoundEvent, number>();
+  private turns = new Map<UiSoundEvent, number>();
+
+  /** Whether `event` may sound at `t` (s on the context's clock), and how: null when the rate limit drops it */
+  plan(event: UiSoundEvent, t: number, gapMs: number, force: boolean): { variant: number; dipDb: number } | null {
+    const last = this.last.get(event);
+    // Either way round: a journey schedules its steps ahead of the clock
+    if (!force && last !== undefined && Math.abs(t - last) * 1000 < gapMs) return null;
+    const run = last !== undefined && Math.abs(t - last) * 1000 < REPEAT_RUN_MS ? (this.runs.get(event) ?? 0) + 1 : 0;
+    this.runs.set(event, run);
+    this.last.set(event, t);
+    const variant = (this.turns.get(event) ?? -1) + 1;
+    this.turns.set(event, variant);
+    const dipDb = DUCK_TAU[event] !== undefined ? -Math.min(REPEAT_DIP_MAX_DB, run * REPEAT_DIP_DB) : 0;
+    return { variant, dipDb };
+  }
+
+  /** A new tap of `event` at `t` cuts the tails of the earlier ones still ringing */
+  duckBefore(event: UiSoundEvent, t: number, played: readonly Played[]): void {
+    const tau = DUCK_TAU[event];
+    if (tau === undefined) return;
+    for (const p of played) if (p.event === event && p.start < t - 0.005 && p.end > t) p.end = duck(p.built, t, tau);
+  }
+}
+
+// ---- The live engine -------------------------------------------------------------------------------------------------
+
+interface Voice extends Played {
   left: number;
   done: boolean;
 }
 
 let ctx: AudioContext | null = null;
 let chain: Chain | null = null;
+let performer = new Performer();
 /** Suspended by the idle rule (a later cue wakes it), as against never started */
 let sleeping = false;
 /** A gesture reached primeUiSound / unlockUiSound (for browsers without navigator.userActivation) */
@@ -817,8 +1439,6 @@ let sawGesture = false;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 let warned = false;
 const voices: Voice[] = [];
-const lastAt = new Map<UiSoundEvent, number>();
-const runs = new Map<UiSoundEvent, number>();
 let deferred: { event: UiSoundEvent; opts: PlayOptions; at: number } | null = null;
 const stats = { played: 0, limited: 0, dropped: 0, stolen: 0, peakVoices: 0, contexts: 0 };
 /** The last cues scheduled, newest last (the kit shows them; the checks read them) */
@@ -849,6 +1469,7 @@ function contextNow(): AudioContext | null {
     ctx = new AudioCtx({ latencyHint: "interactive" });
     stats.contexts++;
     sleeping = false;
+    performer = new Performer();
   } catch (err) {
     warnOnce("no audio context; the menus stay silent", err);
     return null;
@@ -864,14 +1485,24 @@ function resume(c: AudioContext): Promise<void> {
   }
 }
 
+/** The interface level, the room's return and the warmth, from the settings (smoothly, never a click) */
 function applyLevel(): void {
   if (!ctx || !chain) return;
-  const level = getUiSoundSettings().volume * masterLevel();
-  try {
-    chain.level.gain.setTargetAtTime(level, ctx.currentTime, 0.02);
-  } catch {
-    chain.level.gain.value = level;
-  }
+  const s = getUiSoundSettings();
+  const now = ctx.currentTime;
+  const set = (p: AudioParam, v: number) => {
+    try {
+      p.setTargetAtTime(v, now, 0.03);
+    } catch {
+      p.value = v;
+    }
+  };
+  set(chain.level.gain, s.volume * masterLevel());
+  set(chain.wet.gain, wetGain(s.space));
+  set(chain.warm.frequency, warmHz(s.warmth));
+  const d = driveFor(s.warmth);
+  set(chain.drive.gain, d / SAT_RANGE);
+  set(chain.makeup.gain, SAT_RANGE / d);
 }
 
 /**
@@ -907,17 +1538,7 @@ function release(v: Voice): void {
 /** Fades a voice out over a few ms and stops it (a newer one takes its place) */
 function steal(v: Voice, c: BaseAudioContext): void {
   if (v.done) return;
-  const now = c.currentTime;
-  const g = v.built.out.gain;
-  try {
-    if (typeof g.cancelAndHoldAtTime === "function") g.cancelAndHoldAtTime(now);
-    else g.cancelScheduledValues(now);
-    g.setTargetAtTime(0, now, 0.004);
-    for (const s of v.built.sources) s.stop(now + 0.03);
-  } catch {
-    release(v);
-  }
-  v.end = Math.min(v.end, now + 0.03);
+  v.end = duck(v.built, c.currentTime, 0.006);
   stats.stolen++;
 }
 
@@ -1010,31 +1631,28 @@ export function playUiSound(event: UiSoundEvent, opts: PlayOptions = {}): boolea
 function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): boolean {
   const s = getUiSoundSettings();
   const policy = POLICY[event];
-  const nowMs = performance.now();
-  const last = lastAt.get(event);
-  if (!opts.force && last !== undefined && nowMs - last < (opts.gapMs ?? policy.gapMs)) {
+  const t = c.currentTime + LEAD_S + Math.max(0, opts.delay ?? 0);
+  const plan = performer.plan(event, t, opts.gapMs ?? policy.gapMs, opts.force === true);
+  if (!plan) {
     stats.limited++;
     return false;
   }
-  const run = last !== undefined && nowMs - last < REPEAT_RUN_MS ? (runs.get(event) ?? 0) + 1 : 0;
-  runs.set(event, run);
-  lastAt.set(event, nowMs);
-  if (!chain) {
-    chain = buildChain(c, s.volume * masterLevel());
-  } else applyLevel();
-  const t = c.currentTime + LEAD_S + Math.max(0, opts.delay ?? 0);
+  if (!chain) chain = buildChain(c, s.volume * masterLevel(), s);
+  else applyLevel();
   // Room for this one: the oldest of the same cue past its limit, then the oldest of all past the total. Only voices
   // sounding now and still sounding when this one starts count: a sequence's later steps wait their turn untouched
   const sounding = (v: Voice) => !v.done && v.start <= c.currentTime + LEAD_S && v.end > t;
+  performer.duckBefore(event, t, voices.filter((v) => !v.done));
   const same = voices.filter((v) => v.event === event && sounding(v));
   for (let i = 0; i <= same.length - policy.maxSame; i++) steal(same[i], c);
   const live = voices.filter(sounding);
   for (let i = 0; i <= live.length - MAX_VOICES; i++) steal(live[i], c);
-  const dip = event === "move" || event === "tick" ? -Math.min(REPEAT_DIP_MAX_DB, run * REPEAT_DIP_DB) : 0;
-  const built = buildVoice(c, chain, UI_SOUND_SETS[s.set].sounds[event], t, {
+  const set = UI_SOUND_SETS[s.set];
+  const built = buildVoice(c, chain, set, set.sounds[event], t, {
     value: opts.value,
     pan: typeof opts.pan === "function" ? opts.pan() : opts.pan,
-    db: (opts.db ?? 0) + dip,
+    db: (opts.db ?? 0) + plan.dipDb,
+    variant: plan.variant,
   });
   const voice: Voice = { event, start: t, end: built.end, built, left: built.sources.length, done: false };
   for (const src of built.sources) {
@@ -1046,7 +1664,7 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   stats.played++;
   recent.push(event);
   if (recent.length > 12) recent.shift();
-  stats.peakVoices = Math.max(stats.peakVoices, voices.length);
+  stats.peakVoices = Math.max(stats.peakVoices, voices.filter(sounding).length);
   if (idleTimer !== null) {
     clearTimeout(idleTimer);
     idleTimer = null;
@@ -1061,7 +1679,7 @@ export function stealUiSound(event: UiSoundEvent, withinS: number): void {
   for (const v of voices) if (v.event === event && !v.done && c.currentTime - v.start < withinS) steal(v, c);
 }
 
-// ---- A menu journey (the kit's sequence button and the measured sequence.wav) ------------------------------------
+// ---- Journeys (the kit's buttons and the measured sequences) -------------------------------------------------------
 
 export interface SequenceStep {
   event: UiSoundEvent;
@@ -1071,30 +1689,79 @@ export interface SequenceStep {
   pan?: number;
 }
 
-/** Move, move, move, confirm, open, move, tick ×5 rising, toggle on, back, close */
-export const UI_SOUND_SEQUENCE: readonly SequenceStep[] = [
-  { event: "move", at: 0, pan: -0.1 },
-  { event: "move", at: 0.2, pan: -0.1 },
-  { event: "move", at: 0.4, pan: -0.1 },
-  { event: "confirm", at: 0.75, pan: -0.1 },
-  { event: "open", at: 1.15 },
-  { event: "move", at: 1.75, pan: 0.1 },
-  { event: "tick", at: 2.1, value: 0.2, pan: 0.15 },
-  { event: "tick", at: 2.22, value: 0.3, pan: 0.15 },
-  { event: "tick", at: 2.34, value: 0.4, pan: 0.15 },
-  { event: "tick", at: 2.46, value: 0.5, pan: 0.15 },
-  { event: "tick", at: 2.58, value: 0.6, pan: 0.15 },
-  { event: "toggleOn", at: 3.0, pan: 0.15 },
-  { event: "back", at: 3.55 },
-  { event: "close", at: 4.0 },
-];
+const steps = (list: readonly (readonly [UiSoundEvent, number, number?, number?])[]): SequenceStep[] =>
+  list.map(([event, at, value, pan]) => ({ event, at, value, pan }));
 
-/** Plays the journey (or another) in the chosen set, every step at its time on the audio clock */
-export function playUiSequence(steps: readonly SequenceStep[] = UI_SOUND_SEQUENCE): void {
+/** Move, move, move, confirm, open, move, tick ×5 rising, toggle on, back, close */
+export const UI_SOUND_SEQUENCE: readonly SequenceStep[] = steps([
+  ["move", 0, undefined, -0.1],
+  ["move", 0.2, undefined, -0.1],
+  ["move", 0.4, undefined, -0.1],
+  ["confirm", 0.75, undefined, -0.1],
+  ["open", 1.25],
+  ["move", 1.95, undefined, 0.1],
+  ["tick", 2.3, 0.2, 0.15],
+  ["tick", 2.42, 0.3, 0.15],
+  ["tick", 2.54, 0.4, 0.15],
+  ["tick", 2.66, 0.5, 0.15],
+  ["tick", 2.78, 0.6, 0.15],
+  ["toggleOn", 3.2, undefined, 0.15],
+  ["back", 3.8],
+  ["close", 4.3],
+]);
+
+export const UI_SOUND_JOURNEYS = {
+  menu: { label: "Menu journey", hint: "Three moves, confirm, a panel opens, a move, five rising ticks, a switch on, back, close", steps: UI_SOUND_SEQUENCE },
+  /** Browsing a garage: a run of moves, a tab switch, more moves, a choice */
+  browse: {
+    label: "Browse",
+    hint: "Six moves along a row, a tab switch, four quick moves, a pause, confirm",
+    steps: steps([
+      ["move", 0, undefined, -0.25],
+      ["move", 0.16, undefined, -0.15],
+      ["move", 0.32, undefined, -0.05],
+      ["move", 0.48, undefined, 0.05],
+      ["move", 0.64, undefined, 0.15],
+      ["move", 0.8, undefined, 0.25],
+      ["tab", 1.25, undefined, 0.2],
+      ["move", 1.75, undefined, 0.1],
+      ["move", 1.86, undefined, 0],
+      ["move", 1.97, undefined, -0.1],
+      ["move", 2.08, undefined, -0.2],
+      ["move", 2.55, undefined, -0.2],
+      ["confirm", 2.95, undefined, -0.2],
+    ]),
+  },
+  /** Setting up a race: moves, a choice, a panel, laps stepped up, an assist switched on, Start */
+  race: {
+    label: "Start a race",
+    hint: "Moves, confirm, a panel opens, laps stepped up, an assist on, Start",
+    steps: steps([
+      ["move", 0, undefined, -0.1],
+      ["move", 0.18, undefined, -0.1],
+      ["move", 0.36, undefined, -0.1],
+      ["confirm", 0.7, undefined, -0.1],
+      ["open", 1.15],
+      ["tick", 1.85, 0.1, 0.1],
+      ["tick", 2.0, 0.2, 0.1],
+      ["tick", 2.15, 0.3, 0.1],
+      ["tick", 2.3, 0.4, 0.1],
+      ["move", 2.65, undefined, 0.1],
+      ["toggleOn", 2.95, undefined, 0.15],
+      ["move", 3.4, undefined, 0],
+      ["start", 3.75],
+    ]),
+  },
+} as const satisfies Record<string, { label: string; hint: string; steps: readonly SequenceStep[] }>;
+export const UI_SOUND_JOURNEY_IDS = ["menu", "browse", "race"] as const satisfies readonly (keyof typeof UI_SOUND_JOURNEYS)[];
+export type UiSoundJourneyId = keyof typeof UI_SOUND_JOURNEYS;
+
+/** Plays a journey in the chosen set, every step at its time on the audio clock */
+export function playUiSequence(list: readonly SequenceStep[] = UI_SOUND_SEQUENCE): void {
   const c = contextNow();
   if (!c) return;
   const go = () => {
-    for (const step of steps) schedule(c, step.event, { value: step.value, pan: step.pan, delay: step.at, force: true });
+    for (const step of list) schedule(c, step.event, { value: step.value, pan: step.pan, delay: step.at, force: true });
   };
   if (c.state === "running") go();
   else void resume(c).then(() => ctx === c && c.state === "running" && go());
@@ -1110,26 +1777,53 @@ export interface RenderOptions {
   seed?: number;
   /** Without the room */
   dry?: boolean;
+  /** Space and Warmth (default the settings' defaults) */
+  space?: number;
+  warmth?: number;
+  /** Apply the live rate limits (a held key); by default every step sounds, as a journey does */
+  limit?: boolean;
+  /** Seconds of tail after the last step */
+  tail?: number;
 }
 
 /** Renders one cue through the same chain into a stereo buffer: what the measurement reads */
-export async function renderUiSound(event: UiSoundEvent, o: RenderOptions & VoiceOptions): Promise<AudioBuffer> {
-  return renderSteps([{ event, at: 0, value: o.value, pan: o.pan }], o, 0.75);
+export async function renderUiSound(event: UiSoundEvent, o: RenderOptions & { value?: number; pan?: number; variant?: number }): Promise<AudioBuffer> {
+  return renderSteps([{ event, at: 0, value: o.value, pan: o.pan }], o, o.variant ?? 0);
 }
 
-/** Renders a sequence (the journey by default) */
-export async function renderUiSequence(o: RenderOptions, steps: readonly SequenceStep[] = UI_SOUND_SEQUENCE): Promise<AudioBuffer> {
-  const last = steps.reduce((m, s) => Math.max(m, s.at), 0);
-  return renderSteps(steps, o, last + 0.75);
+/** Renders a sequence (the menu journey by default), with the round robin, repeat dip and ducking of the live engine */
+export async function renderUiSequence(o: RenderOptions, list: readonly SequenceStep[] = UI_SOUND_SEQUENCE): Promise<AudioBuffer> {
+  return renderSteps(list, o, 0);
 }
 
-async function renderSteps(steps: readonly SequenceStep[], o: RenderOptions, seconds: number): Promise<AudioBuffer> {
+/** Renders a recipe of the set's instrument that no event uses (the measurement's single notes) */
+export async function renderUiRecipe(recipe: SoundRecipe, o: RenderOptions): Promise<AudioBuffer> {
   const sr = o.sampleRate ?? 48000;
-  const c = new OfflineAudioContext(2, Math.ceil(sr * seconds), sr);
-  const ch = buildChain(c, o.level ?? 1);
+  const c = new OfflineAudioContext(2, Math.ceil(sr * (o.tail ?? 2.5)), sr);
+  const d = DEFAULT_UI_SOUND_SETTINGS;
+  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? d.space, warmth: o.warmth ?? d.warmth });
+  buildVoice(c, ch, UI_SOUND_SETS[o.set], recipe, 0.01, { rng: mulberry32(o.seed ?? 1), dry: o.dry });
+  return c.startRendering();
+}
+
+async function renderSteps(list: readonly SequenceStep[], o: RenderOptions, firstVariant: number): Promise<AudioBuffer> {
+  const sr = o.sampleRate ?? 48000;
+  const last = list.reduce((m, s) => Math.max(m, s.at), 0);
+  const c = new OfflineAudioContext(2, Math.ceil(sr * (last + (o.tail ?? 2.5))), sr);
+  const d = DEFAULT_UI_SOUND_SETTINGS;
+  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? d.space, warmth: o.warmth ?? d.warmth });
   const rng = mulberry32(o.seed ?? 1);
-  for (const step of steps) {
-    buildVoice(c, ch, UI_SOUND_SETS[o.set].sounds[step.event], step.at, { value: step.value, pan: step.pan, rng, dry: o.dry });
+  const set = UI_SOUND_SETS[o.set];
+  const perf = new Performer();
+  const played: Played[] = [];
+  for (const step of list) {
+    const t = 0.01 + step.at;
+    const plan = perf.plan(step.event, t, POLICY[step.event].gapMs, o.limit !== true);
+    if (!plan) continue;
+    perf.duckBefore(step.event, t, played);
+    const variant = list.length === 1 ? firstVariant : plan.variant;
+    const built = buildVoice(c, ch, set, set.sounds[step.event], t, { value: step.value, pan: step.pan, rng, dry: o.dry, db: plan.dipDb, variant });
+    played.push({ event: step.event, start: t, end: built.end, built });
   }
   return c.startRendering();
 }
