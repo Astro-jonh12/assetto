@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore }
 import { useTranslations } from "use-intl/react";
 import { t as tr } from "@/i18n/runtime";
 import {
+  getMultiplayerManager,
   hasTurnServer,
   loadUserTurnServer,
   MP_QUALIFYING_MINUTES,
@@ -18,9 +19,11 @@ import {
   type MpQualifyingMinutes,
   type MpRaceRules,
   type MpStartType,
+  type LeftNotice,
   type P2PConnectionStatus,
   type PeerNetStats,
 } from "@/lib/sim/multiplayer-sync";
+import { BLOCKING_ROAD_RULE, WRONG_WAY_RULE } from "@/lib/net/steward/auto-moderation";
 import {
   DEFAULT_SESSION_CONDITIONS,
   TIME_OF_DAY_LABELS,
@@ -39,7 +42,7 @@ import { RACE_START_MODE_HINTS, RACE_START_MODE_LABELS, RACE_START_MODES, type R
 import { CARS, carClass, carClassesInUse } from "@/lib/cars/car-registry";
 import { getTrackInfo, TRACKS } from "@/lib/track-registry";
 import { roomTrackStatus } from "@/lib/mods/room-content";
-import { Button, Card, ConfirmDialog, Disclosure, Segmented, Select, SettingRow, Slider, Stepper, TextField, Toggle, Well } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Disclosure, Modal, Segmented, Select, SettingRow, Slider, Stepper, TextField, Toggle, Well } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { BadgeLegend, DriverBadges } from "@/components/ui/DriverBadges";
 import { AiTag, PlayerTag, SessionBadge } from "@/components/ui/badges";
@@ -749,6 +752,60 @@ function LobbySettingsCards({
   );
 }
 
+/**
+ * Why the player is out of a room or a race (multiplayer-sync.ts `status.left`): what happened in plain words and what
+ * to do, staying until dismissed
+ */
+function LeftDialog({ left, onClose }: { left: LeftNotice | undefined; onClose: () => void }) {
+  const tx = useTranslations("hud.multiplayerPanel.left");
+  // The last reason stays in the dialog while it closes
+  const [shown, setShown] = useState(left);
+  useEffect(() => {
+    if (left) setShown(left);
+  }, [left]);
+  const l = left ?? shown;
+  const words = !l
+    ? null
+    : l.why === "kicked"
+      ? { title: tx("kickedTitle"), body: tx("kickedBody"), todo: tx("kickedDo") }
+      : l.why === "race_control"
+        ? {
+            title: tx("raceControlTitle"),
+            body:
+              l.rule === "wrong_way"
+                ? tx("raceControlWrongWay", { seconds: WRONG_WAY_RULE.durationS, pits: WRONG_WAY_RULE.pitsBeforeKick })
+                : l.rule === "blocking"
+                  ? tx("raceControlBlocking", { seconds: BLOCKING_ROAD_RULE.durationS, pits: BLOCKING_ROAD_RULE.pitsBeforeKick })
+                  : tx("raceControlOther"),
+            todo: tx("raceControlDo"),
+          }
+        : l.why === "version"
+          ? { title: tx("versionTitle"), body: tx("versionBody"), todo: tx("versionDo") }
+          : l.why === "graphics"
+            ? { title: tx("graphicsTitle"), body: tx("graphicsBody"), todo: tx("graphicsDo") }
+            : { title: tx("lostHostTitle"), body: tx("lostHostBody"), todo: tx("lostHostDo") };
+  return (
+    <Modal
+      open={left !== undefined}
+      onClose={onClose}
+      size="md"
+      title={words?.title ?? ""}
+      footer={
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={onClose}>
+            {tx("ok")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3 text-[14px] leading-snug text-lc-chalk">
+        <p className="m-0">{words?.body}</p>
+        <p className="m-0 text-lc-slate">{words?.todo}</p>
+      </div>
+    </Modal>
+  );
+}
+
 /** Private rooms: host one and share its link, or join a friend's with their code; the lobby once in one */
 export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   p2pStatus,
@@ -1397,6 +1454,8 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
       <span className="sr-only" aria-live="polite">
         {p2pState === "connected" ? tx("room.connected", { count: connected }) : p2pState === "signaling" ? tx("room.connecting") : ""}
       </span>
+      {/* Why the player is out of a room or a race, until they have read it */}
+      <LeftDialog left={p2pStatus?.left} onClose={() => getMultiplayerManager().dismissLeft()} />
       {/* The last online race's replay, until the next race starts */}
       {lastRaceReplay ? (
         <Card title={tx("lastRace.title")} bodyClassName="gap-3">

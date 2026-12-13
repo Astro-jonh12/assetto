@@ -2888,6 +2888,12 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     mp.onRaceResult = (result) => {
       if (session) mpRaceOf(session.race)?.applyResult(result);
     };
+    // Taken out of the room by its host: said at once where the player is, and the Multiplayer panel (whose dialog
+    // says why and what to do, `status.left`) is where the title menu opens next
+    mp.onKicked = () => {
+      showMpCarNotice(tr("game.connection.kickedByHost"));
+      setTitleInitialPanel("multiplayer");
+    };
     mp.onSteward = (msg) => {
       const race = raceFor(msg.id);
       if (!race) return;
@@ -2946,6 +2952,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       mp.onRaceAbort = undefined;
       mp.onRaceFinish = undefined;
       mp.onRaceResult = undefined;
+      mp.onKicked = undefined;
       mp.onSteward = undefined;
       mp.onDirectorCall = undefined;
       mp.onFlagRequest = undefined;

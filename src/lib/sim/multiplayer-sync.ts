@@ -304,7 +304,26 @@ export interface P2PConnectionStatus {
   passwordRefused?: 'needed' | 'wrong';
   /** The room that asked for the password, to join again with it */
   passwordRoom?: string;
+  /**
+   * Why this player is out of a room or a race, until dismissed (`dismissLeft`) or the next room or race is hosted or
+   * joined: the Multiplayer panel shows it as a dialog
+   */
+  left?: LeftNotice;
 }
+
+/**
+ * Why a player is out: taken out of a room by its host; taken out of a race by race control (`rule`: the
+ * auto-moderation rule, src/lib/net/steward/auto-moderation.ts, or another call); another version of the game than the
+ * host's or the race server's; the connection to the host lost; this device's graphics context lost
+ */
+export type LeftReason =
+  | { why: 'kicked' }
+  | { why: 'race_control'; rule: 'wrong_way' | 'blocking' | 'other' }
+  | { why: 'version' }
+  | { why: 'lost_host' }
+  | { why: 'graphics' };
+/** A reason with a number of its own (a later one is a new notice) */
+export type LeftNotice = LeftReason & { id: number };
 
 /** Where this player stands with the scheduled races (the race server, cloudflare/api/race.ts) */
 export interface ScheduledRaceStatus {
@@ -696,6 +715,9 @@ export class MultiplayerSyncManager {
   public onRaceResult?: (result: ResultMessage) => void;
   /** This guest was taken out of a private room by its host */
   public onKicked?: () => void;
+  /** This player is out of a room or a race, with the reason (`status.left` carries it too) */
+  public onLeft?: (left: LeftNotice) => void;
+  private leftSeq = 0;
   /** A race control call (src/lib/net/steward), from the race server or the room's host */
   public onSteward?: (msg: Extract<ControlMessage, { type: 'steward' }>) => void;
   /** A room's host: a car's contact report, for its race control */
@@ -847,6 +869,36 @@ export class MultiplayerSyncManager {
     this.onStatusChange?.({ ...this.status });
   }
 
+  /**
+   * Notes why this player is out (`status.left`). A reason already showing is not replaced by the same one said again
+   * (a kick comes from the host and from the room server), nor by the link closing after it: a kicked or refused
+   * guest's connection goes next, which is no news
+   */
+  private noteLeft(reason: LeftReason): void {
+    const showing = this.status.left;
+    if (showing && (showing.why === reason.why || reason.why === 'lost_host')) return;
+    const left: LeftNotice = { ...reason, id: ++this.leftSeq };
+    this.emitStatus({ left });
+    this.onLeft?.(left);
+  }
+
+  /** The game says why this player is out when only it knows (the graphics context lost, drive-session.ts) */
+  public reportLeft(reason: LeftReason): void {
+    this.noteLeft(reason);
+  }
+
+  /** The player has read why they are out */
+  public dismissLeft(): void {
+    if (this.status.left) this.emitStatus({ left: undefined });
+  }
+
+  /** Race control took this player's car out of the race (a call that is news, not one sent again for the log) */
+  private noteStewardCall(msg: Extract<ControlMessage, { type: 'steward' }>): void {
+    if (msg.replay || msg.call.kind !== 'removed' || msg.call.peer !== this.localPeerId) return;
+    const reason = msg.call.reason;
+    this.noteLeft({ why: 'race_control', rule: reason === 'wrong_way' || reason === 'blocking' ? reason : 'other' });
+  }
+
   private initTransports(): void {
     if (typeof window === 'undefined') return;
 
@@ -923,6 +975,7 @@ export class MultiplayerSyncManager {
       roomCode,
       state: 'signaling',
       statusText: tx('game.connection.openingRoom', { code: roomCode }),
+      left: undefined,
       passwordRefused: undefined,
       passwordRoom: undefined,
     });
@@ -1231,6 +1284,7 @@ export class MultiplayerSyncManager {
       roomCode,
       state: 'signaling',
       statusText: tx('game.connection.joiningRoom', { code: roomCode }),
+      left: undefined,
       passwordRefused: undefined,
       passwordRoom: undefined,
     });
@@ -1715,6 +1769,7 @@ export class MultiplayerSyncManager {
     } else if (!this.isHost) {
       // A guest's one connection is to its host, and nothing dials it again: say so rather than wait forever
       this.emitStatus({ state: 'error', statusText: tx('game.connection.lostHost') });
+      this.noteLeft({ why: 'lost_host' });
     } else if (this.status.mode === 'room_host') {
       const code = this.status.roomCode;
       const up = this.signalingWs !== null && this.signalingWs.readyState === WebSocket.OPEN;
@@ -2119,6 +2174,7 @@ export class MultiplayerSyncManager {
     this.closeSignaling();
     this.becomeGuest();
     this.emitStatus({ state: 'error', roomCode: '', statusText: tx('game.connection.kickedByHost') });
+    this.noteLeft({ why: 'kicked' });
     this.onKicked?.();
   }
 
@@ -2151,6 +2207,7 @@ export class MultiplayerSyncManager {
     this.closeSignaling();
     this.becomeGuest();
     this.emitStatus({ state: 'error', roomCode: '', statusText: VERSION_MISMATCH() });
+    this.noteLeft({ why: 'version' });
   }
 
   /** Active vehicle/class restriction for the current room or race, or null when unrestricted / offline */
@@ -2320,7 +2377,7 @@ export class MultiplayerSyncManager {
   public hostLocal(): void {
     // A room left on the broker would keep retrying and write its own status over this one
     this.closeSignaling();
-    this.emitStatus({ mode: 'local', state: 'connected', statusText: tx('game.connection.hostingTabs') });
+    this.emitStatus({ mode: 'local', state: 'connected', statusText: tx('game.connection.hostingTabs'), left: undefined });
     this.becomeHost();
   }
 
@@ -2617,7 +2674,10 @@ export class MultiplayerSyncManager {
 
   /** A room's host: a race control call, to everyone (or, sent again to a player who came in late, to `to`) */
   public sendSteward(msg: Extract<ControlMessage, { type: 'steward' }>, to?: string): void {
-    if (this.isHost) this.sendControl(msg, to);
+    if (!this.isHost) return;
+    // The host's own car is judged by its own race control: a call about it never comes back over the wire
+    if (to === undefined) this.noteStewardCall(msg);
+    this.sendControl(msg, to);
   }
 
   /**
@@ -3076,8 +3136,10 @@ export class MultiplayerSyncManager {
         if (this.hostId !== null && from !== this.hostId && nowMs - this.lastHostLobbyMs < HOST_SILENT_MS) break;
         // A host on another version of the game (an older one says none; the race server says no physics revision)
         if (msg.lobby.proto !== PROTOCOL_VERSION || (msg.lobby.sim !== undefined && msg.lobby.sim !== this.simVersion())) {
-          if (this.inScheduledRace) this.failRace(tx(RACE_REFUSALS.update));
-          else this.leaveForVersion();
+          if (this.inScheduledRace) {
+            this.failRace(tx(RACE_REFUSALS.update));
+            this.noteLeft({ why: 'version' });
+          } else this.leaveForVersion();
           break;
         }
         this.lastHostLobbyMs = nowMs;
@@ -3139,6 +3201,7 @@ export class MultiplayerSyncManager {
       case 'steward':
         // As the result: race control is the host's (or the race server's) alone
         if (this.isHost || from !== this.hostId || (!via && this.rtcPeers.size > 0)) break;
+        this.noteStewardCall(msg);
         this.onSteward?.(msg);
         break;
       case 'contact':
@@ -3296,7 +3359,7 @@ export class MultiplayerSyncManager {
     crypto.getRandomValues(bytes);
     this.raceToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
     this.raceIndex = null;
-    this.emitStatus({ mode: 'race_server', roomCode: '', state: 'signaling', statusText: tx('game.connection.joiningRace') });
+    this.emitStatus({ mode: 'race_server', roomCode: '', state: 'signaling', statusText: tx('game.connection.joiningRace'), left: undefined });
     this.emitRaceStatus({ state: 'joining', startsMs: null, text: '' });
     this.openRaceServer('next', 0);
   }
@@ -3471,6 +3534,8 @@ export class MultiplayerSyncManager {
           return;
         }
         this.failRace(welcomed ? tx('game.connection.raceLost') : tx('game.connection.raceServerUnreachable'));
+        // Out of a race it was in (never for one it didn't get into: the Races card says that)
+        if (welcomed) this.noteLeft({ why: 'lost_host' });
       };
     }).catch((err: unknown) => {
       // The read or the socket's setup threw: said as the server out of reach, never left on "joining"
