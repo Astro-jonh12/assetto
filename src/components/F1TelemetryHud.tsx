@@ -73,6 +73,7 @@ import { TyreCallChip } from "./hud/TyreCallChip";
 import { QualityNotice } from "./hud/QualityNotice";
 import { RaceIncidentFeed } from "./hud/RaceIncidentFeed";
 import { noticesCompact } from "./hud/race-messages";
+import { WrongWayNotice } from "./hud/WrongWayNotice";
 import { DamageWidget } from "./hud/DamageWidget";
 import { carClassCode } from "./hud/styles/game-style-parts";
 import { DamageAlert, useDamageAlert } from "./hud/DamageAlert";
@@ -83,7 +84,7 @@ import type { ReplayCarOption } from "@/lib/drive-session";
 import { TouchControls, type TouchCarState, type TouchControlsProps } from "./hud/TouchControls";
 import { getTrackInfo } from "@/lib/track-registry";
 import { useInputMode } from "./menu/input-mode";
-import { ACTIVE_TRACK_ID } from "@/lib/track-data";
+import { ACTIVE_TRACK_ID, getActivePointToPoint } from "@/lib/track-data";
 import { BladeHud, BLADE_STYLE } from "./hud/styles/BladeHud";
 import { TracksideHud, TRACKSIDE_STYLE } from "./hud/styles/TracksideHud";
 import { PitWallHud, PIT_WALL_STYLE } from "./hud/styles/PitWallHud";
@@ -993,6 +994,18 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
             ),
           )
         ) : null}
+        {/* Driving the wrong way round the lap, outside an online race (there the steward says it): the car's own
+            readings, so every tick; never in a replay, watching, or on a point-to-point course's return road */}
+        {!lightsPhase
+          ? live(LIVE_KEYS, (t) => (
+              <WrongWayNotice
+                t={t}
+                lapLengthM={track.totalLengthM}
+                active={!props.replay && !props.watch && !getActivePointToPoint()}
+                compact={compactNotices}
+              />
+            ))
+          : null}
         {/* A room's race director's flag over the race, and a drive-through or stop-go to serve (its speed moves) */}
         {!lightsPhase && race ? live(LIVE_KEYS, (t) => (t.race ? <RaceFlagBanner race={t.race} speedKmh={t.speedKmh} /> : null)) : null}
         {!lightsPhase && telemetry.pit && !ownPitStop
