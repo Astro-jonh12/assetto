@@ -116,6 +116,18 @@ const pane = readFileSync(join(root, "src/components/settings/panes/DisplayPane.
 const graphicsRows = pane.slice(pane.indexOf("export function GraphicsTab"), pane.indexOf("first\n", pane.indexOf("export function GraphicsTab")));
 check("the Mirrors row is in Display > Graphics", /\bcarMirrors,/.test(graphicsRows));
 
+// ---- The two mirror settings are told apart by name, and each hint says where the other one is (playtest: both
+// were called "Mirror")
+const en = JSON.parse(readFileSync(join(root, "src/i18n/messages/en/settings.json"), "utf8")) as {
+  rows: Record<string, { label: string; hint?: string }>;
+  categories?: unknown;
+};
+const carRow = en.rows.carMirrors;
+const hudRow = en.rows.virtualMirror;
+check("the car's mirrors and the HUD mirror have different names", carRow.label === "Car mirrors (3D)" && hudRow.label === "Virtual mirror (HUD)", `${carRow.label} / ${hudRow.label}`);
+check("the car mirrors' hint names the HUD mirror and where it is", Boolean(carRow.hint?.includes(hudRow.label) && carRow.hint.includes("Display > HUD")));
+check("the HUD mirror's hint names the car's mirrors and where they are", Boolean(hudRow.hint?.includes(carRow.label) && hudRow.hint.includes("Display > Graphics")));
+
 if (failed) {
   console.log(`\n${failed} check(s) failed`);
   process.exit(1);

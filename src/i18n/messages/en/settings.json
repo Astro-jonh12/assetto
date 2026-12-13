@@ -577,8 +577,8 @@
       "hint": "Applies to in-car views only. The driver is always shown in exterior, replay and Trackside TV views."
     },
     "carMirrors": {
-      "label": "Mirrors",
-      "hint": "Renders the car's physical mirrors. Turning this off draws plain glass and saves a render pass, improving performance on phones. The HUD mirror is configured separately."
+      "label": "Car mirrors (3D)",
+      "hint": "The mirrors on the car itself: wing mirrors, the interior mirror, a rear-view screen. Off, their glass is dark and the game saves a render pass, which helps most on phones. The rear-view strip at the top of the screen is a separate setting: Virtual mirror (HUD), under Display > HUD."
     },
     "hudScale": {
       "label": "Size"
@@ -590,8 +590,8 @@
       "label": "Lap summary"
     },
     "virtualMirror": {
-      "label": "Mirror",
-      "hint": "Auto shows the mirror when other cars are on track (races and online rooms), in views where the car's mirrors aren't visible, and in chase views during a race.",
+      "label": "Virtual mirror (HUD)",
+      "hint": "The rear-view strip at the top of the screen. Auto shows it when other cars are on track (races and online rooms), in views where the car's mirrors aren't visible, and in chase views during a race. The mirrors on the car itself are a separate setting: Car mirrors (3D), under Display > Graphics.",
       "options": {
         "auto": "Auto",
         "always": "Always",
