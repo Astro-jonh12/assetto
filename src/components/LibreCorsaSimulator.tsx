@@ -4534,17 +4534,19 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       {/* A wheel in a browser that can't give it force feedback: once per device, on the title screen */}
       <FfbBrowserNotice wanted={phase === "title" && !settingsOpen} />
       {/* The first drive in a cockpit view: where the seat and the field of view are set (#21). Not in a race, where it
-          would sit on the start lights and then show in traffic */}
+          would sit on the start lights and then show in traffic. Kept through the pause, where its buttons are (on track
+          it is a compact line with nothing to press); not over a replay */}
       <SeatPrompt
-        wanted={phase === "driving" && raceKind === "practice" && !paused && !settingsOpen && !seatPanel && !seatHintOn && vrState !== "on" && isNudgeView(activeCameraMode)}
+        wanted={phase === "driving" && raceKind === "practice" && !(paused && replayUi.active) && !settingsOpen && !seatPanel && !seatHintOn && vrState !== "on" && isNudgeView(activeCameraMode)}
         holdLabel={seatKeyLabel(settings)}
         onAdjust={() => session?.openSeatPanel()}
       />
-      {/* The second stall of a drive on the manual clutch: Auto clutch would have stopped it. Shown once */}
+      {/* The second stall of a drive on the manual clutch: Auto clutch would have stopped it. Shown once, its buttons in
+          the pause menu */}
       <StallPrompt
         source={telemetrySource}
         driving={phase === "driving"}
-        wanted={phase === "driving" && !settings.autoClutch && !paused && !settingsOpen && vrState !== "on"}
+        wanted={phase === "driving" && !settings.autoClutch && !(paused && replayUi.active) && !settingsOpen && vrState !== "on"}
         onTurnOn={() => setPreference("autoClutch", true)}
       />
       <TripleScreenPrompt

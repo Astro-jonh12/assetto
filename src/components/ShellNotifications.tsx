@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useSyncExternalStore } from "react";
-import { NotificationCentre, notifications, notify, type NotificationOver } from "@/components/ui";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import { NotificationCentre, notifications, notify, type NotificationInput, type NotificationOver } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 
 /*
@@ -66,16 +66,38 @@ export function ShellNotificationCentre({ over, quiet, covered, padJump }: Shell
   );
 }
 
-/** Says something on its own for as long as `when` holds, and takes it back when it stops (or this unmounts) */
-export function useNotice(id: string, when: boolean, input: () => Parameters<typeof notify>[0]): void {
-  const latest = React.useRef(input);
+/**
+ * Offers a message for as long as `when` holds, from the moment it starts to hold, and takes it back when it stops (or
+ * this unmounts): a message answered or timed out meanwhile is not offered again until `when` starts again. `words`
+ * stands for what it says: when it changes while the message is up (the language, a key rebound), it is said anew in
+ * place, its timer left as it was
+ */
+export function useNotice(id: string, when: boolean, input: () => NotificationInput, words = ""): void {
+  const latest = useRef(input);
   latest.current = input;
   useEffect(() => {
     if (!when) return;
     notify({ ...latest.current(), id });
     return () => notifications.dismiss(id, "program");
   }, [id, when]);
+  const said = useRef(words);
+  useEffect(() => {
+    if (said.current === words) return;
+    said.current = words;
+    if (!when || !notifications.get(id)) return;
+    const { duration: _duration, ...rest } = latest.current();
+    notifications.update(id, rest);
+  }, [id, when, words]);
 }
+
+/** A message's words in the volt the prompts use for the thing to press or turn on */
+export const voltB = (chunks: React.ReactNode) => <b className="font-semibold text-lc-volt">{chunks}</b>;
+
+/**
+ * A title that may run to two lines: a message on track is drawn as one compact line cut at its end, which would cut
+ * the key to hold or the setting to turn on from a tip (a gap in the kit's quiet card, which keeps no detail either)
+ */
+export const wrapping = (node: React.ReactNode) => <span className="whitespace-normal">{node}</span>;
 
 /**
  * The loading screen went on by itself before the page had a user gesture: the sound waits for the first input, and the
