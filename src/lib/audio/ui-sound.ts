@@ -24,33 +24,52 @@
  * voice stops and disconnects itself when it ends. A cue the browser does not let sound yet is dropped, never queued
  * (bar one held for a context that is starting: it sounds if the start takes under DEFER_MAX_MS). Nothing here throws.
  *
+ * The menus never import this module: they call ui-sound-control.ts (the cue names, the settings, play / prime /
+ * unlock), which brings it in with a dynamic import once the sound is on, and it hands itself over as it loads
+ * (registerUiSoundEngine, at the end). The kit imports it directly, for its board and journeys.
+ *
  * The same voices, with the same round robin, repeat dip and tail ducking, render into an OfflineAudioContext
  * (renderUiSound, renderUiSequence), which is how the sets are measured.
  */
 import { withBasePath } from "../base-path";
-import { SETTINGS_STORAGE_KEY } from "../settings/interface-settings";
+import {
+  getUiSoundSettings,
+  isUiSoundEvent,
+  masterLevel,
+  registerUiSoundEngine,
+  takeEarlyUiSoundContext,
+  UI_SOUND_EVENTS,
+  type PlayOptions,
+  type UiSoundDebug,
+  type UiSoundEvent,
+  type UiSoundSetId,
+  type UiSoundSettings,
+} from "./ui-sound-control";
+
+// The switchboard's side, here too for the kit, which imports the engine itself (ui-sound-control.ts: the menus' calls
+// and the settings, which bring this module in with a dynamic import once the sound is on)
+export {
+  applyUiSoundSettings,
+  DEFAULT_UI_SOUND_SETTINGS,
+  getUiSoundSettings,
+  HOVER_DB,
+  HOVER_GAP_MS,
+  isUiSoundEvent,
+  MAX_PAN,
+  playUiSound,
+  primeUiSound,
+  setUiSoundMaster,
+  setUiSoundSettings,
+  stealUiSound,
+  subscribeUiSoundSettings,
+  UI_SOUND_EVENTS,
+  UI_SOUND_SET_IDS,
+  uiSoundDebug,
+  unlockUiSound,
+} from "./ui-sound-control";
+export type { PlayOptions, UiSoundDebug, UiSoundEvent, UiSoundSetId, UiSoundSettings } from "./ui-sound-control";
 
 // ---- The vocabulary ----------------------------------------------------------------------------------------------
-
-export const UI_SOUND_EVENTS = [
-  "move",
-  "confirm",
-  "back",
-  "refuse",
-  "toggleOn",
-  "toggleOff",
-  "tab",
-  "tick",
-  "open",
-  "close",
-  "notify",
-  "start",
-  "holdProgress",
-  "holdDone",
-] as const;
-export type UiSoundEvent = (typeof UI_SOUND_EVENTS)[number];
-
-export const isUiSoundEvent = (v: unknown): v is UiSoundEvent => typeof v === "string" && (UI_SOUND_EVENTS as readonly string[]).includes(v);
 
 /** When each one plays (the kit's sound board, docs/DESIGN.md §12) */
 export const UI_SOUND_WHEN: Record<UiSoundEvent, string> = {
@@ -168,8 +187,6 @@ export interface SoundRecipe {
   /** The notes ride on a value 0..1 along this walk (semitones from D4) */
   follow?: readonly number[];
 }
-
-export type UiSoundSetId = "felt" | "desk" | "marimba" | "synth";
 
 interface SetBase {
   label: string;
@@ -443,8 +460,6 @@ export const UI_SOUND_SETS: Record<UiSoundSetId, UiSoundSet> = {
     warmth: 0.5,
   },
 };
-/** The sample sets first, the synthesised fallback last */
-export const UI_SOUND_SET_IDS = ["felt", "desk", "marimba", "synth"] as const satisfies readonly UiSoundSetId[];
 
 /**
  * How often each event may sound and how many of it may ring at once (the oldest is faded when one more comes). A held
@@ -489,183 +504,17 @@ const DEFER_MAX_MS = 250;
 const DEFER_BANK_MS = 1200;
 /** A set whose files did not come is not asked for again sooner than this */
 const BANK_RETRY_MS = 30_000;
-/** The widest pan a control's place on screen gives */
-export const MAX_PAN = 0.3;
-/** Followed by the mouse, the cursor's move is this much quieter and at most this often */
-export const HOVER_DB = -6;
-export const HOVER_GAP_MS = 100;
 
-// ---- Settings ------------------------------------------------------------------------------------------------------
+// ---- Settings (ui-sound-control.ts keeps them; the engine answers their changes) -------------------------------------
 
-export interface UiSoundSettings {
-  /** Interface sound is on. Off: nothing is created, and a context made earlier is closed */
-  enabled: boolean;
-  /** The interface's own level, 0 to 1, under the master volume */
-  volume: number;
-  set: UiSoundSetId;
-  /** The cursor following the mouse makes its (quieter) move sound too */
-  hover: boolean;
-}
-
-/** Where the kit kept them before Settings > Audio had its rows: read once into the player's settings, then removed */
-const OLD_STORAGE_KEY = "bugesera.uiSound.v1";
-export const DEFAULT_UI_SOUND_SETTINGS: UiSoundSettings = Object.freeze({
-  enabled: false,
-  volume: 0.6,
-  set: "felt",
-  hover: true,
-});
-
-let settings: UiSoundSettings | null = null;
-const settingsListeners = new Set<() => void>();
-
-const unit = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
-
-const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
-
-function normalise(o: Record<string, unknown>, d: UiSoundSettings): UiSoundSettings {
-  return {
-    enabled: typeof o.enabled === "boolean" ? o.enabled : d.enabled,
-    volume: unit(o.volume, d.volume),
-    // A set from an earlier version (glass, showroom ...) falls back to the default
-    set: typeof o.set === "string" && (UI_SOUND_SET_IDS as readonly string[]).includes(o.set) ? (o.set as UiSoundSetId) : d.set,
-    hover: typeof o.hover === "boolean" ? o.hover : d.hover,
-  };
-}
-
-/** The player's settings record (SETTINGS_STORAGE_KEY), or null */
-function readRecord(): Record<string, unknown> | null {
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    const v: unknown = raw ? JSON.parse(raw) : null;
-    return isRecord(v) ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Writes the three into the player's settings record (audio.uiSound, uiSoundSet, uiSoundVolume), the rest of it as it
- * was, as the kit changes them. Only into a record the game has made: the game fills a new one with its defaults
- */
-function writeRecord(s: UiSoundSettings): void {
-  try {
-    const rec = readRecord();
-    if (!rec) return;
-    const audio = isRecord(rec.audio) ? rec.audio : {};
-    if (audio.uiSound === s.enabled && audio.uiSoundSet === s.set && audio.uiSoundVolume === s.volume) return;
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...rec, audio: { ...audio, uiSound: s.enabled, uiSoundSet: s.set, uiSoundVolume: s.volume } }));
-  } catch {
-    // Storage unavailable: for this page only
-  }
-}
-
-/** From the player's settings (Settings > Audio > Interface sound); the kit's old key, once, where they have none */
-function readSettings(): UiSoundSettings {
-  const d = DEFAULT_UI_SOUND_SETTINGS;
-  const rec = readRecord();
-  const audio = rec && isRecord(rec.audio) ? rec.audio : null;
-  let s = normalise({ enabled: audio?.uiSound, set: audio?.uiSoundSet, volume: audio?.uiSoundVolume }, d);
-  try {
-    const old = window.localStorage.getItem(OLD_STORAGE_KEY);
-    if (old !== null) {
-      const o: unknown = JSON.parse(old);
-      if (isRecord(o) && audio?.uiSound === undefined) {
-        s = normalise(o, d);
-        writeRecord(s);
-      }
-      window.localStorage.removeItem(OLD_STORAGE_KEY);
-    }
-  } catch {
-    // Unreadable: the settings as they are
-  }
-  return s;
-}
-
-const sameSettings = (a: UiSoundSettings, b: UiSoundSettings) =>
-  a.enabled === b.enabled && a.volume === b.volume && a.set === b.set && a.hover === b.hover;
-
-/** The interface sound's settings (the same object until they change, for useSyncExternalStore) */
-export function getUiSoundSettings(): UiSoundSettings {
-  if (settings) return settings;
-  if (typeof window === "undefined") return DEFAULT_UI_SOUND_SETTINGS;
-  settings = readSettings();
-  return settings;
-}
-
-/** Changes and saves them into the player's settings (the kit, which has no settings screen of its own) */
-export function setUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSettings {
-  const next = applyUiSoundSettings(patch);
-  writeRecord(next);
-  return next;
-}
-
-/**
- * Changes them for this page without saving: the game's settings hand them over (Settings > Audio saves them with the
- * rest). Switching the sound off closes the context and every voice with it
- */
-export function applyUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSettings {
-  const prev = getUiSoundSettings();
-  const next = normalise({ ...prev, ...patch }, prev);
-  if (sameSettings(prev, next)) return prev;
-  settings = next;
-  if (!next.enabled) shutdown();
-  else {
-    applyLevel();
-    // Another set: its files now (only the chosen set's are ever fetched); Synth has none, so the last set's takes go
-    if (next.set !== prev.set) {
-      if (UI_SOUND_SETS[next.set].kind !== "samples") bank = null;
-      else if (ctx) bankFor(ctx, next.set);
-    }
-  }
-  for (const fn of settingsListeners) {
-    try {
-      fn();
-    } catch {
-      // A listener's own failure is not the sound's
-    }
-  }
-  return next;
-}
-
-export function subscribeUiSoundSettings(fn: () => void): () => void {
-  settingsListeners.add(fn);
-  return () => {
-    settingsListeners.delete(fn);
-  };
-}
-
-// ---- The master volume ---------------------------------------------------------------------------------------------
-
-let masterOverride: { volume: number; muted: boolean } | null = null;
-const masterRead = { at: -Infinity, raw: null as string | null, level: 1 };
-
-/**
- * The game's master volume and mute (Settings > Audio), which every sound answers to. The game shell can hand them over
- * as they change; until it does they are read from the saved settings, at most once a second while sounds play.
- */
-export function setUiSoundMaster(volume: number, muted: boolean): void {
-  masterOverride = { volume: Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1, muted };
+/** The settings changed: off closes everything; another set brings its takes, and Synth, which has none, lets the last go */
+function onSettings(prev: UiSoundSettings, next: UiSoundSettings): void {
+  if (!next.enabled) return shutdown();
   applyLevel();
-}
-
-function masterLevel(): number {
-  if (masterOverride) return masterOverride.muted ? 0 : masterOverride.volume;
-  const now = Date.now();
-  if (now - masterRead.at < 1000) return masterRead.level;
-  masterRead.at = now;
-  try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (raw !== masterRead.raw) {
-      masterRead.raw = raw;
-      const audio = raw ? (JSON.parse(raw) as { audio?: { volume?: unknown; muted?: unknown } }).audio : undefined;
-      const volume = typeof audio?.volume === "number" && Number.isFinite(audio.volume) ? Math.min(1, Math.max(0, audio.volume)) : 1;
-      masterRead.level = audio?.muted === true ? 0 : volume;
-    }
-  } catch {
-    // Unreadable: as it was
+  if (next.set !== prev.set) {
+    if (UI_SOUND_SETS[next.set].kind !== "samples") dropBank();
+    else if (ctx) bankFor(ctx, next.set);
   }
-  return masterRead.level;
 }
 
 // ---- The chain (shared by the live engine and the offline renders) -----------------------------------------------
@@ -1128,6 +977,8 @@ interface Bank {
   files: number;
   bytes: number;
   ready: Promise<void>;
+  /** Stops its fetches when another set takes its place or the sound goes off */
+  abort: AbortController | null;
 }
 
 /** Opus in Ogg where the browser plays it (Chrome, Firefox, Safari 18.4 on), else MP3 */
@@ -1141,9 +992,11 @@ function sampleFormat(): "ogg" | "mp3" {
 
 /** One take: the preferred format, then MP3; null when neither comes (a missing file is silence, not an error) */
 async function decodeTake(c: BaseAudioContext, dir: string, name: string, b: Bank): Promise<AudioBuffer | null> {
+  const signal = b.abort?.signal;
   for (const ext of sampleFormat() === "ogg" ? ["ogg", "mp3"] : ["mp3"]) {
+    if (signal?.aborted) return null;
     try {
-      const res = await fetch(withBasePath(`${dir}/${name}.${ext}`));
+      const res = await fetch(withBasePath(`${dir}/${name}.${ext}`), { signal });
       if (!res.ok) continue;
       const data = await res.arrayBuffer();
       const bytes = data.byteLength;
@@ -1161,14 +1014,22 @@ async function decodeTake(c: BaseAudioContext, dir: string, name: string, b: Ban
 /** Fetches and decodes a sample set's takes into `c` (a context's decoded buffers play in any other too) */
 function loadBank(c: BaseAudioContext, id: UiSoundSetId): Bank {
   const set = UI_SOUND_SETS[id];
-  const b: Bank = { set: id, state: "loading", cues: {}, files: 0, bytes: 0, ready: Promise.resolve() };
+  const b: Bank = {
+    set: id,
+    state: "loading",
+    cues: {},
+    files: 0,
+    bytes: 0,
+    ready: Promise.resolve(),
+    abort: typeof AbortController === "function" ? new AbortController() : null,
+  };
   if (set.kind !== "samples") {
     b.state = "ready";
     return b;
   }
   b.ready = (async () => {
     try {
-      const res = await fetch(withBasePath(`${set.dir}/manifest.json`));
+      const res = await fetch(withBasePath(`${set.dir}/manifest.json`), { signal: b.abort?.signal });
       if (!res.ok) throw new Error(`${set.dir}/manifest.json: ${res.status}`);
       const m = (await res.json()) as SampleManifest;
       await Promise.all(
@@ -1180,11 +1041,16 @@ function loadBank(c: BaseAudioContext, id: UiSoundSetId): Bank {
           if (list.length) b.cues[ev] = list;
         }),
       );
+      if (b.abort?.signal.aborted) throw b.abort.signal.reason;
+      // Not one take came (a missing folder, a browser that decodes neither format): failed, so it is asked for again
+      // later, rather than ready and silent for good. A cue whose takes alone failed stays silent on its own
+      if (b.files === 0) throw new Error(`${set.dir}: none of the set's files decoded`);
       b.state = "ready";
     } catch (err) {
       b.state = "failed";
       b.failedAt = performance.now();
-      warnOnce("the sound set did not load; the menus stay silent", err);
+      // Stopped on purpose (another set, the sound off): nothing to say
+      if (!b.abort?.signal.aborted) warnOnce("the sound set did not load; the menus stay silent", err);
     }
   })();
   return b;
@@ -1325,8 +1191,21 @@ let bank: Bank | null = null;
 /** The chosen sample set's takes: the first ask starts the fetch, another set replaces them, a failure waits a while */
 function bankFor(c: BaseAudioContext, id: UiSoundSetId): Bank {
   const retry = bank?.state === "failed" && performance.now() - (bank.failedAt ?? 0) > BANK_RETRY_MS;
-  if (!bank || bank.set !== id || retry) bank = loadBank(c, id);
+  if (!bank || bank.set !== id || retry) {
+    dropBank();
+    bank = loadBank(c, id);
+  }
   return bank;
+}
+
+/** Lets the takes go, and stops the fetches of a set still coming in */
+function dropBank(): void {
+  try {
+    if (bank?.state === "loading") bank.abort?.abort();
+  } catch {
+    // Ignore
+  }
+  bank = null;
 }
 
 /**
@@ -1347,11 +1226,14 @@ function warnOnce(message: string, err: unknown): void {
 
 function contextNow(): AudioContext | null {
   if (ctx) return ctx;
-  if (typeof window === "undefined" || !getUiSoundSettings().enabled || !hasActivation()) return null;
+  if (typeof window === "undefined" || !getUiSoundSettings().enabled) return null;
+  // Made in the gesture by the switchboard while this module was still coming in (WebKit starts audio only in one)
+  const early = takeEarlyUiSoundContext();
+  if (!early && !hasActivation()) return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return null;
+  if (!early && !AudioCtx) return null;
   try {
-    ctx = new AudioCtx({ latencyHint: "interactive" });
+    ctx = early ?? new AudioCtx({ latencyHint: "interactive" });
     stats.contexts++;
     sleeping = false;
     performer = new Performer();
@@ -1407,11 +1289,8 @@ function applyLevel(): void {
   set(chain.makeup.gain, SAT_RANGE / d);
 }
 
-/**
- * Call inside a user gesture (a key, click or tap; the installer does it on every one): makes the context the first
- * time, once the sound is on, and wakes it if the idle rule put it to sleep. Creates no node.
- */
-export function primeUiSound(): void {
+/** primeUiSound's engine side: makes the context the first time, wakes it from the idle rule, starts the set's files */
+function prime(): void {
   try {
     if (!getUiSoundSettings().enabled) return;
     sawGesture = true;
@@ -1425,10 +1304,10 @@ export function primeUiSound(): void {
   }
 }
 
-/** The same from a control that turns the sound on (Settings, the kit): the press that does it is the gesture */
-export function unlockUiSound(): void {
+/** unlockUiSound's: the same, from the press that turns the sound on (it is the gesture) */
+function unlock(): void {
   sawGesture = true;
-  primeUiSound();
+  prime();
 }
 
 function release(v: Voice): void {
@@ -1437,7 +1316,18 @@ function release(v: Voice): void {
   disconnectAll(v.built.nodes);
   const i = voices.indexOf(v);
   if (i >= 0) voices.splice(i, 1);
-  if (!voices.length) armIdle();
+  if (voices.length) return;
+  if (closeWhenQuiet) shutdown();
+  else if (ctx) armIdle();
+}
+
+/** The last installer went while a cue still rang (a press that left the page): closed once it has rung out */
+let closeWhenQuiet = false;
+
+/** releaseUiSound's: everything closed, now or, while a cue still rings, as soon as it ends (never cut at full level) */
+function releaseAll(): void {
+  if (voices.some((v) => !v.done)) closeWhenQuiet = true;
+  else shutdown();
 }
 
 /** Fades a voice out over a few ms and stops it (a newer one takes its place) */
@@ -1464,16 +1354,18 @@ function armIdle(): void {
 
 /** Everything off: the voices, the chain and the context */
 function shutdown(): void {
+  closeWhenQuiet = false;
   if (idleTimer !== null) clearTimeout(idleTimer);
   idleTimer = null;
   deferred = null;
-  // The decoded takes go too: off holds nothing
-  bank = null;
+  // The decoded takes go too, and a set still coming in stops: off holds nothing
+  dropBank();
+  // The context first, so the voices let go below arm no idle timer
+  const c = ctx;
+  ctx = null;
   for (const v of [...voices]) release(v);
   if (chain) disconnectAll(chain.nodes);
   chain = null;
-  const c = ctx;
-  ctx = null;
   sleeping = false;
   if (c) {
     try {
@@ -1484,29 +1376,8 @@ function shutdown(): void {
   }
 }
 
-export interface PlayOptions {
-  /** 0..1: where a value sits in its range (tick, holdProgress) */
-  value?: number;
-  /**
-   * -1..1: the control's place across the screen. A function is asked only once the cue is sure to play, so a cue the
-   * rate limit drops costs no layout read
-   */
-  pan?: number | (() => number);
-  /** dB over the set's level (a hover move is quieter) */
-  db?: number;
-  /** In place of the event's own gap (a hover move comes less often) */
-  gapMs?: number;
-  /** Seconds from now (a sequence) */
-  delay?: number;
-  /** Skip the rate limit (an audition, a sequence) */
-  force?: boolean;
-}
-
-/**
- * Plays one cue of the chosen set. Cheap and safe from any handler: does nothing with the sound off, before the page
- * has had a gesture, or too soon after the same cue; never throws. True when it was scheduled.
- */
-export function playUiSound(event: UiSoundEvent, opts: PlayOptions = {}): boolean {
+/** playUiSound's engine side: now, or held a moment for a context that starts or a set whose files come in */
+function play(event: UiSoundEvent, opts: PlayOptions = {}): boolean {
   try {
     const s = getUiSoundSettings();
     if (!s.enabled || !isUiSoundEvent(event)) return false;
@@ -1519,12 +1390,17 @@ export function playUiSound(event: UiSoundEvent, opts: PlayOptions = {}): boolea
     if (c.state !== "running" || b?.state === "loading") {
       // Starting, asleep or still loading its takes: one cue waits for it, and sounds if it is quick about it. Blocked
       // (no gesture yet): dropped
-      deferred = { event, opts, at: performance.now() };
+      const mine = { event, opts, at: performance.now() };
+      if (deferred) stats.dropped++;
+      deferred = mine;
       const wait = b?.state === "loading" ? DEFER_BANK_MS : DEFER_MAX_MS;
       void Promise.all([resume(c), b?.ready]).then(() => {
-        const d = deferred;
+        // Only its own cue: a later one (another set's preview, whose files a stopped set's early end must not
+        // pretend are in) waits on its own promise
+        if (deferred !== mine) return;
+        const d = mine;
         deferred = null;
-        if (!d || ctx !== c || c.state !== "running") return;
+        if (ctx !== c || c.state !== "running") return;
         sleeping = false;
         if (performance.now() - d.at <= wait) schedule(c, d.event, d.opts);
         else stats.dropped++;
@@ -1580,6 +1456,8 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
     };
   }
   voices.push(voice);
+  // A page that plays again keeps it open
+  closeWhenQuiet = false;
   stats.played++;
   recent.push(event);
   if (recent.length > 12) recent.shift();
@@ -1591,8 +1469,8 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   return true;
 }
 
-/** Fades the voices of `event` that started less than `withinS` ago (a cue that turned out to be another) */
-export function stealUiSound(event: UiSoundEvent, withinS: number): void {
+/** stealUiSound's: fades the voices of `event` that started less than `withinS` ago (a cue that turned out to be another) */
+function stealEvent(event: UiSoundEvent, withinS: number): void {
   const c = ctx;
   if (!c) return;
   for (const v of voices) if (v.event === event && !v.done && c.currentTime - v.start < withinS) steal(v, c);
@@ -1767,8 +1645,8 @@ async function renderSteps(list: readonly SequenceStep[], o: RenderOptions, firs
 
 // ---- Inspection -----------------------------------------------------------------------------------------------------
 
-/** What the kit and the checks read: the context's state, the voices and nodes alive now, and running counts */
-export function uiSoundDebug() {
+/** uiSoundDebug's: the context's state, the voices and nodes alive now, and running counts */
+function debug(): Omit<UiSoundDebug, "engine"> {
   const live = voices.filter((v) => !v.done);
   return {
     context: ctx ? ctx.state : "none",
@@ -1783,3 +1661,17 @@ export function uiSoundDebug() {
     ...stats,
   };
 }
+
+// ---- Handed to the switchboard -------------------------------------------------------------------------------------
+
+// Last, once everything above is defined: from here on the menus' calls (ui-sound-control.ts) reach the engine
+registerUiSoundEngine({
+  play,
+  prime,
+  unlock,
+  steal: stealEvent,
+  settings: onSettings,
+  master: applyLevel,
+  release: releaseAll,
+  debug,
+});

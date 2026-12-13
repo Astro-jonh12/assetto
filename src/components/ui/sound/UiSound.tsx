@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { applyUiSoundSettings, playUiSound, setUiSoundMaster, uiSoundDebug, UI_SOUND_SET_IDS, type UiSoundSetId } from "@/lib/audio/ui-sound";
+// The switchboard only: the engine itself comes with a dynamic import once the sound is on (ui-sound-control.ts)
+import {
+  applyUiSoundSettings,
+  playUiSound,
+  setUiSoundMaster,
+  uiSoundDebug,
+  UI_SOUND_SET_IDS,
+  type UiSoundDebug,
+  type UiSoundSetId,
+} from "@/lib/audio/ui-sound-control";
 import { uiSoundListening, useUiSound } from "./useUiSound";
 
 /** The game's audio settings the interface sound follows (PlayerSettings["audio"] fits) */
@@ -30,7 +39,7 @@ export interface UiSoundProps {
 declare global {
   interface Window {
     /** The checks' handle on the interface sound (development builds and the kit only) */
-    __lcUiSound?: { debug: () => ReturnType<typeof uiSoundDebug> & { listening: boolean }; play?: typeof playUiSound };
+    __lcUiSound?: { debug: () => UiSoundDebug & { listening: boolean }; play?: typeof playUiSound };
   }
 }
 

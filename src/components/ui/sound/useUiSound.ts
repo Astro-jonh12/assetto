@@ -9,12 +9,14 @@ import {
   isUiSoundEvent,
   MAX_PAN,
   playUiSound,
+  loadUiSoundEngine,
   primeUiSound,
+  releaseUiSound,
   stealUiSound,
   subscribeUiSoundSettings,
   type UiSoundEvent,
   type UiSoundSettings,
-} from "@/lib/audio/ui-sound";
+} from "@/lib/audio/ui-sound-control";
 import { isTextEntry } from "@/components/menu/focus-hover";
 import { onLayerChange } from "../layers";
 
@@ -259,6 +261,9 @@ function install(): () => void {
   const onPointerUp = () => {
     pointerHeld = false;
   };
+  // WebKit lets audio start in a touchend or a click, and may not count a pointerdown: each primes too (cheap, and
+  // nothing at all with the sound off, when no listener is attached)
+  const onTouchEnd = () => primeUiSound();
   const onPointerOver = (e: PointerEvent) => {
     if (e.pointerType === "mouse") lastOverAt = now();
   };
@@ -266,6 +271,7 @@ function install(): () => void {
   const onClick = (e: MouseEvent) => {
     const t = now();
     lastClickAt = t;
+    primeUiSound();
     const target = e.target instanceof Element ? e.target : null;
     lastClickEl = target;
     if (!target) return;
@@ -372,6 +378,7 @@ function install(): () => void {
   window.addEventListener("pointerdown", onPointerDown, capture);
   window.addEventListener("pointerup", onPointerUp, capture);
   window.addEventListener("pointercancel", onPointerUp, capture);
+  window.addEventListener("touchend", onTouchEnd, capture);
   // On the window, so it is heard before React (whose root is the document) moves the focus under the mouse
   window.addEventListener("pointerover", onPointerOver, capture);
   doc.addEventListener("click", onClick, capture);
@@ -384,6 +391,7 @@ function install(): () => void {
     window.removeEventListener("pointerdown", onPointerDown, capture);
     window.removeEventListener("pointerup", onPointerUp, capture);
     window.removeEventListener("pointercancel", onPointerUp, capture);
+    window.removeEventListener("touchend", onTouchEnd, capture);
     window.removeEventListener("pointerover", onPointerOver, capture);
     doc.removeEventListener("click", onClick, capture);
     doc.removeEventListener("focusin", onFocusIn, capture);
@@ -391,9 +399,15 @@ function install(): () => void {
     doc.removeEventListener("animationstart", onAnimation, capture);
     observer.disconnect();
     offLayers();
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
+    // The press that ended the listening (Resume, Drive) still has its cue waiting for this task: it plays now, the
+    // same whichever runs first, the press's own task or React's effects; nothing heard after it is played
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+      if (now() - Math.max(lastClickAt, lastKeyAt, lastPointerDownAt) < GESTURE_MS) flush();
+    }
     pending = [];
+    backCheck = null;
   };
 }
 
@@ -401,11 +415,18 @@ let users = 0;
 let teardown: (() => void) | null = null;
 let unsubscribe: (() => void) | null = null;
 
+/** Installers mounted, enabled or not: when the last goes, the sound closes its context (the next cue opens one) */
+let mounted = 0;
+let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** Listening exactly while an installer is mounted and enabled and the sound is on */
 function reconcile(): void {
   const want = users > 0 && getUiSoundSettings().enabled;
-  if (want && !teardown) teardown = install();
-  else if (!want && teardown) {
+  if (want && !teardown) {
+    teardown = install();
+    // The engine comes in now, ahead of the first gesture (it is not in the page's bundle)
+    loadUiSoundEngine();
+  } else if (!want && teardown) {
     teardown();
     teardown = null;
   }
@@ -419,6 +440,22 @@ export const uiSoundListening = (): boolean => teardown !== null;
  * nothing at all is attached while the sound is off. Pass `enabled={false}` while driving.
  */
 export function useUiSound(enabled = true): void {
+  useEffect(() => {
+    mounted++;
+    if (releaseTimer !== null) {
+      clearTimeout(releaseTimer);
+      releaseTimer = null;
+    }
+    return () => {
+      if (--mounted > 0) return;
+      // After the commit: a remount in the same breath (React's development double mount, a page swapping its
+      // installer) keeps the sound as it is
+      releaseTimer = setTimeout(() => {
+        releaseTimer = null;
+        if (mounted === 0) releaseUiSound();
+      }, 0);
+    };
+  }, []);
   useEffect(() => {
     if (!enabled) return;
     if (users++ === 0) unsubscribe = subscribeUiSoundSettings(reconcile);

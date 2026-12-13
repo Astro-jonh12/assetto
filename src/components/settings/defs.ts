@@ -39,7 +39,7 @@ import {
   type UiSoundSetChoice,
   withCarMirrors,
 } from "@/lib/settings/player-settings";
-import { applyUiSoundSettings, playUiSound, unlockUiSound, type UiSoundSetId } from "@/lib/audio/ui-sound";
+import { applyUiSoundSettings, playUiSound, unlockUiSound, type UiSoundSetId } from "@/lib/audio/ui-sound-control";
 import { TOUCH_PRESET_IDS, TOUCH_PRESETS, touchPresetOf, withTouchPreset } from "@/lib/settings/touch-presets";
 import {
   facingAngleRad,
