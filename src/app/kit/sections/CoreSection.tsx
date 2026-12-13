@@ -240,7 +240,7 @@ function ButtonGroup() {
         </Sheet>
       </Scene>
       <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="lg" prompt={<DemoKey>Enter</DemoKey>}>
+            <Button variant="primary" size="lg" prompt={<DemoKey>Enter</DemoKey>} data-sound="start">
               Drive
             </Button>
             <Button variant="secondary">Car setup</Button>

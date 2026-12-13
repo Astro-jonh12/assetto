@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LibreCorsaLogo } from "@/components/ui/LibreCorsaLogo";
+import { UiSound } from "@/components/ui/sound/UiSound";
 import { CoreSection } from "./sections/CoreSection";
 import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
 import { PolishSection } from "./sections/PolishSection";
 import { ShapeSwitcher } from "./sections/ShapeSwitcher";
 import { ShapesSection } from "./sections/ShapesSection";
+import { SoundSection } from "./sections/SoundSection";
 import { SymbolsSection } from "./sections/SymbolsSection";
 import { TokensSection } from "./sections/TokensSection";
 
@@ -18,6 +20,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   { id: "shapes", label: "Shapes and the cursor" },
   { id: "polish", label: "Motion and feedback" },
+  { id: "sound", label: "Sound" },
   { id: "controls", label: "Controls" },
   { id: "layers", label: "Motion and layers" },
   { id: "symbols", label: "Symbols and badges" },
@@ -31,6 +34,8 @@ export default function KitPage() {
   return (
     // body is overflow: hidden for the game, so the page scrolls in its own container
     <div className="h-dvh overflow-y-auto bg-lc-void text-lc-chalk">
+      {/* The interface sound for the whole page (silent until it is turned on in the Sound section) */}
+      <UiSound enabled />
       <header className="sticky top-0 z-(--z-lc-menu) border-b border-white/7 bg-lc-void/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-x-8 gap-y-3 px-[max(1.5rem,env(safe-area-inset-left))] py-3.5">
           <LibreCorsaLogo variant="compact" />
@@ -54,6 +59,9 @@ export default function KitPage() {
         </section>
         <section id="polish" className="scroll-mt-28">
           <PolishSection />
+        </section>
+        <section id="sound" className="scroll-mt-28">
+          <SoundSection />
         </section>
         <section id="controls" className="scroll-mt-20">
           <CoreSection />

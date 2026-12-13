@@ -133,7 +133,7 @@ export function PolishSection() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <Button variant="primary">Drive</Button>
+              <Button variant="primary" data-sound="start">Drive</Button>
               <Button>Garage</Button>
               <Button variant="ghost">Skip</Button>
               <Button variant="danger">Delete</Button>
