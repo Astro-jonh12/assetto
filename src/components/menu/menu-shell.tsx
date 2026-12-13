@@ -7,7 +7,18 @@ import type { IconName } from "@/components/ui/icons/registry";
 import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
-import { CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "@/components/ui/styles";
+import { motionMode } from "@/components/ui/motion";
+import {
+  CHOSEN_PILL,
+  CURSOR_PILL,
+  cx,
+  DURATION_MS,
+  GROUP_CURSOR_INK,
+  HOVER_PILL,
+  MOTION,
+  PRESSED_PILL,
+  type DurationToken,
+} from "@/components/ui/styles";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { t } from "@/i18n/runtime";
 import type { UiSoundEvent } from "@/lib/audio/ui-sound-control";
@@ -40,6 +51,75 @@ export function useCutText<T extends HTMLElement>(words: string | undefined): [R
     return () => watch.disconnect();
   }, [words]);
   return [ref, cut];
+}
+
+/**
+ * Words that may be cut short on their line or lines (truncate, line-clamp): cut, a pointer resting on them gets the
+ * whole words in a tip. `whole` is the tip's words when the line itself only sums them up ("A, B, C and 2 more"); then
+ * the tip is there whenever they differ from the line
+ */
+export function CutText({ as: Tag = "span", text, whole, className }: { as?: "span" | "h2"; text: string; whole?: string; className?: string }) {
+  const [ref, cut] = useCutText<HTMLElement>(text);
+  const tip = whole ?? text;
+  return (
+    <Tooltip content={cut || tip !== text ? tip : ""}>
+      <Tag ref={ref as React.Ref<never>} className={className}>
+        {text}
+      </Tag>
+    </Tooltip>
+  );
+}
+
+/** The house curve as the stylesheet has it (an element's own animation takes no var()) */
+function houseCurve(): string {
+  return getComputedStyle(document.documentElement).getPropertyValue("--ease-lc").trim() || "cubic-bezier(0.2, 0.8, 0.2, 1)";
+}
+
+export interface ArrivalOptions {
+  /** Where it comes from, mirrored right to left: px along the line (negative: from the start edge) */
+  x?: number;
+  /** And down the page: px or a percentage of its own height ("-100%": from above, its whole height) */
+  y?: string;
+  /** Fades in as it travels (a solid bar sliding in keeps its ink) */
+  fade?: boolean;
+  duration?: DurationToken;
+  /** Waits this long first (never a part that takes a press: the cursor never waits on a reveal) */
+  delay?: DurationToken;
+}
+
+/**
+ * A part of a screen's frame arriving: from a few px away, or from off its edge, as the screen comes up. On transform
+ * and opacity only, played on the element itself, so it takes a press from its first frame. Reduced motion fades it
+ * (a part that would only travel shows at once); iOS shows it at once.
+ */
+export function arrive(el: HTMLElement | null, { x = 0, y = "0px", fade = true, duration = "slow", delay }: ArrivalOptions): Animation | null {
+  const mode = motionMode();
+  if (!el || mode === "off" || typeof el.animate !== "function") return null;
+  if (mode === "reduce" && !fade) return null;
+  const flip = getComputedStyle(el).direction === "rtl" ? -1 : 1;
+  const from: Keyframe = mode === "full" ? { translate: `${x * flip}px ${y}` } : {};
+  const to: Keyframe = mode === "full" ? { translate: "0px 0px" } : {};
+  if (fade) {
+    from.opacity = 0;
+    to.opacity = 1;
+  }
+  return el.animate([from, to], {
+    duration: DURATION_MS[duration],
+    delay: delay ? DURATION_MS[delay] : 0,
+    easing: houseCurve(),
+    fill: "backwards",
+  });
+}
+
+/** `arrive` as the element mounts: the ref to put on it */
+export function useArrival<T extends HTMLElement>(options: ArrivalOptions): React.RefObject<T | null> {
+  const ref = useRef<T | null>(null);
+  const first = useRef(options);
+  useLayoutEffect(() => {
+    const run = arrive(ref.current, first.current);
+    return () => run?.cancel();
+  }, []);
+  return ref;
 }
 
 export type RailRowSize = "lg" | "md" | "sm";

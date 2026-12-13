@@ -43,7 +43,7 @@ import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import type { Prompt } from "@/components/ui/prompts/PromptBar";
 import { CarClassTag, TrackQualityBadge } from "./menu-content-ui";
-import { HeroAction, RailRow, RESET_ROW_PROMPT, ShellPrompts, usePanelReadingOrder, useRowResettable } from "./menu-shell";
+import { arrive, CutText, HeroAction, RailRow, RESET_ROW_PROMPT, ShellPrompts, usePanelReadingOrder, useRowResettable } from "./menu-shell";
 import { feedbackContextOf, RequestPanel, type FeedbackContext } from "./RequestPanel";
 import { CircuitBrowser } from "./CircuitBrowser";
 import { WhatsNewPanel } from "./WhatsNewPanel";
@@ -283,9 +283,11 @@ const ModderSupport: React.FC = () => {
               <a href={m.url} target="_blank" rel="noreferrer" className={cx(linkClass, "self-start font-semibold")}>
                 {m.name}
               </a>
-              <span className="lc-hint truncate" title={said(m.works).join(", ")}>
-                {worksLine(said(m.works), (works, count) => tx("moreWorks", { works, count }))}
-              </span>
+              <CutText
+                className="lc-hint truncate"
+                text={worksLine(said(m.works), (works, count) => tx("moreWorks", { works, count }))}
+                whole={said(m.works).join(", ")}
+              />
             </span>
             <SupportButton support={m.support} maker={m.name} variant="secondary" className="shrink-0 sm:min-w-60" />
           </li>
@@ -327,7 +329,7 @@ const SupportNote: React.FC<{ items: PromptItem[]; onClose?: () => void; onThank
     : car
       ? tx.rich(role ? (`car${role}` as const) : "car", values)
       : null;
-  const ownLine = own ? <p className="lc-body m-0 text-[15px] leading-snug text-lc-fog">{tx("own")}</p> : null;
+  const ownLine = own ? <p className="lc-body m-0">{tx("own")}</p> : null;
   const ownButton = own ? (
     <Button
       href={own.support.url}
@@ -347,7 +349,7 @@ const SupportNote: React.FC<{ items: PromptItem[]; onClose?: () => void; onThank
   return (
     <Sheet role="region" aria-label={tx("region")} className="flex w-full flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
-        {drove ? <p className="lc-body m-0 text-[15px] leading-snug text-lc-fog">{drove}</p> : ownLine}
+        {drove ? <p className="lc-body m-0">{drove}</p> : ownLine}
         {onClose ? <IconButton size="sm" variant="ghost" icon={<Icon name="close" />} aria-label={tx("close")} onClick={onClose} className="-mt-1 -me-1 shrink-0" /> : null}
       </div>
       {modders.length ? (
@@ -1462,6 +1464,20 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
     </div>
   );
 
+  // Back from the showroom, the menu comes up as its letterbox goes: it fades in from the rail's side. Only after the
+  // showroom: the title's first paint never waits on it
+  const wasShowroom = useRef(false);
+  useLayoutEffect(() => {
+    if (showroomShown) {
+      wasShowroom.current = true;
+      return;
+    }
+    if (!wasShowroom.current) return;
+    wasShowroom.current = false;
+    const run = arrive(rootRef.current?.firstElementChild as HTMLElement | null, { x: -16, duration: "base" });
+    return () => run?.cancel();
+  }, [showroomShown]);
+
   if (showroomCamera && showroomNudge) {
     return (
       <>
@@ -1541,10 +1557,10 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
                   />
                 }
               >
-                <span className="max-w-[10rem] truncate" title={props.profile.name}>{props.profile.name}</span>
+                <CutText className="max-w-[10rem] truncate" text={props.profile.name} />
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-lc-chalk">
+              <span className="inline-flex items-center gap-2 text-lc-ui font-semibold text-lc-chalk">
                 <span
                   aria-hidden
                   className="size-4 rounded-full"
@@ -1737,7 +1753,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
               <div className="flex items-center gap-4">
                 {map ? <TrackOutline map={map} thin className="h-[84px] w-[104px] shrink-0" /> : null}
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h2 className="lc-h3 line-clamp-3 text-balance" title={track.name}>{track.name}</h2>
+                  <CutText as="h2" className="lc-h3 line-clamp-3 text-balance" text={track.name} />
                   <p className="lc-hint m-0 line-clamp-2">{[track.layout, track.city].filter(Boolean).join(" · ")}</p>
                   <p className="lc-hint m-0">
                     <span className="lc-mono text-lc-fog">{lengthOf(track, units.speed)}</span>
@@ -1751,14 +1767,14 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
               </div>
               <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 border-t border-lc-line pt-3.5">
                 <dt className="lc-hint">{tn("car")}</dt>
-                <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-[14px] font-semibold">
+                <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-lc-ui font-semibold">
                   <CarClassTag car={vehicle} size="sm" />
                   <span className="line-clamp-2 text-end">{vehicle.title}</span>
                 </dd>
                 {livery ? (
                   <>
                     <dt className="lc-hint">{tn("livery")}</dt>
-                    <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-[14px] font-semibold">
+                    <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-lc-ui font-semibold">
                       {skin ? (
                         <>
                           <span
@@ -1788,7 +1804,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
                   </>
                 ) : null}
                 <dt className="lc-hint">{tn("assists")}</dt>
-                <dd className="m-0 line-clamp-2 text-end text-[14px] font-semibold">
+                <dd className="m-0 line-clamp-2 text-end text-lc-ui font-semibold">
                   {(() => {
                     // A class without ABS runs the middle preset on TC alone
                     const assists =
@@ -1801,16 +1817,16 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
                 {hudPreset ? (
                   <>
                     <dt className="lc-hint">{tn("hud")}</dt>
-                    <dd className="m-0 line-clamp-2 text-end text-[14px] font-semibold">{hudLayout(hudPreset).label}</dd>
+                    <dd className="m-0 line-clamp-2 text-end text-lc-ui font-semibold">{hudLayout(hudPreset).label}</dd>
                   </>
                 ) : null}
                 <dt className="lc-hint">{tn("personalBest")}</dt>
-                <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-[14px] font-semibold">
+                <dd className="m-0 flex min-w-0 items-center justify-end gap-2 text-lc-ui font-semibold">
                   {pb ? (
                     <>
                       {/* Only a lap from before the current physics: it says so, as the Circuits cards do */}
                       {pb.legacyPhysics ? (
-                        <span className="truncate text-[12px] font-normal text-lc-slate">{tn("oldPhysics")}</span>
+                        <span className="truncate text-lc-caption font-normal text-lc-slate">{tn("oldPhysics")}</span>
                       ) : null}
                       <span className={cx("lc-mono", pb.legacyPhysics && "text-lc-fog")}>{formatLapTime(pb.lapTimeMs)}</span>
                     </>
@@ -1834,7 +1850,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
           </div>
           <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-6 gap-y-2">
             {/* Six links: closer together on a phone, and where a language's longer words still don't fit, they wrap */}
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[13px] font-semibold sm:gap-x-5">
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-lc-ui-sm font-semibold sm:gap-x-5">
               {(
                 [
                   // The press kit offers the other platforms' downloads: not in the App Store app
