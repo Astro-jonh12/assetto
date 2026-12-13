@@ -8685,7 +8685,8 @@ export class DriveSession {
             physics.telemetry.pitLane == null &&
             !pitStop.controlsLocked &&
             (raceSt ? raceSt.phase === "racing" : raceNow().kind === "practice"),
-          speedKmh: physics.telemetry.speedKmh,
+          // (either way: the telemetry's km/h reads 0 for a car going backwards, which is not standing)
+          speedKmh: Math.abs(physics.telemetry.speedMs) * 3.6,
           throttle: driverPedals.throttle,
           brake: driverPedals.brake,
           clutch: driverPedals.clutch,
