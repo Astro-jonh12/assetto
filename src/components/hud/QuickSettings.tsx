@@ -288,7 +288,7 @@ const CameraCard: React.FC<QuickSettingsProps & { link: React.ReactNode }> = (p)
           {p.onToggleFreeCamera ? (
             <Button
               size="sm"
-              variant={p.cameraMode === "free" ? "primary" : "secondary"}
+              variant="secondary"
               icon={<Icon name="camera" size="sm" />}
               onClick={thenResume("free_camera", p.onToggleFreeCamera)}
             >
@@ -298,7 +298,7 @@ const CameraCard: React.FC<QuickSettingsProps & { link: React.ReactNode }> = (p)
           {p.onToggleTvCamera ? (
             <Button
               size="sm"
-              variant={p.cameraMode === "tv_side" ? "primary" : "secondary"}
+              variant="secondary"
               icon={<Icon name="camera" size="sm" />}
               onClick={thenResume("tv_camera", p.onToggleTvCamera)}
             >
