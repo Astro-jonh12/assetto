@@ -94,6 +94,8 @@
   "modderWork.engineSound": "Same list: a car whose engine sound they made. {title} is the car's name, never translated.",
   "modderWork.sound": "Same list: a car whose sounds (other than the engine) they made. {title} is the car's name, never translated.",
   "notifications.region": "Name read out by screen readers for the list of messages (toasts) that appear at the top or bottom of the screen.",
+  "notifications.promptsRegion": "Name read out by screen readers for the place at the bottom centre of the screen where one-time tips and offers (pair a controller, set up three screens) appear, one at a time.",
+  "notifications.screenRegion": "Name read out by screen readers for the messages a single screen (such as Settings) shows in a place of its own, to tell them apart from the game's other messages.",
   "notifications.dismiss": "Close button on a message (toast) that stays until the player closes it. Read out by screen readers; shown as an X.",
   "notifications.notNow": "Button on a one-time tip at the bottom of the screen that puts it away without acting on it. Short.",
   "notifications.countShort": "Small badge on a message that appeared again while it was still showing: × and the number of times. Keep the × sign.",

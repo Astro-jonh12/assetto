@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -144,10 +145,13 @@ function Count({ n }: { n: number }) {
   );
 }
 
-/** The key that moves the cursor here (Alt + N, the pad's View), for the input in use; nothing on a touch screen */
-function JumpHint() {
+/**
+ * The key that moves the cursor here, for the input in use: Alt + N, or the pad's View where the host lets the pad jump
+ * (`padJump`); nothing on a touch screen
+ */
+function JumpHint({ pad }: { pad: boolean }) {
   const { mode, family } = useInputMode();
-  if (mode === "pad") return <PadGlyph button="view" family={family} className="me-1" />;
+  if (mode === "pad") return pad ? <PadGlyph button="view" family={family} className="me-1" /> : null;
   if (mode === "keyboard") {
     return (
       <span aria-hidden className="me-1 inline-flex">
@@ -175,6 +179,7 @@ export interface NotificationCardProps {
  */
 export function NotificationCard({ item, quiet = false, extra, onAction, onClose }: NotificationCardProps) {
   const tx = useTranslations("common.notifications");
+  const titleId = useId();
   const tone = NOTIFICATION_TONE[item.tone];
   const actions = quiet ? [] : item.actions;
   const close = !quiet && item.dismissible && actions.length < 2 && onClose;
@@ -247,7 +252,9 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
       <div className="lc-n-body flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 text-lc-ui leading-snug font-semibold text-lc-chalk">{item.title}</span>
+            <span id={titleId} className="min-w-0 text-lc-ui leading-snug font-semibold text-lc-chalk">
+              {item.title}
+            </span>
             {item.count > 1 ? <Count n={item.count} /> : null}
           </span>
           {close ? (
@@ -267,7 +274,7 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
         {item.progress !== null ? (
           <ProgressBar
             value={item.progress}
-            label={typeof item.title === "string" ? item.title : (item.announce ?? "")}
+            labelledBy={titleId}
             tone={item.progress === 1 ? "good" : tone === "neutral" ? "info" : tone}
             size="sm"
             className="mt-1.5"
@@ -308,6 +315,11 @@ export interface NotificationStackProps {
   edge: Edge;
   /** The store, for holding the timers under the pointer and for swipes; none for a plain list */
   store: NotificationStore | null;
+  /**
+   * How a finger dismisses a message: `x` sideways only (the page still scrolls under a vertical move: a prompt, a
+   * slot inside a scroller), `xy` sideways or toward its edge (it takes every gesture: a toast at the top). Default `x`
+   */
+  swipe?: "x" | "xy";
   /** The slot name held while the pointer or the cursor is on it */
   place: NotificationSlotName;
   quiet?: boolean;
@@ -332,7 +344,7 @@ const keyboardCursor = (el: Element | null): boolean => {
  * smaller; the pointer or the cursor on it lays them out one under another. Every place is a transform worked out from
  * the messages' measured sizes (layout px, so the menus' zoom divides out), and the stack reflows by transitions on it.
  */
-export function NotificationStack({ items, edge, store, place, quiet = false, render, jumpId = null, zoom = false, label, className }: NotificationStackProps) {
+export function NotificationStack({ items, edge, store, swipe = "x", place, quiet = false, render, jumpId = null, zoom = false, label, className }: NotificationStackProps) {
   const entries = useEntries(items);
   const listRef = useRef<HTMLOListElement>(null);
   const els = useRef(new Map<string, HTMLLIElement>());
@@ -523,6 +535,8 @@ export function NotificationStack({ items, edge, store, place, quiet = false, re
     }
   };
 
+  // An empty list is not in the page (its name would be read for nothing)
+  if (!entries.length) return null;
   return (
     <ol
       ref={listRef}
@@ -564,7 +578,7 @@ export function NotificationStack({ items, edge, store, place, quiet = false, re
             place={p}
             leaving={leaving}
             expanded={expanded}
-            swipeable={Boolean(store) && !quiet}
+            swipe={store && !quiet ? swipe : null}
             onSwipe={() => store?.dismiss(id, "swipe")}
             register={(el) => {
               if (el) {
@@ -591,14 +605,15 @@ interface StackItemProps {
   place: Place;
   leaving: boolean;
   expanded: boolean;
-  swipeable: boolean;
+  /** Its swipe (none: not swipeable, and the page keeps every gesture) */
+  swipe: "x" | "xy" | null;
   onSwipe: () => void;
   register: (el: HTMLLIElement | null) => void;
   children: React.ReactNode;
 }
 
 /** One message's box in the stack: placed by transform, swiped by touch, inert behind the front one and as it leaves */
-function StackItem({ item, edge, place, leaving, expanded, swipeable, onSwipe, register, children }: StackItemProps) {
+function StackItem({ item, edge, place, leaving, expanded, swipe, onSwipe, register, children }: StackItemProps) {
   const ref = useRef<HTMLLIElement | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; axis: "x" | "y" | null; moved: boolean; samples: { t: number; x: number; y: number }[] } | null>(null);
   const [swiped, setSwiped] = useState<{ axis: "x" | "y"; out: number } | null>(null);
@@ -620,7 +635,8 @@ function StackItem({ item, edge, place, leaving, expanded, swipeable, onSwipe, r
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLLIElement>) => {
-    if (!swipeable || leaving || e.button !== 0) return;
+    // One finger or one button at a time: a second pointer while one drags is not a new swipe
+    if (!swipe || leaving || e.button !== 0 || drag.current) return;
     // A mouse presses the buttons; a finger may start a swipe anywhere
     if (e.pointerType === "mouse" && (e.target as Element).closest("button, a, input")) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null, moved: false, samples: [{ t: e.timeStamp, x: 0, y: 0 }] };
@@ -629,6 +645,12 @@ function StackItem({ item, edge, place, leaving, expanded, swipeable, onSwipe, r
     const d = drag.current;
     const el = ref.current;
     if (!d || !el || e.pointerId !== d.id) return;
+    // The button came up where the item could not hear it (outside, before the drag took the pointer): no drag now
+    if (e.pointerType === "mouse" && (e.buttons & 1) === 0) {
+      drag.current = null;
+      reset(el);
+      return;
+    }
     // Window px to the stack's own px (a zoomed menu)
     const z = uiZoomOf(el) || 1;
     const dx = (e.clientX - d.x) / z;
@@ -636,6 +658,11 @@ function StackItem({ item, edge, place, leaving, expanded, swipeable, onSwipe, r
     if (!d.axis) {
       if (Math.hypot(dx, dy) < SWIPE_SLOP) return;
       d.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      // Sideways only: a vertical move is the page's (a scroll), not a swipe
+      if (d.axis === "y" && swipe !== "xy") {
+        drag.current = null;
+        return;
+      }
       d.moved = true;
       el.setPointerCapture(e.pointerId);
       el.setAttribute("data-swiping", "");
@@ -692,6 +719,7 @@ function StackItem({ item, edge, place, leaving, expanded, swipeable, onSwipe, r
       data-behind={place.behind ? "" : undefined}
       data-expanded={expanded ? "" : undefined}
       data-swiped={swiped?.axis}
+      data-swipe={swipe && !leaving ? swipe : undefined}
       inert={inert || undefined}
       aria-hidden={place.behind || undefined}
       className={cx(
@@ -772,23 +800,101 @@ export function NotificationAnnouncer({ items }: { items: readonly NotificationI
 
 /* ---- The centre ------------------------------------------------------------------------------------------------- */
 
+/** A tier messages can sit over: anything below the dialogs (`notice`), which always stay on top */
+export type NotificationOver = Exclude<ZTier, "notice">;
+
 export interface NotificationCentreProps {
   store?: NotificationStore;
   /** Driving: compact, top slot only, one or two at a time, no buttons, no countdown */
   quiet?: boolean;
   /** Something covers the messages (a loading screen): their timers hold */
   covered?: boolean;
-  /** The tiers they sit on (default `toast` for the top, `prompt` for the bottom) */
+  /**
+   * The tier of the screen open now (`shell` for the title or pause menu, `menu` for Settings): both slots rise one step
+   * over it, so a message is never drawn under the screen the player looks at, and stay under dialogs. Leave it out
+   * with nothing open (top on `toast`, bottom on `prompt`). A screen that has a place of its own for messages mounts a
+   * `NotificationSlot` instead
+   */
+  over?: NotificationOver | null;
+  /** The tiers they sit on with nothing open (default `toast` for the top, `prompt` for the bottom) */
   tiers?: { top?: ZTier; bottom?: ZTier };
   /** Space past the safe area, as CSS lengths: the top slot clears a screen's header (default 1rem / 1.25rem) */
   topOffset?: string;
   bottomOffset?: string;
-  /** Alt + N and the pad's View button move the cursor to the newest message with a choice (default true) */
+  /** Alt + N moves the cursor to the newest message with a choice (default true) */
   shortcut?: boolean;
+  /**
+   * The pad's View button does the same. Off by default: the game binds View to restart while driving, so the host
+   * turns it on only while its menus own the pad (paused, a menu open), never during a drive
+   */
+  padJump?: boolean;
 }
 
 /** Shown messages of one place, the newest last, kept as one array while the snapshot holds */
 const shownIn = (snap: NotificationSnapshot, place: string) => snap.items.filter((i) => i.status === "shown" && i.place === place);
+
+const devWarn = (message: string) => {
+  if (process.env.NODE_ENV !== "production") console.warn(`[notifications] ${message}`);
+};
+
+/** Runs an action inside its press, and dismisses its message even when the action throws */
+const runAction = (store: NotificationStore, item: NotificationItem, a: NotificationAction) => {
+  try {
+    a.onPress();
+  } finally {
+    if (!a.keepOpen) store.dismiss(item.id, "action");
+  }
+};
+
+/** A renderer draws `places` of the store while mounted (until then their messages wait unseen) */
+function useAttach(store: NotificationStore, places: readonly string[], on: boolean): void {
+  const key = places.join("\u0000");
+  useEffect(() => {
+    if (!on) return;
+    const off = key.split("\u0000").map((p) => store.attach(p));
+    return () => off.forEach((f) => f());
+  }, [store, key, on]);
+}
+
+/** The centres mounted on each store, first first: only the first draws and speaks */
+const centres = new WeakMap<NotificationStore, { list: object[]; listeners: Set<() => void> }>();
+function centresOf(store: NotificationStore) {
+  let rec = centres.get(store);
+  if (!rec) centres.set(store, (rec = { list: [], listeners: new Set() }));
+  return rec;
+}
+function useCentreOwner(store: NotificationStore, token: object): boolean {
+  const rec = centresOf(store);
+  const subscribe = useCallback(
+    (l: () => void) => {
+      rec.listeners.add(l);
+      return () => {
+        rec.listeners.delete(l);
+      };
+    },
+    [rec],
+  );
+  const owner = useSyncExternalStore(
+    subscribe,
+    () => rec.list[0] === token,
+    () => false,
+  );
+  useEffect(() => {
+    rec.list.push(token);
+    if (rec.list.length > 1) devWarn("a second NotificationCentre on one store draws nothing: mount one per store");
+    for (const l of [...rec.listeners]) l();
+    return () => {
+      const i = rec.list.indexOf(token);
+      if (i >= 0) rec.list.splice(i, 1);
+      for (const l of [...rec.listeners]) l();
+    };
+  }, [rec, token]);
+  return owner;
+}
+
+/** A slot's z-index: its own tier, or one step over the screen open now (CSS works the numbers out from the tokens) */
+const zOver = (base: ZTier, over: NotificationOver | null | undefined): React.CSSProperties | undefined =>
+  over ? { zIndex: `max(var(--z-lc-${base}), calc(var(--z-lc-${over}) + 1))` } : undefined;
 
 /** A host's own slot (`slot`), or a centre's: drawn where it is mounted, no portal */
 export interface NotificationSlotProps {
@@ -796,27 +902,28 @@ export interface NotificationSlotProps {
   store?: NotificationStore;
   /** The edge it grows from inside its container (default `bottom`) */
   edge?: Edge;
-  /** How many show at once (default 3) */
+  /** How many show at once (default 3); put back as it was when the slot goes */
   max?: number;
+  /** Its name for screen readers (default "Messages on this screen") */
+  label?: string;
   className?: string;
 }
 
 /**
  * A slot drawn inside a host's own container, for a screen with a place of its own (Settings' sticky foot): no portal
- * and no zoom of its own (it takes the host's). Its messages come through `notify({ slot })`.
+ * and no zoom of its own (it takes the host's). Its messages come through `notify({ slot })`, and wait unseen while no
+ * slot of that name is mounted.
  */
-export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, className }: NotificationSlotProps) {
+export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, label, className }: NotificationSlotProps) {
   const tx = useTranslations("common.notifications");
   const snap = useNotifications(store);
   useEffect(() => {
-    if (max !== undefined) store.configureSlot(slot, { max, quietMax: Math.min(max, 2) });
+    if (max === undefined) return;
+    return store.configureSlot(slot, { max, quietMax: Math.min(max, 2) });
   }, [store, slot, max]);
+  useAttach(store, [slot], true);
   const items = useMemo(() => shownIn(snap, slot), [snap, slot]);
   const own = useMemo(() => snap.items.filter((i) => i.place === slot), [snap, slot]);
-  const onAction = (item: NotificationItem, a: NotificationAction) => {
-    a.onPress();
-    if (!a.keepOpen) store.dismiss(item.id, "action");
-  };
   return (
     <div className={cx("pointer-events-none relative flex w-full justify-center", className)}>
       <NotificationAnnouncer items={own} />
@@ -824,12 +931,13 @@ export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", 
         items={items}
         edge={edge}
         store={store}
+        swipe="x"
         place={slot}
         quiet={snap.quiet}
-        label={tx("region")}
+        label={label ?? tx("screenRegion")}
         className="w-full max-w-[30rem]"
         render={(item, ctx) => (
-          <NotificationCard item={item} quiet={ctx.quiet} onAction={(a) => onAction(item, a)} onClose={() => store.dismiss(item.id, "user")} />
+          <NotificationCard item={item} quiet={ctx.quiet} onAction={(a) => runAction(store, item, a)} onClose={() => store.dismiss(item.id, "user")} />
         )}
       />
     </div>
@@ -839,34 +947,42 @@ export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", 
 /**
  * Where the game's messages show: status toasts at the top centre, one prompt at a time at the bottom centre, each
  * clear of the safe area and inside the UI frame on three screens (portalled like a dialog, the zoom applied once).
- * Mount it once per store. `quiet` while driving, `covered` while a loading screen is over it.
+ * Mount it once per store (a second one on the same store draws nothing). `quiet` while driving, `covered` while a
+ * loading screen is over it, `over` with the tier of the screen open now.
  *
- * The keyboard and a pad reach a message with a choice by Alt + N or View (the newest one); from there the D-pad
- * moves between its buttons, A presses, B or Esc dismisses it and gives the cursor back, and an arrow off its edge
- * gives the cursor back without dismissing. Tab reaches its buttons as well. Nothing takes the focus by itself.
+ * The keyboard reaches a message with a choice by Alt + N (the newest one), and a pad by View where the host allows it
+ * (`padJump`); from there the D-pad moves between its buttons, A presses, B, Esc or Backspace dismisses it and gives the
+ * cursor back, and an arrow off its edge gives the cursor back without dismissing. Tab reaches its buttons as well.
+ * Nothing takes the focus by itself.
  */
 export function NotificationCentre({
   store = defaultStore,
   quiet = false,
   covered = false,
+  over = null,
   tiers,
   topOffset = "1rem",
   bottomOffset = "1.25rem",
   shortcut = true,
+  padJump = false,
 }: NotificationCentreProps) {
   const tx = useTranslations("common.notifications");
   const snap = useNotifications(store);
+  const token = useRef({}).current;
+  const owner = useCentreOwner(store, token);
+  // Every centre's say counts (quiet while any is driving); each takes back only its own
   useEffect(() => {
-    store.setQuiet(quiet);
-    return () => store.setQuiet(false);
-  }, [store, quiet]);
+    store.setQuiet(quiet, token);
+    return () => store.setQuiet(false, token);
+  }, [store, quiet, token]);
   useEffect(() => {
-    store.setCovered(covered);
-    return () => store.setCovered(false);
-  }, [store, covered]);
+    store.setCovered(covered, token);
+    return () => store.setCovered(false, token);
+  }, [store, covered, token]);
+  useAttach(store, ["top", "bottom"], owner);
 
-  const top = useMemo(() => shownIn(snap, "top"), [snap]);
-  const bottom = useMemo(() => shownIn(snap, "bottom"), [snap]);
+  const top = useMemo(() => (owner ? shownIn(snap, "top") : []), [snap, owner]);
+  const bottom = useMemo(() => (owner ? shownIn(snap, "bottom") : []), [snap, owner]);
   // A host's own slot announces its own messages
   const own = useMemo(() => snap.items.filter((i) => i.place === "top" || i.place === "bottom"), [snap]);
   // Mounted while there is something to draw, and through the last exit; picked up afresh each time, so it lands in
@@ -883,6 +999,9 @@ export function NotificationCentre({
     return best;
   }, [snap.quiet, top, bottom]);
 
+  // Read by the listeners through refs, so a progress tick (a new item each time) never restarts them
+  const target = useRef(jumpTarget);
+  target.current = jumpTarget;
   const jump = useCallback(() => {
     for (const h of registry.values()) {
       if (h.hasFocus()) {
@@ -890,19 +1009,22 @@ export function NotificationCentre({
         return;
       }
     }
-    if (!jumpTarget) return;
-    registry.get(jumpTarget.place)?.focusAction(jumpTarget.id);
-  }, [registry, jumpTarget]);
-
-  useEffect(() => {
-    if (!shortcut || !jumpTarget || typeof window === "undefined") return;
-    const ours = () => [...registry.values()].some((h) => h.hasFocus());
-    const free = () =>
-      ours() ||
+    const t = target.current;
+    if (t) registry.get(t.place)?.focusAction(t.id);
+  }, [registry]);
+  const free = useCallback(
+    () =>
+      [...registry.values()].some((h) => h.hasFocus()) ||
       (!isMenuNavSuspended() &&
         openLayerCount() === 0 &&
         !isTextEntry(document.activeElement) &&
-        !document.querySelector(`[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`));
+        !document.querySelector(`[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`)),
+    [registry],
+  );
+
+  const hasTarget = Boolean(jumpTarget);
+  useEffect(() => {
+    if (!shortcut || !hasTarget || typeof window === "undefined") return;
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== "KeyN" || e.repeat || !free()) return;
       e.preventDefault();
@@ -910,32 +1032,33 @@ export function NotificationCentre({
       jump();
     };
     window.addEventListener("keydown", onKey, true);
-    // The pad's View button: read only while a message with a choice is up (button edges, never a held press)
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [shortcut, hasTarget, free, jump]);
+
+  // The pad's View button, where the host lets the pad jump: read only while a message with a choice is up, on its
+  // press edge (a View already held when the poll starts is not a press)
+  const viewWas = useRef(true);
+  useEffect(() => {
+    if (!padJump || !hasTarget || typeof window === "undefined") return;
+    const viewDown = () => connectedPads().some((p) => p.mapping === "standard" && Boolean(p.buttons[8]?.pressed));
+    viewWas.current = viewDown();
     let raf = 0;
-    let was = true;
     const poll = () => {
       raf = requestAnimationFrame(poll);
-      const down = connectedPads().some((p) => p.mapping === "standard" && Boolean(p.buttons[8]?.pressed));
-      if (down && !was && free()) jump();
-      was = down;
+      const down = viewDown();
+      if (down && !viewWas.current && free()) jump();
+      viewWas.current = down;
     };
     raf = requestAnimationFrame(poll);
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      cancelAnimationFrame(raf);
-    };
-  }, [shortcut, jumpTarget, jump, registry]);
+    return () => cancelAnimationFrame(raf);
+  }, [padJump, hasTarget, free, jump]);
 
-  const onAction = (item: NotificationItem, a: NotificationAction) => {
-    // Inside the press: a WebHID pairing or fullscreen needs its user activation
-    a.onPress();
-    if (!a.keepOpen) store.dismiss(item.id, "action");
-  };
   const zoom = !inheritsZoom(root);
+  const hint = (show: boolean) => (show && shortcut ? <JumpHint pad={padJump} /> : null);
 
   return (
     <>
-      <NotificationAnnouncer items={own} />
+      {owner ? <NotificationAnnouncer items={own} /> : null}
       {mounted && root
         ? createPortal(
             <StackRegistry.Provider value={registry}>
@@ -946,12 +1069,14 @@ export function NotificationCentre({
                   paddingTop: `calc(env(safe-area-inset-top, 0px) + ${topOffset})`,
                   paddingLeft: "max(1rem, env(safe-area-inset-left))",
                   paddingRight: "max(1rem, env(safe-area-inset-right))",
+                  ...zOver(tiers?.top ?? "toast", over),
                 }}
               >
                 <NotificationStack
                   items={top}
                   edge="top"
                   store={store}
+                  swipe="xy"
                   place="top"
                   quiet={snap.quiet}
                   zoom={zoom}
@@ -962,8 +1087,8 @@ export function NotificationCentre({
                     <NotificationCard
                       item={item}
                       quiet={ctx.quiet}
-                      extra={ctx.jump && shortcut ? <JumpHint /> : null}
-                      onAction={(a) => onAction(item, a)}
+                      extra={hint(ctx.jump)}
+                      onAction={(a) => runAction(store, item, a)}
                       onClose={() => store.dismiss(item.id, "user")}
                     />
                   )}
@@ -975,17 +1100,19 @@ export function NotificationCentre({
                   paddingBottom: `calc(env(safe-area-inset-bottom, 0px) + ${bottomOffset})`,
                   paddingLeft: "max(1rem, env(safe-area-inset-left))",
                   paddingRight: "max(1rem, env(safe-area-inset-right))",
+                  ...zOver(tiers?.bottom ?? "prompt", over),
                 }}
               >
                 <NotificationStack
                   items={bottom}
                   edge="bottom"
                   store={store}
+                  swipe="x"
                   place="bottom"
                   quiet={snap.quiet}
                   zoom={zoom}
                   jumpId={jumpTarget?.place === "bottom" ? jumpTarget.id : null}
-                  label={tx("region")}
+                  label={tx("promptsRegion")}
                   className="w-full max-w-[44rem]"
                   render={(item, ctx) => (
                     <PromptPill
@@ -994,8 +1121,8 @@ export function NotificationCentre({
                       hint={item.hint}
                       actions={item.actions}
                       compact={ctx.quiet}
-                      extra={ctx.jump && shortcut ? <JumpHint /> : null}
-                      onAction={(a) => onAction(item, a)}
+                      extra={hint(ctx.jump)}
+                      onAction={(a) => runAction(store, item, a)}
                       onDismiss={item.dismissible ? () => store.dismiss(item.id, "user") : undefined}
                     >
                       {item.title}

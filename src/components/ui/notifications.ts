@@ -7,7 +7,8 @@ import type { PadButtonName } from "./prompts/PadGlyph";
  * code can call `notify()`; React reads it through `useNotifications` and draws it with `NotificationCentre`.
  *
  * Nothing runs while idle: one timer for the soonest thing due (an expiry, a stale wait, a slot freeing up) and a
- * `visibilitychange` listener, both only while the store holds something. Safe to import on the server: no window,
+ * `visibilitychange` listener, both only while the store holds something. Nothing is spent unseen: a message's time
+ * runs only while its place is drawn (`attach`), the page is in view and nothing covers it. Safe to import on the server: no window,
  * document or storage is touched until something is shown.
  */
 
@@ -46,7 +47,10 @@ export interface InputHintSpec {
 export interface NotificationInput {
   /** A stable id: notifying again with an id that is still up updates it in place (a download's progress) */
   id?: string;
-  /** Dedupe: firing again while one with this key is up refreshes its timer and counts it (×2) instead of stacking */
+  /**
+   * Dedupe: firing again while one with this key is up or waiting refreshes it in place instead of stacking: its timer
+   * restarts, it counts (×2), and what changed is taken (a repeat at urgent moves a waiting one up the queue)
+   */
   key?: string;
   /** After one with this key has gone, firing it again within this long (ms) is dropped (a low frame rate repeating) */
   cooldownMs?: number;
@@ -77,7 +81,9 @@ export interface NotificationInput {
   dismissible?: boolean;
   /**
    * Shown once on this device: a localStorage key (`onceSeen`). `when: "dismissed"` (default) marks it as the player
-   * ends it (close, Esc, a swipe or an action); `"shown"` as soon as it shows (it goes by itself and is not offered again)
+   * ends it (close, Esc, a swipe or an action); `"shown"` once it has been in view (it goes by itself and is not offered
+   * again). The key also dedupes: firing it again while it is up or waiting (an effect run twice) adds nothing. Where
+   * storage is unavailable (private browsing) it holds for the session.
    */
   once?: string | { key: string; when?: "dismissed" | "shown" };
   onDismiss?: (reason: DismissReason) => void;
@@ -167,7 +173,7 @@ export const MIN_SEEN_MS = 1500;
 const LOW_TTL_MS = 10000;
 /** At most this many actions */
 const MAX_ACTIONS = 2;
-/** Ended keys are remembered this long at most (cooldowns) */
+/** Ended keys are remembered at least this long, or their own cooldown if longer (cooldowns) */
 const COOLDOWN_KEEP_MS = 10 * 60 * 1000;
 
 const DEFAULT_SLOTS: Record<string, SlotConfig> = {
@@ -180,30 +186,46 @@ const RANK: Record<NotificationPriority, number> = { low: 0, normal: 1, urgent: 
 
 /* ---- Shown once: the caller's own "don't show again" ------------------------------------------------------------ */
 
-/** The player has seen (or dismissed) the message kept under `key` on this device */
+/** Keys seen this session: storage can be missing or refuse (a private window), and a tip still shows only once */
+const seenHere = new Set<string>();
+
+/** The player has seen (or dismissed) the message kept under `key` on this device, or in this session */
 export function onceSeen(key: string): boolean {
+  if (seenHere.has(key)) return true;
   try {
     return typeof localStorage !== "undefined" && localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 }
-/** Remembers it on this device (storage unavailable: it is offered again next visit) */
+/** Remembers it on this device (storage unavailable: for this session only, so it is offered again next visit) */
 export function markOnceSeen(key: string): void {
+  seenHere.add(key);
   try {
     localStorage.setItem(key, "1");
   } catch {
-    // Storage unavailable: offered again next visit
+    // Storage unavailable: remembered for this session
   }
 }
 /** Forgets it (a "show tips again" setting) */
 export function clearOnceSeen(key: string): void {
+  seenHere.delete(key);
   try {
     localStorage.removeItem(key);
   } catch {
     // Nothing to forget
   }
 }
+
+const onceKeyOf = (input: NotificationInput): string | undefined => (typeof input.once === "string" ? input.once : input.once?.key);
+const onceWhenOf = (input: NotificationInput): "dismissed" | "shown" =>
+  typeof input.once === "string" ? "dismissed" : (input.once?.when ?? "dismissed");
+/** What makes two messages the same one: their `key`, else their shown-once key (an effect that runs twice) */
+const dedupeKeyOf = (input: NotificationInput): string | undefined => {
+  if (input.key) return input.key;
+  const once = onceKeyOf(input);
+  return once ? `\u0000once:${once}` : undefined;
+};
 
 /* ---- The store ---------------------------------------------------------------------------------------------- */
 
@@ -226,9 +248,11 @@ interface Rec {
   /** When `left` was last measured */
   at: number;
   running: boolean;
-  /** Time on screen while the page could be seen (for MIN_SEEN_MS), and since when it is counting */
+  /** Time on screen while it could be seen (for MIN_SEEN_MS), and since when it is counting */
   seen: number;
   seenSince: number | null;
+  /** Its shown-once key is marked (`when: "shown"`): the first moment it could actually be seen */
+  onceMarked: boolean;
   queuedAt: number;
   ttl: number | null;
   view: NotificationItem | null;
@@ -262,21 +286,36 @@ const browserClock = (): NotificationClock => ({
 
 const EMPTY: NotificationSnapshot = Object.freeze({ version: 0, items: Object.freeze([]) as readonly NotificationItem[], quiet: false, covered: false });
 
+/** Who claims quiet or covered when the caller names nobody */
+const ANYONE = Symbol("lc-notifications-anyone");
+
+const devWarn = (message: string) => {
+  if (typeof process !== "undefined" && process.env.NODE_ENV === "production") return;
+  console.warn(`[notifications] ${message}`);
+};
+
 export interface NotificationStore {
   /** Shows a message (or queues it); returns its id, or null when it was dropped (shown once already, cooling down) */
   notify(input: NotificationInput): string | null;
-  /** Changes one in place: its words, progress, actions or tone. A new `duration` restarts its timer */
+  /** Changes one in place: its words, progress, actions, tone, priority, slot. A new `duration` restarts its timer */
   update(id: string, patch: Partial<NotificationInput>): void;
   dismiss(id: string, reason?: DismissReason): void;
   /** Every message, or every one in a slot */
   dismissAll(slot?: NotificationSlotName, reason?: DismissReason): void;
   /** Holds a slot's timers (the pointer on the stack, the cursor in it); call the function returned to let go */
   hold(slot: NotificationSlotName): () => void;
-  /** Driving: compact, top slot only, no actions, no low-priority messages */
-  setQuiet(quiet: boolean): void;
-  /** Something covers the messages (a loading screen): every timer holds, so nothing is spent unseen */
-  setCovered(covered: boolean): void;
-  configureSlot(slot: NotificationSlotName, config: Partial<SlotConfig>): void;
+  /**
+   * A renderer draws this place (the centre its top and bottom, a host its own slot); call the function returned when
+   * it goes. A place nobody draws is as good as covered: its messages wait there unseen, their timers held, and nothing
+   * is spent (a shown-once tip is not marked) until something draws them
+   */
+  attach(place: NotificationSlotName): () => void;
+  /** Driving: compact, top slot only, no actions, no low-priority messages. Quiet while any `source` says so */
+  setQuiet(quiet: boolean, source?: unknown): void;
+  /** Something covers the messages (a loading screen): every timer holds. Covered while any `source` says so */
+  setCovered(covered: boolean, source?: unknown): void;
+  /** Changes a slot's size or kind; call the function returned to put back what it was */
+  configureSlot(slot: NotificationSlotName, config: Partial<SlotConfig>): () => void;
   get(id: string): NotificationItem | null;
   subscribe(listener: () => void): () => void;
   getSnapshot(): NotificationSnapshot;
@@ -291,8 +330,14 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
   for (const [k, v] of Object.entries(options.slots ?? {})) slots.set(k, { ...(slots.get(k) ?? OTHER_SLOT), ...v });
 
   const recs: Rec[] = [];
-  const ended = new Map<string, number>();
-  const holds = new Map<string, number>();
+  /** Keys that ended: when, and how long a cooldown may still ask about them */
+  const ended = new Map<string, { at: number; keep: number }>();
+  /** Holds by slot, one token each, so a release from before a reset never lets go of a later hold */
+  const holds = new Map<string, Set<object>>();
+  /** Renderers by place */
+  const drawn = new Map<string, number>();
+  const quietBy = new Set<unknown>();
+  const coverBy = new Set<unknown>();
   const listeners = new Set<() => void>();
   let seq = 0;
   let order = 0;
@@ -308,10 +353,11 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
   const configOf = (slot: string): SlotConfig => slots.get(slot) ?? OTHER_SLOT;
   const placeOf = (r: Rec): NotificationSlotName => (quiet && r.slot === "bottom" && r.driving ? "top" : r.slot);
   const allowed = (r: Rec): boolean => !quiet || r.driving;
-  const visibleNow = () => !hiddenNow && !covered;
-  /** A shown message counts down when nothing holds it: not the page hidden, not covered, not its slot held */
-  const shouldRun = (r: Rec): boolean =>
-    r.status === "shown" && r.total !== null && visibleNow() && (holds.get(placeOf(r)) ?? 0) === 0;
+  /** Something could see this place now: the page is in view, nothing covers it, and something draws it */
+  const visibleAt = (place: string) => !hiddenNow && !covered && (drawn.get(place) ?? 0) > 0;
+  const heldAt = (place: string) => (holds.get(place)?.size ?? 0) > 0;
+  /** A shown message counts down when nothing holds it: not unseen (hidden, covered, undrawn), not its slot held */
+  const shouldRun = (r: Rec): boolean => r.status === "shown" && r.total !== null && visibleAt(placeOf(r)) && !heldAt(placeOf(r));
 
   /** Brings every clock up to `now`: what is left, and time seen */
   function settle(now: number): void {
@@ -337,11 +383,17 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
         r.at = now;
         r.view = null;
       }
-      const seeing = r.status === "shown" && visibleNow();
+      const seeing = r.status === "shown" && visibleAt(placeOf(r));
       if (seeing && r.seenSince === null) r.seenSince = now;
       else if (!seeing && r.seenSince !== null) {
         r.seen += now - r.seenSince;
         r.seenSince = null;
+      }
+      // Shown once as it shows: the first moment it can actually be seen, never while nothing draws it
+      if (seeing && !r.onceMarked && onceWhenOf(r.input) === "shown") {
+        const key = onceKeyOf(r.input);
+        if (key) markOnceSeen(key);
+        r.onceMarked = true;
       }
     }
   }
@@ -354,8 +406,6 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     r.order = ++order;
     r.at = now;
     r.view = null;
-    const once = typeof r.input.once === "string" ? { key: r.input.once } : r.input.once;
-    if (once?.when === "shown") markOnceSeen(once.key);
   }
 
   function park(r: Rec, now: number): void {
@@ -375,11 +425,24 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     let recheck: number | null = null;
     // Messages that may not show now (quiet) go back to waiting, their timers held
     for (const r of recs) if (r.status === "shown" && !allowed(r)) park(r, now);
+    // A waiting shown-once message the player has seen meanwhile (a twin, another tab) is not offered after all
+    for (const r of [...recs]) {
+      const once = onceKeyOf(r.input);
+      if (r.status === "waiting" && once && onceSeen(once)) end(r, "stale", now);
+    }
     const places = new Set(recs.map(placeOf));
     for (const place of places) {
       const cfg = configOf(place);
       const max = quiet ? cfg.quietMax : cfg.max;
       const shown = recs.filter((r) => r.status === "shown" && placeOf(r) === place).sort((a, b) => a.order - b.order);
+      // More shown than there is room for now (quiet came on, a slot was made smaller): the lowest and oldest give
+      // way, a timed one already read ends, any other waits for its turn again
+      while (shown.length > Math.max(0, max)) {
+        const out = [...shown].sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.order - b.order)[0];
+        shown.splice(shown.indexOf(out), 1);
+        if (cfg.kind === "stack" && out.total !== null && visibleFor(out, now) >= MIN_SEEN_MS) end(out, "replaced", now);
+        else park(out, now);
+      }
       const waiting = recs.filter((r) => r.status === "waiting" && placeOf(r) === place && allowed(r)).sort(byPriority);
       for (const w of waiting) {
         if (shown.length < max) {
@@ -389,7 +452,7 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
         }
         if (w.priority === "low") continue;
         // Nothing is swapped out from under the pointer or the cursor: only an urgent message takes a held place
-        if (w.priority !== "urgent" && (holds.get(place) ?? 0) > 0) continue;
+        if (w.priority !== "urgent" && heldAt(place)) continue;
         // Who could make room: the oldest shown message of lower or equal rank that has a timer (a persistent one
         // stays until answered); an urgent newcomer takes the place of any non-urgent one at once
         const candidates = shown.filter((s) =>
@@ -402,7 +465,7 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
             break;
           }
           // Not seen long enough yet: look again when it has been
-          if (visibleNow()) {
+          if (visibleAt(place)) {
             const at = now + (MIN_SEEN_MS - visibleFor(c, now));
             recheck = recheck === null ? at : Math.min(recheck, at);
           }
@@ -418,23 +481,40 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     return recheck;
   }
 
+  /** Ended keys past any cooldown that could still ask about them are forgotten */
+  function prune(now: number): void {
+    for (const [k, e] of ended) if (now - e.at > e.keep) ended.delete(k);
+  }
+
   /** Takes a message out, remembering its key for cooldowns, and tells its owner */
   function end(r: Rec, reason: DismissReason, now: number): void {
     const i = recs.indexOf(r);
     if (i >= 0) recs.splice(i, 1);
-    const key = r.input.key;
-    if (key) ended.set(key, now);
-    const once = typeof r.input.once === "string" ? { key: r.input.once } : r.input.once;
-    if (once && (once.when ?? "dismissed") === "dismissed" && (reason === "user" || reason === "action" || reason === "swipe")) {
-      markOnceSeen(once.key);
+    prune(now);
+    const key = dedupeKeyOf(r.input);
+    if (key) ended.set(key, { at: now, keep: Math.max(COOLDOWN_KEEP_MS, r.input.cooldownMs ?? 0) });
+    const once = onceKeyOf(r.input);
+    if (once && onceWhenOf(r.input) === "dismissed" && (reason === "user" || reason === "action" || reason === "swipe")) {
+      markOnceSeen(once);
     }
     const cb = r.input.onDismiss;
     if (cb) queueMicrotask(() => cb(reason));
   }
 
+  function onHiddenChange(): void {
+    settle(clock.now());
+    hiddenNow = clock.hidden();
+    tick();
+  }
+
   /** Expires what is due, lets the queue in, starts and stops clocks, sets the one timer, and tells the readers */
   function tick(): void {
     const now = clock.now();
+    // The page's visibility is read before any clock starts: a message sent while the tab is in the background waits
+    if (recs.length && !unwatchHidden) {
+      hiddenNow = clock.hidden();
+      unwatchHidden = clock.onHiddenChange(onHiddenChange);
+    }
     settle(now);
     for (const r of [...recs]) {
       if (r.status === "shown" && r.running && r.left !== null && r.left <= 0) end(r, "timeout", now);
@@ -443,7 +523,12 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     const recheck = admit(now);
     retime(now);
     schedule(now, recheck);
-    watch();
+    // Watches the page's visibility only while there is something to hold
+    if (!recs.length && unwatchHidden) {
+      unwatchHidden();
+      unwatchHidden = null;
+      hiddenNow = false;
+    }
     emit();
   }
 
@@ -460,28 +545,6 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
       timer = null;
       tick();
     }, Math.max(0, due - now));
-  }
-
-  /** Watches the page's visibility only while there is something to hold */
-  function watch(): void {
-    if (recs.length && !unwatchHidden) {
-      hiddenNow = clock.hidden();
-      unwatchHidden = clock.onHiddenChange(() => {
-        const now = clock.now();
-        settle(now);
-        hiddenNow = clock.hidden();
-        tick();
-      });
-    } else if (!recs.length && unwatchHidden) {
-      unwatchHidden();
-      unwatchHidden = null;
-      hiddenNow = false;
-    }
-    // Ended keys past any cooldown are forgotten
-    if (ended.size > 32) {
-      const now = clock.now();
-      for (const [k, t] of ended) if (now - t > COOLDOWN_KEEP_MS) ended.delete(k);
-    }
   }
 
   function viewOf(r: Rec): NotificationItem {
@@ -537,13 +600,44 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     return { slot, priority, total, driving, ttl, tone: input.tone ?? "neutral" };
   };
 
+  /** Takes a message's changed input in: tone, priority (a repeat that is urgent escalates), driving, slot, wait */
+  function apply(r: Rec, now: number, restart: boolean): void {
+    const res = resolve(r.input);
+    r.tone = res.tone;
+    r.priority = res.priority;
+    r.driving = res.driving;
+    r.ttl = res.ttl;
+    if (res.slot !== r.slot) {
+      r.slot = res.slot;
+      // Another slot: it queues there afresh, first among its equals
+      if (r.status === "shown") park(r, now);
+      r.queuedAt = now;
+    }
+    if (restart) {
+      r.total = res.total;
+      r.left = res.total;
+      if (r.status === "waiting") r.queuedAt = now;
+    }
+    r.view = null;
+  }
+
   const live = (pred: (r: Rec) => boolean) => recs.find(pred) ?? null;
+
+  /** Sets a claim (quiet, covered) for one source; returns whether the overall state changed */
+  const claim = (set: Set<unknown>, on: boolean, source: unknown): boolean => {
+    if (on === set.has(source)) return false;
+    if (on) set.add(source);
+    else set.delete(source);
+    return true;
+  };
 
   const store: NotificationStore = {
     notify(input) {
       const now = clock.now();
-      const once = typeof input.once === "string" ? input.once : input.once?.key;
-      if (once && onceSeen(once)) return null;
+      if (typeof input.title !== "string" && typeof input.title !== "number" && !input.announce) {
+        devWarn("a title that is not plain text needs `announce`, or screen readers hear nothing");
+      }
+      // An id still up is the same message changed (a download's progress), shown once or not
       if (input.id) {
         const same = live((r) => r.id === input.id);
         if (same) {
@@ -551,26 +645,26 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
           return same.id;
         }
       }
-      if (input.key) {
-        const same = live((r) => r.input.key === input.key);
+      const once = onceKeyOf(input);
+      if (once && onceSeen(once)) return null;
+      const dedupe = dedupeKeyOf(input);
+      if (dedupe) {
+        const same = live((r) => dedupeKeyOf(r.input) === dedupe);
         if (same) {
           settle(now);
           const before = textOf(same.input.title);
           same.input = { ...same.input, ...input, id: same.id };
-          const r = resolve(same.input);
-          same.tone = r.tone;
-          same.count += 1;
           // Fresh: its full run again, and it comes to the front of its stack
-          same.total = r.total;
-          same.left = r.total;
+          apply(same, now, true);
+          // Counted only by a `key`: a shown-once twin (an effect run twice) is the same message, not a repeat
+          if (input.key) same.count += 1;
           if (same.status === "shown") same.order = ++order;
           if (before !== textOf(input.title)) same.said += 1;
-          same.view = null;
           tick();
           return same.id;
         }
-        const last = ended.get(input.key);
-        if (input.cooldownMs && last !== undefined && now - last < input.cooldownMs) return null;
+        const last = ended.get(dedupe);
+        if (input.cooldownMs && last !== undefined && now - last.at < input.cooldownMs) return null;
       }
       const r = resolve(input);
       const id = input.id ?? `lc-n-${++seq}`;
@@ -593,6 +687,7 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
         running: false,
         seen: 0,
         seenSince: null,
+        onceMarked: false,
         queuedAt: now,
         ttl: r.ttl,
         view: null,
@@ -607,19 +702,10 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
       const now = clock.now();
       settle(now);
       // Said again only when its title changes: a detail that counts up ("48 MB of 212 MB") is not news
-      const words = (x: NotificationInput) => textOf(x.title);
-      const before = words(r.input);
+      const before = textOf(r.input.title);
       r.input = { ...r.input, ...patch, id: r.id };
-      const resolved = resolve(r.input);
-      r.tone = resolved.tone;
-      r.priority = resolved.priority;
-      r.driving = resolved.driving;
-      if ("duration" in patch) {
-        r.total = resolved.total;
-        r.left = resolved.total;
-      }
-      if (words(r.input) !== before) r.said += 1;
-      r.view = null;
+      apply(r, now, "duration" in patch);
+      if (textOf(r.input.title) !== before) r.said += 1;
       tick();
     },
 
@@ -637,42 +723,70 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     },
 
     hold(slot) {
-      const now = clock.now();
-      settle(now);
-      holds.set(slot, (holds.get(slot) ?? 0) + 1);
+      settle(clock.now());
+      const token = {};
+      let set = holds.get(slot);
+      if (!set) holds.set(slot, (set = new Set()));
+      set.add(token);
       tick();
-      let held = true;
       return () => {
-        if (!held) return;
-        held = false;
+        const s = holds.get(slot);
+        // Released already, or the store was reset since: nothing of this hold is left to let go
+        if (!s?.delete(token)) return;
+        if (!s.size) holds.delete(slot);
         settle(clock.now());
-        const n = (holds.get(slot) ?? 1) - 1;
-        if (n <= 0) holds.delete(slot);
-        else holds.set(slot, n);
         tick();
       };
     },
 
-    setQuiet(next) {
-      if (next === quiet) return;
+    attach(place) {
       settle(clock.now());
-      quiet = next;
+      drawn.set(place, (drawn.get(place) ?? 0) + 1);
+      if (recs.length) tick();
+      let on = true;
+      return () => {
+        if (!on) return;
+        on = false;
+        settle(clock.now());
+        const n = (drawn.get(place) ?? 1) - 1;
+        if (n <= 0) drawn.delete(place);
+        else drawn.set(place, n);
+        if (recs.length) tick();
+      };
+    },
+
+    setQuiet(next, source = ANYONE) {
+      settle(clock.now());
+      if (!claim(quietBy, next, source)) return;
+      const was = quiet;
+      quiet = quietBy.size > 0;
+      if (was === quiet) return;
       for (const r of recs) r.view = null;
       // Low-priority messages are not kept for after the drive
       if (quiet) for (const r of [...recs]) if (r.priority === "low" && !r.driving) end(r, "stale", clock.now());
       tick();
     },
 
-    setCovered(next) {
-      if (next === covered) return;
+    setCovered(next, source = ANYONE) {
       settle(clock.now());
-      covered = next;
-      tick();
+      if (!claim(coverBy, next, source)) return;
+      const was = covered;
+      covered = coverBy.size > 0;
+      if (was !== covered) tick();
     },
 
     configureSlot(slot, config) {
-      slots.set(slot, { ...configOf(slot), ...config });
+      const before = slots.get(slot);
+      const next = { ...configOf(slot), ...config };
+      slots.set(slot, next);
       if (recs.length) tick();
+      return () => {
+        // Changed again since: that change is someone else's to undo
+        if (slots.get(slot) !== next) return;
+        if (before) slots.set(slot, before);
+        else slots.delete(slot);
+        if (recs.length) tick();
+      };
     },
 
     get(id) {
@@ -692,7 +806,11 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
       holds.clear();
       if (timer !== null) clock.clearTimeout(timer);
       timer = null;
-      watch();
+      if (unwatchHidden) {
+        unwatchHidden();
+        unwatchHidden = null;
+        hiddenNow = false;
+      }
       emit();
     },
   };

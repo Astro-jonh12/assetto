@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "알림",
+    "promptsRegion": "안내",
+    "screenRegion": "이 화면의 메시지",
     "dismiss": "닫기",
     "notNow": "나중에",
     "countShort": "×{count}",

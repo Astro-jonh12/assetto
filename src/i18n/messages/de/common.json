@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "Benachrichtigungen",
+    "promptsRegion": "Hinweise",
+    "screenRegion": "Meldungen auf diesem Bildschirm",
     "dismiss": "Schließen",
     "notNow": "Nicht jetzt",
     "countShort": "×{count}",

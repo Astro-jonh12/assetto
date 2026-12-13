@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "الإشعارات",
+    "promptsRegion": "التلميحات",
+    "screenRegion": "الرسائل في هذه الشاشة",
     "dismiss": "إغلاق",
     "notNow": "ليس الآن",
     "countShort": "×{count}",

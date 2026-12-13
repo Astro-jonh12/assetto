@@ -98,6 +98,7 @@ export {
   useNotifications,
   type NotificationCardProps,
   type NotificationCentreProps,
+  type NotificationOver,
   type NotificationSlotProps,
 } from "./NotificationCentre";
 export { PromptPill, InputHint, NOTIFICATION_ICON, NOTIFICATION_TONE, type InputHintProps, type PromptPillProps } from "./PromptPill";

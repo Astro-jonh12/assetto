@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "Bildirimler",
+    "promptsRegion": "Öneriler",
+    "screenRegion": "Bu ekrandaki mesajlar",
     "dismiss": "Kapat",
     "notNow": "Şimdi değil",
     "countShort": "×{count}",

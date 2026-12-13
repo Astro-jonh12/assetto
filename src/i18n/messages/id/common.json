@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "Notifikasi",
+    "promptsRegion": "Saran",
+    "screenRegion": "Pesan di layar ini",
     "dismiss": "Tutup",
     "notNow": "Nanti saja",
     "countShort": "×{count}",

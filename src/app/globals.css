@@ -1948,8 +1948,15 @@ html[data-bmc-code] #bmc-iframe {
     transition-property: none;
   }
 
-  /* A finger on a message is the message's: a sideways or edgeward swipe dismisses it, so the browser pans nothing */
-  .lc-n-item {
+  /*
+   * A finger on a message that swipes is the message's in the ways it swipes: sideways only keeps vertical page scroll
+   * (a prompt, a slot inside a scroller); sideways and toward its edge takes every gesture (a toast at the top). A message
+   * that does not swipe leaves the page every gesture.
+   */
+  .lc-n-item[data-swipe="x"] {
+    touch-action: pan-y;
+  }
+  .lc-n-item[data-swipe="xy"] {
     touch-action: none;
   }
 

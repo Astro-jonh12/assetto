@@ -167,6 +167,8 @@
   },
   "notifications": {
     "region": "Thông báo",
+    "promptsRegion": "Gợi ý",
+    "screenRegion": "Tin nhắn trên màn hình này",
     "dismiss": "Đóng",
     "notNow": "Để sau",
     "countShort": "×{count}",

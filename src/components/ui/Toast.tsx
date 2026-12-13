@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "use-intl/react";
 import { Icon } from "./icons/Icon";
 import { NotificationAnnouncer, NotificationStack } from "./NotificationCentre";
@@ -150,7 +150,7 @@ export function ToastRegion({ toasts, className }: { toasts: readonly ToastItem[
           edge="bottom"
           store={store}
           place={TOAST_SLOT}
-          label={tx("region")}
+          label={tx("screenRegion")}
           className="w-full"
           render={(item) => {
             const t = byId.get(item.id);
@@ -170,31 +170,47 @@ const noSubscribe = () => () => {};
 const EMPTY_SNAPSHOT = createNotificationStore().getServerSnapshot();
 const emptySnapshot = () => EMPTY_SNAPSHOT;
 
+/** Two toast lists that draw the same: same toasts, same words, tone and icon, in the same order */
+const sameToasts = (a: readonly ToastItem[], b: readonly ToastItem[]) =>
+  a.length === b.length && a.every((t, i) => t.id === b[i].id && t.message === b[i].message && t.tone === b[i].tone && t.icon === b[i].icon);
+
 /**
  * Toast state for a screen: `show` adds one that leaves on its own after `duration` ms (default 4 s), `dismiss`
- * removes one now. Pass `toasts` to a `ToastRegion`. At most three show at once: a fourth takes the oldest one's
- * place once that one has been seen. Its timers hold while the pointer is on the toasts and while the tab is hidden.
+ * removes one now. Pass `toasts` to a `ToastRegion`. At most three show at once: a fourth waits until the oldest has
+ * been on screen for 1.5 s, then takes its place. Their time runs only while the screen is mounted and the tab is in
+ * view, and holds while the pointer is on them. Everything stops when the screen unmounts.
+ *
+ * `toasts` keeps its identity while nothing drawn changes (a timer starting or stopping is not a change). It carries a
+ * link to its store, so pass it to `ToastRegion` as it is: a copy (`filter`, `map`, a spread) still draws, with its
+ * motion, but without the store the region can no longer hold the timers under the pointer.
  */
 export function useToasts(duration = 4000) {
   const [store] = useState(() => createNotificationStore({ slots: { [TOAST_SLOT]: { max: 3, quietMax: 3, kind: "stack" } } }));
   const next = useRef(1);
   const tones = useRef(new Map<number, { tone?: ToastTone; icon?: React.ReactNode; message: React.ReactNode }>());
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  // The screen draws its toasts (by a region or by hand) while it is mounted; when it goes, so do they and their timers
+  useEffect(() => {
+    const detach = store.attach(TOAST_SLOT);
+    return () => {
+      detach();
+      store.reset();
+    };
+  }, [store]);
 
+  const last = useRef<ToastItem[]>(EMPTY_TOASTS);
   const toasts = useMemo(() => {
     const shown = snap.items.filter((i) => i.status === "shown");
-    if (!shown.length && !snap.items.length) {
-      tones.current.clear();
-    }
-    const list: ToastItem[] = shown.length
-      ? shown.map((i) => {
-          const id = Number(i.id.slice(1));
-          const t = tones.current.get(id);
-          return { id, message: t?.message ?? i.title, tone: t?.tone ?? TO_TOAST[i.tone], icon: t?.icon };
-        })
-      : EMPTY_TOASTS.slice();
+    if (!shown.length && !snap.items.length) tones.current.clear();
+    const list: ToastItem[] = shown.map((i) => {
+      const id = Number(i.id.slice(1));
+      const t = tones.current.get(id);
+      return { id, message: t?.message ?? i.title, tone: t?.tone ?? TO_TOAST[i.tone], icon: t?.icon };
+    });
+    if (sameToasts(list, last.current) && last.current !== EMPTY_TOASTS) return last.current;
     Object.defineProperty(list, STORE_LINK, { value: store, enumerable: false });
-    return list as ToastItem[];
+    last.current = list;
+    return list;
   }, [snap, store]);
 
   const dismiss = useCallback(
