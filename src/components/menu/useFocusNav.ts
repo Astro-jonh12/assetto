@@ -6,7 +6,7 @@ import { isMenuNavSuspended, padKey } from "./useMenuNav";
 import { notePadInput } from "./input-mode";
 import { focusOnHover, isTextEntry } from "./focus-hover";
 // The one selector of what can hold the focus, shared with the kit's dialogs and popovers (their Tab trap)
-import { FOCUSABLE } from "@/components/ui/focusable";
+import { FOCUSABLE } from "@/components/ui/focusable";
 import { queueUiSound } from "@/components/ui/sound/useUiSound";
 export { focusOnHover };
 
