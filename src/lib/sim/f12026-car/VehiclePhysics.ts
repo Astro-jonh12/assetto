@@ -5998,8 +5998,9 @@ export class VehiclePhysics {
       const fillCap = Math.min(this.luts.mgukDeploy.evaluate(rpm), fillW / kOmega);
       tK = Math.max(tK, Math.min(fillCap * motorShare, tK + turboDeficit));
     }
-    // The limiter takes the motor's drive away with the engine's, over the same band
-    if (tK > 0) tK *= limiterShare;
+    // The limiter takes the motor's drive away with the engine's, over the same band; so does damage that puts the car
+    // out (`damagePowerMult`: a hybrid would otherwise creep on on its motor with the engine dead)
+    if (tK > 0) tK *= limiterShare * this.damagePowerMult;
     // A regulated limit on the power at the driven shafts (`EngineData.outputPowerCap`), which carry the crank's torque
     // less the gearbox's losses: the engine gives way to the motor's deployment, then the motor to the limit
     const powerCap = this.luts.powerCap;
@@ -6121,7 +6122,7 @@ export class VehiclePhysics {
         // Its share as Assetto Corsa's battery let it have (`ElectricDriveAccounting`), eased off from 12 % to 25 % wheelspin
         if (acAxleShare > 0 && grounded) {
           const spin = Math.max(W[el].slipRatio, W[er].slipRatio);
-          eAxleNm = table * acAxleShare * clamp((0.25 - spin) / 0.13, 0, 1);
+          eAxleNm = table * acAxleShare * clamp((0.25 - spin) / 0.13, 0, 1) * this.damagePowerMult;
           wW[el] += (left * eAxleNm * h) / Iw[el];
           wW[er] += ((1 - left) * eAxleNm * h) / Iw[er];
         }
@@ -6131,14 +6132,14 @@ export class VehiclePhysics {
           const luts = this.deliveryLuts[this.electricDriveMode] ?? this.deliveryLuts[0];
           const spin = Math.max(W[el].slipRatio, W[er].slipRatio);
           const share = this.deliveryShare(edMode.axle, luts.axle, this.axleDeliveryFilter, inp, speedKmh, rpm, h);
-          eAxleNm = table * share * clamp((0.25 - spin) / 0.13, 0, 1) * edHeld;
+          eAxleNm = table * share * clamp((0.25 - spin) / 0.13, 0, 1) * edHeld * this.damagePowerMult;
           wW[el] += (left * eAxleNm * h) / Iw[el];
           wW[er] += ((1 - left) * eAxleNm * h) / Iw[er];
         }
       } else if (this.gear > 0 && inp.throttle > 0 && grounded) {
         const spin = Math.max(W[el].slipRatio, W[er].slipRatio);
         const held = bat ? clamp(this.eAxleCharge / E_AXLE_FADE_CHARGE, 0, 1) : 1;
-        eAxleNm = table * clamp(inp.throttle, 0, 1) * clamp((0.25 - spin) / 0.13, 0, 1) * held;
+        eAxleNm = table * clamp(inp.throttle, 0, 1) * clamp((0.25 - spin) / 0.13, 0, 1) * held * this.damagePowerMult;
         wW[el] += (left * eAxleNm * h) / Iw[el];
         wW[er] += ((1 - left) * eAxleNm * h) / Iw[er];
       }
