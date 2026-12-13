@@ -683,6 +683,8 @@ function StackItem({ item, edge, place, leaving, expanded, swipe, onSwipe, regis
   const onPointerEnd = (e: React.PointerEvent<HTMLLIElement>) => {
     const d = drag.current;
     const el = ref.current;
+    // Another finger lifting is not the end of this one's swipe
+    if (d && e.pointerId !== d.id) return;
     drag.current = null;
     if (!d || !el || !d.axis) return;
     const last = d.samples[d.samples.length - 1];
