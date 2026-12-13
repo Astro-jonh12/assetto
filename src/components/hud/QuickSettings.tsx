@@ -284,6 +284,9 @@ const CameraCard: React.FC<QuickSettingsProps & { link: React.ReactNode }> = (p)
         <SettingRow
           label={tx("otherCameras")}
           hint={touchOnly ? undefined : tx("otherCamerasHint", { free: p.keyNames?.freeCamera ?? "F7", tv: p.keyNames?.tvCamera ?? "F8" })}
+          // Two buttons are a wide control: under the label they keep their words in every language, where beside it
+          // they squeezed the label to a word a line
+          stacked
         >
           {p.onToggleFreeCamera ? (
             <Button
