@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import type { useTranslations } from "use-intl/react";
-import { Button, CountingNumber, IconButton, RollingText, Segmented } from "@/components/ui";
+import { Button, CountingNumber, IconButton, RollingText, Segmented, Tooltip } from "@/components/ui";
 import { Icon } from "@/components/ui/icons/Icon";
 import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
@@ -149,23 +149,21 @@ export const ShowroomPage: React.FC<LayoutProps> = ({ model, props, onViewer, tx
               </tr>
             </thead>
             <tbody>
-              <tr className="align-top">
+              <tr>
                 {figures.map((s) => (
-                  <td key={s.id} className="pe-7">
-                    {/* A new car's figures count to theirs; the second line (the rev range, the other unit) under each */}
-                    <span className="lc-data block text-[20px] whitespace-nowrap text-lc-chalk">
-                      {s.amount !== undefined && s.format ? <CountingNumber value={s.amount} format={s.format} /> : s.value}
-                    </span>
-                    {s.detail ? <span className="block pt-0.5 text-lc-caption whitespace-nowrap text-lc-slate">{s.detail}</span> : null}
+                  <td key={s.id} className="lc-data pe-7 text-[20px] text-lc-chalk">
+                    {/* A new car's figures count to theirs. The second line (the rev range, the other unit) is the
+                        figure's tip, and its description to a screen reader: as a line of its own under each figure it
+                        pushed the actions under the table in a longer language */}
+                    <Tooltip content={s.detail ?? ""}>
+                      <span className="whitespace-nowrap">
+                        {s.amount !== undefined && s.format ? <CountingNumber value={s.amount} format={s.format} /> : s.value}
+                      </span>
+                    </Tooltip>
                   </td>
                 ))}
-                <td>
-                  <RollingText
-                    text={model.pbText ?? "–"}
-                    value={props.pb?.lapTimeMs}
-                    className={cx("lc-data text-[20px]", model.pbText ? "text-lc-chalk" : "text-lc-dim")}
-                  />
-                  <span className="block pt-0.5 text-lc-caption whitespace-nowrap text-lc-slate">{props.trackName}</span>
+                <td className={cx("lc-data text-[20px]", model.pbText ? "text-lc-chalk" : "text-lc-dim")}>
+                  <RollingText text={model.pbText ?? "–"} value={props.pb?.lapTimeMs} />
                 </td>
               </tr>
             </tbody>
