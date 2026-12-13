@@ -9,6 +9,7 @@ import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
 import { motionMode } from "@/components/ui/motion";
 import {
+  CHOSEN_INK,
   CHOSEN_PILL,
   CURSOR_PILL,
   cx,
@@ -159,6 +160,11 @@ export interface RailRowProps {
   size?: RailRowSize;
   /** Its panel is open: chosen (chalk on line) while the cursor is elsewhere, volt only under the cursor */
   chosen?: boolean;
+  /**
+   * The rail draws the chosen fill itself, as one marker that slides from entry to entry (useSlidingIndicator, found
+   * by `data-rail-chosen`): the chosen row keeps only its chalk ink, over the marker
+   */
+  marked?: boolean;
   /** `aria-expanded` for an entry that opens a panel (false while closed); absent for actions and links */
   expanded?: boolean;
   /** A link out, opened in a new tab, instead of an action */
@@ -191,6 +197,7 @@ export const RailRow: React.FC<RailRowProps> = ({
   icon,
   size = "md",
   chosen,
+  marked,
   expanded,
   href,
   onClick,
@@ -214,7 +221,9 @@ export const RailRow: React.FC<RailRowProps> = ({
     s.box,
     top ? s.top : undefined,
     MOTION,
-    chosen ? CHOSEN_PILL : cx("bg-transparent", tone === "slate" ? "text-lc-slate" : "text-lc-chalk", HOVER_PILL),
+    chosen ? (marked ? CHOSEN_INK : CHOSEN_PILL) : cx("bg-transparent", tone === "slate" ? "text-lc-slate" : "text-lc-chalk", HOVER_PILL),
+    // Over a rail's sliding marker (a positioned row paints after it)
+    marked !== undefined ? "relative" : undefined,
     PRESSED_PILL,
     CURSOR_PILL,
     className,
@@ -277,6 +286,7 @@ export const RailRow: React.FC<RailRowProps> = ({
         <button
           type="button"
           data-rail-id={id}
+          data-rail-chosen={chosen ? "" : undefined}
           data-cursor={forceCursor ? "" : undefined}
           onPointerEnter={focusOnHover}
           onClick={onClick}
