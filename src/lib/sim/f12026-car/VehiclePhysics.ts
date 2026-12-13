@@ -5391,6 +5391,10 @@ export class VehiclePhysics {
       this.electricOnly = this.electricDrive?.electricOnly === true;
     }
 
+    // An auto clutch never leaves its engine stopped: whatever dragged it under its stall speed, the starter fires it
+    // again (the stall controller only runs with a manual clutch, so nothing else would)
+    if (!manualClutch && !this.electricOnly && this.engineOmega < stallOmega) this.engineOmega = idleOmega;
+
     // ---- clutch engagement
     const cl = cfg.clutch;
     let engage = 0;
@@ -5418,7 +5422,9 @@ export class VehiclePhysics {
         }
         const lockRpm = biteRpm + (cl.lockRpm - cl.biteRpm);
         const t = clamp((rpm - biteRpm) / (lockRpm - biteRpm), 0, 1);
-        engage = wheelSideRpm >= lockRpm ? 1 : t * t * (3 - 2 * t);
+        // Locked by the wheels only when they turn with the gear: wheels turning against it at speed (a car thrown
+        // backwards) held the clutch shut on the throttle and dragged the engine to a stop it never left
+        engage = wheelSideForwardRpm >= lockRpm ? 1 : t * t * (3 - 2 * t);
         // Anti-stall: off the pedal, with the wheels turning slower than the engine idles, the auto-clutch lets go. The
         // idle controller holds the engine at or above some cars' bite speed, and its torque through the slipping clutch
         // walked a car standing on the grid away. A pedal past 5 % has the whole clutch again, for the launch. Wheels
