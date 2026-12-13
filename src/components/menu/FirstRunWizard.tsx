@@ -216,7 +216,7 @@ export const FirstRunWizard: React.FC<FirstRunWizardProps> = (props) => {
                         >
                           <span
                             className={cx(
-                              "lc-mono flex w-4 shrink-0 items-center justify-center text-[12px] font-bold",
+                              "lc-mono flex w-4 shrink-0 items-center justify-center text-lc-caption font-bold",
                               current ? "text-lc-chalk" : done ? "text-lc-fog" : "text-lc-dim",
                             )}
                           >
@@ -245,7 +245,7 @@ export const FirstRunWizard: React.FC<FirstRunWizardProps> = (props) => {
                         className={cx("h-1 flex-1 rounded-lc-nub", i < stepIndex ? "bg-lc-fog" : i === stepIndex ? "bg-lc-volt" : "bg-lc-line")}
                       />
                     ))}
-                    <span className="lc-mono ms-1.5 shrink-0 text-[11px] text-lc-slate">
+                    <span className="lc-mono ms-1.5 shrink-0 text-lc-micro text-lc-slate">
                       {stepIndex + 1}/{steps.length}
                     </span>
                   </div>

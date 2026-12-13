@@ -408,7 +408,7 @@ export function SettingsScreen({ env, initialCategory = "driving", initialTab, o
               <div className="flex min-w-0 items-baseline gap-2">
                 <h2 className="lc-h1 m-0">{tx("title")}</h2>
                 {touchShort ? (
-                  <span className="truncate text-[14px] font-semibold text-lc-fog">· {cat.label}</span>
+                  <span className="truncate text-lc-ui font-semibold text-lc-fog">· {cat.label}</span>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-3">
