@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom";
 import {
   Button,
+  ConfirmDialog,
   HoldToConfirm,
   NotificationCentre,
   NotificationSlot,
@@ -547,14 +548,15 @@ function ScreenOverDemo({ onOpen }: { onOpen: () => void }) {
 
 /** The stand-in screen: on the menu tier, like Settings */
 function FakeMenu({ tell, onTell, onClose }: { tell: boolean; onTell: (v: boolean) => void; onClose: () => void }) {
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
-    // Esc closes it, after a message holding the cursor has taken its own Esc
+    // Esc closes it, after a message or the dialog holding the cursor has taken its own Esc
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && !asking) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, asking]);
   return createPortal(
     <div className={cx("lc-scrim-menu fixed inset-0 flex items-center justify-center p-6", Z.menu)}>
       <div role="dialog" aria-label="Settings (a stand-in)" className="flex w-full max-w-xl flex-col gap-4 rounded-lc-sheet border border-white/10 bg-lc-carbon p-6 shadow-lc-pop">
@@ -571,11 +573,32 @@ function FakeMenu({ tell, onTell, onClose }: { tell: boolean; onTell: (v: boolea
           <Button size="sm" onClick={() => notify({ ...PROMPTS[0], id: "kit-over-prompt" })}>
             Prompt
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setAsking(true);
+              // A message that lands while a dialog is open stays under it
+              window.setTimeout(() => notify({ tone: "info", title: "Rain expected in about 8 minutes" }), 300);
+            }}
+          >
+            Reset
+          </Button>
           <Button size="sm" variant="ghost" onClick={onClose}>
             Close
           </Button>
         </Row>
       </div>
+      <ConfirmDialog
+        open={asking}
+        title="Reset this page?"
+        confirmLabel="Reset"
+        tone="danger"
+        onConfirm={() => setAsking(false)}
+        onCancel={() => setAsking(false)}
+      >
+        Every setting on this page goes back to its default. Dialogs stay over messages.
+      </ConfirmDialog>
     </div>,
     document.body,
   );
