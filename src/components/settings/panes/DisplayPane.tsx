@@ -8,6 +8,7 @@ import { KeyCap } from "@/components/ui/prompts";
 import { isTouchDevice } from "@/lib/input/touch-input";
 import { keyLabel, padButtonLabel } from "@/lib/input/bindings";
 import { DEFAULT_HUD_PRESET, type HudPreset } from "@/lib/settings/hud-layouts";
+import { SoftwareRenderNotice } from "@/components/menu/SoftwareRenderNotice";
 import { GtSimCard } from "../gt-sim-rows";
 import { TinyPedalCard } from "../tinypedal-rows";
 import {
@@ -106,6 +107,9 @@ export function GraphicsTab() {
   // Ultra's upscaling is Ultra's own (WebGPU's temporal resolve): the row shows only while Ultra is chosen
   const ultraChosen = env.settings.graphics.quality === "ultra" && env.ultraAvailable;
   return (
+    <>
+    {/* Drawing on the CPU (hardware acceleration off in the browser): said first, until it is closed */}
+    <SoftwareRenderNotice spot="settings" />
     <SettingsCard
       title={tx("title")}
       before={<RendererStatusRow />}
@@ -140,6 +144,7 @@ export function GraphicsTab() {
         </Button>
       </SettingRow>
     </SettingsCard>
+    </>
   );
 }
 

@@ -54,6 +54,7 @@ const noSubscription = () => () => {};
 const ModsPanel = dynamic(() => import("./ModsPanel").then((m) => m.ModsPanel), { ssr: false });
 import { modsAvailable, modsState } from "@/lib/mods/mod-loader";
 import { CarBrowser } from "./CarBrowser";
+import { SoftwareRenderNotice } from "./SoftwareRenderNotice";
 import { TrackOutline } from "./circuit-outline";
 import { ConditionsPanel } from "./ConditionsPanel";
 import { RaceSetupPanel } from "./RaceSetupPanel";
@@ -1648,6 +1649,8 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
             </nav>
 
             <div className="flex w-full max-w-[380px] flex-col gap-3">
+            {/* Drawing on the CPU (hardware acceleration off in the browser): said here until it is closed */}
+            <SoftwareRenderNotice spot="title" />
             <RetiredAppNotice spot="title" className="max-lg:hidden" />
             {props.supportCard ? (
               <SupportCard offer={props.supportCard} className="w-full" />
