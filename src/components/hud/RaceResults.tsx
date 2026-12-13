@@ -88,14 +88,19 @@ interface RaceResultsProps {
 /**
  * The race whose card last played its reveal. The HUD unmounts the card under the pause menu, so coming back to it
  * from there shows it as it was, not a second reveal. A race is told by its circuit, length and field (each driver with
- * their grid slot), which a provisional table reordering into the final one does not change
+ * their grid slot), which a provisional table reordering into the final one does not change, and by the player's own
+ * run (fixed once they take the flag or retire), so the same race run again plays its reveal again
  */
 let revealedRace = "";
-const raceKey = (race: RaceStatus, trackName: string) =>
-  `${trackName}|${race.totalLaps ?? ""}|${(race.results ?? [])
+const raceKey = (race: RaceStatus, trackName: string) => {
+  const me = race.results?.find((r) => r.isPlayer);
+  const run = me ? `${me.finishTimeS ?? ""}:${me.bestLapMs ?? ""}:${me.lapsCompleted}` : "";
+  const field = (race.results ?? [])
     .map((r) => `${r.driverCode}:${r.gridPosition ?? ""}`)
     .sort()
-    .join(",")}`;
+    .join(",");
+  return `${trackName}|${race.totalLaps ?? ""}|${run}|${field}`;
+};
 
 function sameRaceResults(a: RaceResultsProps, b: RaceResultsProps): boolean {
   if (
