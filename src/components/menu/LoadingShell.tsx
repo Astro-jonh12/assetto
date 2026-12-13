@@ -112,7 +112,7 @@ export function LoadingShell({
             {/* The number and the start lights: the lights under the number, so "100%" never pushes them to another line
                 (beside it on a landscape phone, where height is short, after room for "100%" so they never move) */}
             <div className="flex flex-col items-start gap-4 short:flex-row short:items-end short:gap-x-5">
-              <span className="lc-disp text-[clamp(72px,12vw,168px)] tracking-[-0.02em] text-lc-chalk tabular-nums phone:text-[48px] short:min-w-[4.4ch]">
+              <span className="lc-disp text-[clamp(72px,12cqw,168px)] tracking-[-0.02em] text-lc-chalk tabular-nums phone:text-[48px] short:min-w-[4.4ch]">
                 {percent}%
               </span>
               <div

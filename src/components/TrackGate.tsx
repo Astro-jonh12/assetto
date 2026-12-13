@@ -36,6 +36,9 @@ const perfRequested = () => new URLSearchParams(window.location.search).getAll("
 const loadProfiler = () => import("@/lib/render/load-profiler");
 import { Button, Toast } from "@/components/ui";
 import { LIGHTS, LOADING_ROOT, LoadingShell } from "@/components/menu/LoadingShell";
+import { centreFrame, ultrawideFrame, type UiFrame } from "@/lib/display/ui-frame";
+import { tripleFits } from "@/lib/display/screen-layout";
+import { useSavedInterfaceSettings } from "@/lib/settings/ui-prefs";
 import {
   beginTrackLoad,
   browserStore,
@@ -166,20 +169,40 @@ function pageStartAdvice(store: Store, gpu: GpuClass, touch: boolean): PageStart
 
 /**
  * The loading screen's first frame (the route's placeholder, LoadingShell) while the circuit's data and the simulator's
- * code arrive: the simulator's own loading screen then takes over with nothing on the screen moving
+ * code arrive: the simulator's own loading screen then takes over with nothing on the screen moving. On three screens
+ * (or a 32:9 one) in the frame the simulator keeps its UI to (LibreCorsaSimulator.tsx `uiFrameRect`), as its loading
+ * screen will be
  */
-const WaitingShell: React.FC = () => (
-  <div className={LOADING_ROOT}>
-    <LoadingShell
-      value={0}
-      percent={0}
-      lit={0}
-      lightsOut={false}
-      lightsLabel={tr("menu.loading.lights", { lit: "0", total: String(LIGHTS) })}
-      stage={tr("menu.loading.startingUp")}
-    />
-  </div>
-);
+const WaitingShell: React.FC = () => {
+  const shell = (
+    <div className={LOADING_ROOT}>
+      <LoadingShell
+        value={0}
+        percent={0}
+        lit={0}
+        lightsOut={false}
+        lightsLabel={tr("menu.loading.lights", { lit: "0", total: String(LIGHTS) })}
+        stage={tr("menu.loading.startingUp")}
+      />
+    </div>
+  );
+  const frame = waitingFrame();
+  return frame ? (
+    <div className="absolute inset-y-0" style={{ left: frame.x, width: frame.w, containerType: "size", contain: "layout paint" }}>
+      {shell}
+    </div>
+  ) : (
+    shell
+  );
+};
+
+/** The simulator's UI frame as it will start: the centre screen of three (the saved screens setting), or 32:9's */
+function waitingFrame(): UiFrame | null {
+  if (typeof window === "undefined") return null;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return loadPlayerSettings().screens.mode === "triple" && tripleFits(w, h) ? centreFrame(w, h) : ultrawideFrame(w, h);
+}
 
 /** Checked once per page load so React StrictMode's doubled mount effect sees the same crash-guard result */
 let crashedLoadChecked = false;
@@ -201,6 +224,9 @@ function readCrashedTrackLoadOnce(store: Store): TrackLoadGuard | null {
 export const TrackGate: React.FC = () => {
   // The live count on the title screen: a heartbeat a minute while this page is in view, across circuit reloads
   useLiveHeartbeat();
+  // The saved interface size (and units, palette) before the simulator reads its save: the loading screen's first frame
+  // below is drawn at the size the simulator's own will be
+  useSavedInterfaceSettings();
   const [trackId, setTrackId] = useState<string | null>(null);
   /** The circuit the simulator is mounted on (null before the first load lands) */
   const trackIdRef = useRef<string | null>(null);

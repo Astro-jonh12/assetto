@@ -396,9 +396,9 @@ const LoadingScreenBody: React.FC<Omit<LoadingScreenProps, "visible"> & { exitin
         }
         drawingLabel={tx("drawing", { circuit: trackInfo.name })}
         drawing={
-          // The drawing follows each new value as it comes (no animation of its own: SVG strokes are drawn on the main
-          // thread, and the bar is what moves while it is busy); it arrives with a fade
-          <g className="lc-arrive">
+          // The drawing follows each new value as it comes (no animation of its own: SVG is drawn on the main thread,
+          // and the bar is what moves while that is busy)
+          <g>
             <path d={outline} fill="none" stroke="var(--color-lc-carbon)" strokeWidth="5.6" strokeLinejoin="round" />
             <path d={outline} fill="none" stroke="var(--color-lc-titanium)" strokeWidth="1.6" strokeLinejoin="round" />
             <path
