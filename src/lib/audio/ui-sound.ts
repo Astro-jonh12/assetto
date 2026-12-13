@@ -1,16 +1,22 @@
 /**
  * Interface sound: short cues the menus make as the player moves, confirms, goes back, switches a tab or opens a panel
- * (docs/DESIGN.md §12). Synthesised on the spot with Web Audio, from the data below: no audio files, no dependencies.
+ * (docs/DESIGN.md §12), with Web Audio and no dependencies.
  *
- * Each set is an instrument played in a room, not a set of beeps. A note is built from layers:
+ * Two kinds of set share the cues, the rate limits and the output chain. The sample sets (Felt piano, Desk, Marimba)
+ * play short files rendered with Earshot from public-domain recordings (public/audio/ui/<set>/, made by
+ * scripts/audio/earshot_ui_sounds.py): fetched and decoded the first time the sound is on and a gesture has come, only
+ * for the chosen set, each play a different take a touch off in pitch and level. The Synth set is the fallback with no
+ * files, synthesised on the spot from the data below.
+ *
+ * In the Synth set each cue is an instrument played in a room, not a beep. A note is built from layers:
  *   (a) a soft body (sine or triangle) with a slightly detuned twin on the other side for width and warmth,
  *   (b) a top that decays fast: glassy inharmonic partials, a tine's FM bark, or a bar's modes,
  *   (c) a breath of band-passed noise on the attack, and for the felted sets a low thock,
- * and how hard it is struck (velocity) sets both its level and its brightness. Each set keeps to one chord palette
- * (Showroom E maj9, Lounge D maj9, Paddock G 6/9), so any run of cues makes harmony, and a value walks that palette.
+ * and how hard it is struck (velocity) sets both its level and its brightness. It keeps to one chord (E maj9), so any
+ * run of cues makes harmony, and a value walks that chord.
  *
- *   notes ┬→ dry bus → gentle saturation ─┬→ DC high-pass → Warmth low-pass → limiter → interface level → out
- *         └→ room send → pre-delay → convolution room (a generated impulse) → high-cut → Space level ┘
+ *   voices ┬→ dry bus → gentle saturation ─┬→ DC high-pass → Warmth low-pass → limiter → interface level → out
+ *          └→ room send → pre-delay → convolution room (a generated impulse) → high-cut → room level ┘
  *
  * Costs nothing until asked: no context and no node exist before the first sound is wanted, and with the sound off
  * nothing is ever made. The context is created only after the page has had a user gesture (the autoplay rules), is
@@ -18,9 +24,10 @@
  * voice stops and disconnects itself when it ends. A cue the browser does not let sound yet is dropped, never queued
  * (bar one held for a context that is starting: it sounds if the start takes under DEFER_MAX_MS). Nothing here throws.
  *
- * The same synthesis, with the same round robin, repeat dip and tail ducking, renders into an OfflineAudioContext
+ * The same voices, with the same round robin, repeat dip and tail ducking, render into an OfflineAudioContext
  * (renderUiSound, renderUiSequence), which is how the sets are measured.
  */
+import { withBasePath } from "../base-path";
 import { SETTINGS_STORAGE_KEY } from "../settings/interface-settings";
 
 // ---- The vocabulary ----------------------------------------------------------------------------------------------
@@ -148,7 +155,7 @@ export interface SoundRecipe {
   layers?: readonly SoundLayer[];
   /** The sound's level, dB over the notes as written */
   db: number;
-  /** Sent to the room, 0 to 1 (scaled by the Space setting) */
+  /** Sent to the room, 0 to 1 (scaled by the set's Space) */
   room: number;
   /** The set's instrument changed for this sound (a muted cursor tap, glass on a felted set's confirm) */
   voice?: Partial<Instrument>;
@@ -162,26 +169,53 @@ export interface SoundRecipe {
   follow?: readonly number[];
 }
 
-export type UiSoundSetId = "showroom" | "lounge" | "paddock";
+export type UiSoundSetId = "felt" | "desk" | "marimba" | "synth";
 
-export interface UiSoundSet {
+interface SetBase {
   label: string;
   /** One line for the picker */
   description: string;
-  /** The chord the set keeps to (for the docs and the kit) */
-  palette: string;
+  /** What it is made of and its key (the kit's small print) */
+  detail: string;
+  /** Sent to the shared room, 0 to 1 (the synth sets it per sound) */
+  room?: number;
+  /** The shared chain's Warmth for this set: 0 clear (16 kHz) to 1 dark (3 kHz), and its touch of saturation */
+  warmth: number;
+}
+
+/** Synthesised in the browser from the recipes below: no files */
+export interface SynthSet extends SetBase {
+  kind: "synth";
   instrument: Instrument;
   sounds: Record<UiSoundEvent, SoundRecipe>;
+  /** How much of the room is heard, 0 dry to 1 roomy */
+  space: number;
 }
+
+/**
+ * Recorded-sounding files, rendered with Earshot (scripts/audio/earshot_ui_sounds.py): <dir>/manifest.json lists each
+ * cue's takes, <dir>/<take>.ogg (Opus) and .mp3. Fetched and decoded the first time the sound is on and a gesture has
+ * come, only for the chosen set
+ */
+export interface SampleSet extends SetBase {
+  kind: "samples";
+  /** Under the site's base path */
+  dir: string;
+  room: number;
+  /** A value 0..1 moves the take along these semitones (playback rate): a slider dragged climbs the key */
+  walk: Partial<Record<UiSoundEvent, readonly number[]>>;
+}
+
+export type UiSoundSet = SynthSet | SampleSet;
 
 /*
  * Notes in semitones from D4: E3 -10, G3 -7, A3 -5, B3 -3, D4 0, E4 2, F#4 4, G4 5, G#4 6, A4 7, B4 9, C#5 11, D5 12,
  * D#5 13, E5 14, F#5 16, G#5 18, A5 19, B5 21. `db` places each cue on the ladder, judged by K-weighted loudness of the
- * render through the chain at full level with Space and Warmth at their defaults (the scratch harness): move under tick,
+ * render through the chain at full level with the set's Space and Warmth (the scratch harness): move under tick,
  * under the switches, under confirm and back, under start.
  */
 
-// Showroom: E maj9 (E G# B D# F#). Soft glass over a warm body, breath on the attack, a deep room
+// Synth (tuned as "Showroom"): E maj9 (E G# B D# F#). Soft glass over a warm body, breath on the attack, a deep room
 const SHOWROOM_WALK = [2, 4, 6, 9, 13, 14, 16, 18, 21] as const;
 const SHOWROOM_GLASS: Instrument = {
   body: { wave: "sine", gain: 1, attack: 0.006, t60: 0.9, slope: 0.5 },
@@ -367,387 +401,50 @@ const SHOWROOM: Record<UiSoundEvent, SoundRecipe> = {
   },
 };
 
-// Lounge: D maj9 (D F# A C# E). A tine piano crossed with a vibraphone: FM bark, the bar's 4th partial, slow tremolo
-const LOUNGE_WALK = [-5, 0, 2, 4, 7, 11, 14, 16, 19] as const;
-const LOUNGE_TINE: Instrument = {
-  body: { wave: "sine", gain: 1, attack: 0.003, t60: 1.5, slope: 0.6 },
-  chorus: { cents: 5, gain: 0.38, width: 0.55 },
-  fm: { ratio: 1, index: 2.2, decay: 0.04 },
-  partials: [
-    { ratio: 4, gain: 0.45, t60: 0.35 },
-    { ratio: 10, gain: 0.08, t60: 0.06 },
-  ],
-  breath: { gain: 0.3, ratio: 5, q: 1.5, attack: 0.003, t60: 0.04 },
-  tremolo: { hz: 5.2, depth: 0.26, minT60: 0.8 },
-  bright: 1.4,
-};
-
-const LOUNGE: Record<UiSoundEvent, SoundRecipe> = {
-  move: {
-    notes: [{ n: 7, vel: 0.3, t60: 0.22 }],
-    voice: {
-      fm: { ratio: 1, index: 1.2, decay: 0.025 },
-      partials: [{ ratio: 4, gain: 0.2, t60: 0.07 }],
-      breath: { gain: 1, ratio: 4, q: 1, attack: 0.003, t60: 0.05 },
-      felt: { gain: 1.2, hz: 650, t60: 0.018 },
-      chorus: { cents: 4, gain: 0.2, width: 0.3 },
-    },
-    variants: [{}, { vel: 0.85, cents: -4 }, { dn: 4, vel: 0.9 }, { vel: 1.1, cents: 3 }],
-    human: { vel: 0.05, cents: 3 },
-    db: -18.6,
-    room: 0.1,
-  },
-  tick: {
-    notes: [{ n: 0, vel: 0.36, t60: 0.3 }],
-    follow: LOUNGE_WALK,
-    human: { vel: 0.04, cents: 2 },
-    db: -18.6,
-    room: 0.14,
-  },
-  confirm: {
-    notes: [
-      { n: 4, vel: 0.5, t60: 0.9 },
-      { n: 7, at: 0.065, vel: 0.56, t60: 1.1 },
-      { n: 14, at: 0.08, vel: 0.48, t60: 1.2 },
-      { n: -12, at: 0.065, vel: 0.3, t60: 1.0 },
-    ],
-    width: 0.5,
-    human: { ms: 9, vel: 0.05, cents: 3 },
-    db: -21.7,
-    room: 0.4,
-  },
-  back: {
-    notes: [
-      { n: 14, vel: 0.42, t60: 0.7 },
-      { n: 11, at: 0.065, vel: 0.42, t60: 0.8 },
-      { n: 7, at: 0.08, vel: 0.4, t60: 0.9 },
-    ],
-    width: 0.45,
-    human: { ms: 9, vel: 0.05, cents: 3 },
-    db: -19.2,
-    room: 0.36,
-  },
-  refuse: {
-    notes: [
-      { n: -5, vel: 0.42, t60: 0.14 },
-      { n: -5, at: 0.1, vel: 0.3, t60: 0.12 },
-    ],
-    voice: {
-      fm: { ratio: 1, index: 0.5, decay: 0.02 },
-      partials: [],
-      chorus: undefined,
-      tremolo: undefined,
-      breath: { gain: 1, ratio: 3, q: 0.8, attack: 0.004, t60: 0.05 },
-      felt: { gain: 2.5, hz: 360, t60: 0.05 },
-    },
-    human: { ms: 6, vel: 0.04 },
-    db: -12.1,
-    room: 0.12,
-  },
-  toggleOn: {
-    notes: [
-      { n: 7, vel: 0.42, t60: 0.5 },
-      { n: 14, at: 0.05, vel: 0.46, t60: 0.65 },
-    ],
-    width: 0.35,
-    human: { ms: 5, vel: 0.04, cents: 3 },
-    db: -20.4,
-    room: 0.26,
-  },
-  toggleOff: {
-    notes: [
-      { n: 14, vel: 0.36, t60: 0.45 },
-      { n: 7, at: 0.05, vel: 0.4, t60: 0.6 },
-    ],
-    width: 0.35,
-    human: { ms: 5, vel: 0.04, cents: 3 },
-    db: -19.7,
-    room: 0.24,
-  },
-  tab: {
-    notes: [
-      { n: 4, vel: 0.4, attack: 0.025, t60: 0.6 },
-      { n: 11, at: 0.025, vel: 0.3, attack: 0.035, t60: 0.6 },
-    ],
-    layers: [{ kind: "noise", gain: 0.18, attack: 0.05, t60: 0.2, filter: "bandpass", hz: 1200, q: 1.1, sweepTo: 3000 }],
-    width: 0.5,
-    human: { ms: 6, vel: 0.04, cents: 3 },
-    db: -21.7,
-    room: 0.34,
-  },
-  open: {
-    notes: [
-      { n: 0, vel: 0.42, attack: 0.08, t60: 1.1 },
-      { n: 7, at: 0.03, vel: 0.38, attack: 0.09, t60: 1.1 },
-      { n: 14, at: 0.07, vel: 0.34, attack: 0.07, t60: 1.1 },
-      { n: 16, at: 0.15, vel: 0.3, t60: 1.0 },
-    ],
-    layers: [{ kind: "noise", gain: 0.26, attack: 0.12, t60: 0.42, filter: "bandpass", hz: 500, q: 0.9, sweepTo: 2500 }],
-    width: 0.6,
-    human: { ms: 8, vel: 0.04, cents: 3 },
-    db: -22,
-    room: 0.48,
-  },
-  close: {
-    notes: [
-      { n: 11, vel: 0.34, attack: 0.02, t60: 0.55 },
-      { n: 7, at: 0.05, vel: 0.34, attack: 0.03, t60: 0.65 },
-      { n: 0, at: 0.1, vel: 0.38, attack: 0.04, t60: 0.85 },
-    ],
-    layers: [{ kind: "noise", gain: 0.22, attack: 0.03, t60: 0.36, filter: "bandpass", hz: 2400, q: 0.9, sweepTo: 500 }],
-    width: 0.55,
-    human: { ms: 8, vel: 0.04, cents: 3 },
-    db: -22.9,
-    room: 0.44,
-  },
-  notify: {
-    notes: [
-      { n: 11, vel: 0.46, t60: 0.9 },
-      { n: 14, at: 0.11, vel: 0.44, t60: 1.2 },
-      { n: 7, at: 0.11, vel: 0.28, t60: 1.0 },
-    ],
-    width: 0.5,
-    human: { ms: 6, vel: 0.04, cents: 3 },
-    db: -21.5,
-    room: 0.46,
-  },
-  start: {
-    notes: [
-      { n: -12, vel: 0.4, t60: 1.6 },
-      { n: 0, vel: 0.46, t60: 1.2 },
-      { n: 4, at: 0.075, vel: 0.5, t60: 1.2 },
-      { n: 7, at: 0.15, vel: 0.55, t60: 1.3 },
-      { n: 11, at: 0.225, vel: 0.58, t60: 1.4 },
-      { n: 14, at: 0.3, vel: 0.62, t60: 1.7 },
-      { n: 19, at: 0.32, vel: 0.34, t60: 1.6 },
-    ],
-    layers: [{ kind: "noise", gain: 0.1, attack: 0.18, t60: 0.5, filter: "highpass", hz: 4000, q: 0.7 }],
-    width: 0.6,
-    human: { ms: 9, vel: 0.04, cents: 3 },
-    db: -21.7,
-    room: 0.55,
-  },
-  holdProgress: {
-    notes: [{ n: 0, vel: 0.36, t60: 0.32 }],
-    follow: [0, 2, 4, 7, 11, 14],
-    human: { vel: 0.03, cents: 2 },
-    db: -18,
-    room: 0.16,
-  },
-  holdDone: {
-    notes: [
-      { n: -12, vel: 0.36, t60: 1.4 },
-      { n: 0, vel: 0.46, t60: 1.2 },
-      { n: 7, at: 0.016, vel: 0.5, t60: 1.3 },
-      { n: 11, at: 0.032, vel: 0.5, t60: 1.3 },
-      { n: 16, at: 0.05, vel: 0.46, t60: 1.5 },
-    ],
-    width: 0.6,
-    human: { ms: 6, vel: 0.04, cents: 3 },
-    db: -22.3,
-    room: 0.52,
-  },
-};
-
-// Paddock: G 6/9 (G A B D E). Felted taps with a bar's damped modes; light glass on the answers; the smallest room
-const PADDOCK_WALK = [-7, -5, -3, 0, 2, 5, 7, 9, 12, 14] as const;
-const PADDOCK_FELT: Instrument = {
-  body: { wave: "sine", gain: 1, attack: 0.004, t60: 0.3, slope: 0.3 },
-  chorus: { cents: 4, gain: 0.22, width: 0.3 },
-  partials: [
-    { ratio: 3.93, gain: 0.5, t60: 0.05 },
-    { ratio: 9.2, gain: 0.18, t60: 0.018 },
-  ],
-  breath: { gain: 0.35, ratio: 3, q: 1, attack: 0.003, t60: 0.03 },
-  felt: { gain: 2, hz: 750, t60: 0.022 },
-  bright: 1,
-};
-const PADDOCK_GLASS: Partial<Instrument> = {
-  body: { wave: "sine", gain: 1, attack: 0.005, t60: 0.75, slope: 0.4 },
-  chorus: { cents: 5, gain: 0.3, width: 0.45 },
-  partials: [
-    { ratio: 2.76, gain: 0.16, t60: 0.25 },
-    { ratio: 5.4, gain: 0.06, t60: 0.1 },
-  ],
-  breath: { gain: 0.4, ratio: 3, q: 1.1, attack: 0.004, t60: 0.05 },
-  felt: { gain: 0.8, hz: 650, t60: 0.02 },
-};
-
-const PADDOCK: Record<UiSoundEvent, SoundRecipe> = {
-  move: {
-    notes: [{ n: 0, vel: 0.38, t60: 0.14 }],
-    variants: [{}, { vel: 0.85, cents: -4 }, { dn: 2, vel: 0.92 }, { vel: 1.1, cents: 3 }],
-    human: { vel: 0.05, cents: 3 },
-    db: -18.1,
-    room: 0.05,
-  },
-  tick: {
-    notes: [{ n: 0, vel: 0.4, t60: 0.16 }],
-    follow: PADDOCK_WALK,
-    human: { vel: 0.04, cents: 2 },
-    db: -16.1,
-    room: 0.06,
-  },
-  confirm: {
-    notes: [
-      { n: 9, vel: 0.5, t60: 0.6 },
-      { n: 14, at: 0.055, vel: 0.52, t60: 0.75 },
-      { n: -7, at: 0.055, vel: 0.3, t60: 0.5 },
-    ],
-    voice: PADDOCK_GLASS,
-    width: 0.4,
-    human: { ms: 6, vel: 0.05, cents: 3 },
-    db: -16.7,
-    room: 0.2,
-  },
-  back: {
-    notes: [
-      { n: 12, vel: 0.42, t60: 0.5 },
-      { n: 5, at: 0.055, vel: 0.44, t60: 0.6 },
-    ],
-    voice: PADDOCK_GLASS,
-    width: 0.35,
-    human: { ms: 6, vel: 0.05, cents: 3 },
-    db: -16.6,
-    room: 0.18,
-  },
-  refuse: {
-    notes: [
-      { n: -7, vel: 0.5, t60: 0.1 },
-      { n: -7, at: 0.09, vel: 0.36, t60: 0.09 },
-    ],
-    voice: { partials: [], chorus: undefined, felt: { gain: 3, hz: 400, t60: 0.045 }, breath: { gain: 0.8, ratio: 3, q: 0.8, attack: 0.003, t60: 0.04 } },
-    human: { ms: 5, vel: 0.04 },
-    db: -11.6,
-    room: 0.04,
-  },
-  toggleOn: {
-    notes: [
-      { n: 5, vel: 0.44, t60: 0.16 },
-      { n: 12, at: 0.045, vel: 0.5, t60: 0.22 },
-    ],
-    human: { ms: 4, vel: 0.04, cents: 3 },
-    width: 0.25,
-    db: -15.4,
-    room: 0.06,
-  },
-  toggleOff: {
-    notes: [
-      { n: 12, vel: 0.4, t60: 0.14 },
-      { n: 5, at: 0.045, vel: 0.44, t60: 0.2 },
-    ],
-    human: { ms: 4, vel: 0.04, cents: 3 },
-    width: 0.25,
-    db: -14.9,
-    room: 0.06,
-  },
-  tab: {
-    notes: [
-      { n: 2, vel: 0.42, t60: 0.2 },
-      { n: 9, at: 0.03, vel: 0.34, t60: 0.22 },
-    ],
-    layers: [{ kind: "noise", gain: 0.14, attack: 0.03, t60: 0.14, filter: "bandpass", hz: 1200, q: 1.2, sweepTo: 2600 }],
-    human: { ms: 5, vel: 0.04, cents: 3 },
-    width: 0.35,
-    db: -13.6,
-    room: 0.1,
-  },
-  open: {
-    notes: [
-      { n: 0, vel: 0.42, attack: 0.05, t60: 0.6 },
-      { n: 9, at: 0.035, vel: 0.38, attack: 0.05, t60: 0.6 },
-      { n: 14, at: 0.08, vel: 0.34, t60: 0.6 },
-    ],
-    voice: PADDOCK_GLASS,
-    layers: [{ kind: "noise", gain: 0.2, attack: 0.08, t60: 0.3, filter: "bandpass", hz: 500, q: 0.9, sweepTo: 2200 }],
-    width: 0.45,
-    human: { ms: 7, vel: 0.04, cents: 3 },
-    db: -19.5,
-    room: 0.22,
-  },
-  close: {
-    notes: [
-      { n: 12, vel: 0.34, attack: 0.015, t60: 0.4 },
-      { n: 5, at: 0.05, vel: 0.36, attack: 0.02, t60: 0.5 },
-    ],
-    voice: PADDOCK_GLASS,
-    layers: [{ kind: "noise", gain: 0.18, attack: 0.02, t60: 0.26, filter: "bandpass", hz: 2200, q: 0.9, sweepTo: 500 }],
-    width: 0.4,
-    human: { ms: 7, vel: 0.04, cents: 3 },
-    db: -16.6,
-    room: 0.2,
-  },
-  notify: {
-    notes: [
-      { n: 9, vel: 0.46, t60: 0.6 },
-      { n: 14, at: 0.1, vel: 0.44, t60: 0.8 },
-    ],
-    voice: PADDOCK_GLASS,
-    width: 0.4,
-    human: { ms: 6, vel: 0.04, cents: 3 },
-    db: -17.2,
-    room: 0.22,
-  },
-  start: {
-    notes: [
-      { n: -7, vel: 0.44, t60: 0.9 },
-      { n: 0, at: 0.06, vel: 0.48, t60: 0.8 },
-      { n: 5, at: 0.12, vel: 0.52, t60: 0.85 },
-      { n: 9, at: 0.18, vel: 0.56, t60: 0.95 },
-      { n: 14, at: 0.24, vel: 0.6, t60: 1.2 },
-    ],
-    voice: PADDOCK_GLASS,
-    width: 0.5,
-    human: { ms: 7, vel: 0.04, cents: 3 },
-    db: -16.7,
-    room: 0.26,
-  },
-  holdProgress: {
-    notes: [{ n: 0, vel: 0.4, t60: 0.16 }],
-    follow: [0, 2, 5, 7, 9, 12],
-    human: { vel: 0.03, cents: 2 },
-    db: -15.1,
-    room: 0.06,
-  },
-  holdDone: {
-    notes: [
-      { n: -7, vel: 0.4, t60: 0.8 },
-      { n: 2, at: 0.015, vel: 0.48, t60: 0.8 },
-      { n: 9, at: 0.03, vel: 0.5, t60: 0.9 },
-      { n: 14, at: 0.045, vel: 0.48, t60: 1.0 },
-    ],
-    voice: PADDOCK_GLASS,
-    width: 0.5,
-    human: { ms: 6, vel: 0.04, cents: 3 },
-    db: -16.7,
-    room: 0.24,
-  },
-};
-
 export const UI_SOUND_SETS: Record<UiSoundSetId, UiSoundSet> = {
-  showroom: {
-    label: "Showroom",
-    description: "Soft glass bells over a warm body, a breath on every touch, in a deep, dark room. Calm and premium.",
-    palette: "E maj9: E G# B D# F#",
+  felt: {
+    kind: "samples",
+    label: "Felt piano",
+    description: "A real upright piano played softly, close and warm, in a small room. Recorded notes, rendered with Earshot.",
+    detail: "Earshot figures on a felt piano learned from public-domain recordings, in E major",
+    dir: "/audio/ui/felt",
+    room: 0.12,
+    warmth: 0.15,
+    walk: { tick: [-3, -1, 0, 2, 4], holdProgress: [-3, 0, 2, 4] },
+  },
+  desk: {
+    kind: "samples",
+    label: "Desk",
+    description: "Real things a hand does: a fingertip on wood, a trackpad's click, rocker switches, a key, a page, a drawer.",
+    detail: "Earshot takes of hand actions learned from public-domain recordings, no notes",
+    dir: "/audio/ui/desk",
+    room: 0.05,
+    warmth: 0.2,
+    walk: { tick: [-2, -1, 0, 1, 2], holdProgress: [-1, 0, 1, 2] },
+  },
+  marimba: {
+    kind: "samples",
+    label: "Marimba",
+    description: "A real marimba played softly with soft mallets: woody, round and short, in a small room.",
+    detail: "Earshot figures on a marimba learned from public-domain recordings, in E major",
+    dir: "/audio/ui/marimba",
+    room: 0.1,
+    warmth: 0.15,
+    walk: { tick: [-3, -1, 0, 2, 4], holdProgress: [-3, 0, 2, 4] },
+  },
+  synth: {
+    kind: "synth",
+    label: "Synth",
+    description: "The fallback made in the browser with no files: soft glass bells over a warm body, in a deep room.",
+    detail: "Synthesised in E maj9 (E G# B D# F#)",
     instrument: SHOWROOM_GLASS,
     sounds: SHOWROOM,
-  },
-  lounge: {
-    label: "Lounge",
-    description: "A tine piano crossed with a vibraphone: a warm bark, a slow tremolo on the long notes, an airy room.",
-    palette: "D maj9: D F# A C# E",
-    instrument: LOUNGE_TINE,
-    sounds: LOUNGE,
-  },
-  paddock: {
-    label: "Paddock",
-    description: "Felted taps with a wooden knock and light glass on the answers. The most tactile, with the smallest room.",
-    palette: "G 6/9: G A B D E",
-    instrument: PADDOCK_FELT,
-    sounds: PADDOCK,
+    space: 0.6,
+    warmth: 0.5,
   },
 };
-export const UI_SOUND_SET_IDS = ["showroom", "lounge", "paddock"] as const satisfies readonly UiSoundSetId[];
+/** The sample sets first, the synthesised fallback last */
+export const UI_SOUND_SET_IDS = ["felt", "desk", "marimba", "synth"] as const satisfies readonly UiSoundSetId[];
 
 /**
  * How often each event may sound and how many of it may ring at once (the oldest is faded when one more comes). A held
@@ -788,6 +485,10 @@ const LEAD_S = 0.008;
 const IDLE_SUSPEND_MS = 8000;
 /** A cue asked for while the context starts or wakes sounds if that takes less than this, else it is dropped */
 const DEFER_MAX_MS = 250;
+/** Or, the first time, while the chosen set's files come in (local or cached, well under this) */
+const DEFER_BANK_MS = 1200;
+/** A set whose files did not come is not asked for again sooner than this */
+const BANK_RETRY_MS = 30_000;
 /** The widest pan a control's place on screen gives */
 export const MAX_PAN = 0.3;
 /** Followed by the mouse, the cursor's move is this much quieter and at most this often */
@@ -804,21 +505,15 @@ export interface UiSoundSettings {
   set: UiSoundSetId;
   /** The cursor following the mouse makes its (quieter) move sound too */
   hover: boolean;
-  /** The room, 0 (dry) to 1 (roomy) */
-  space: number;
-  /** 0 (bright, clean) to 1 (dark, a touch of saturation) */
-  warmth: number;
 }
 
-/** Its own key for now (the settings row in Settings > Audio can move it into the player's settings later) */
-export const UI_SOUND_STORAGE_KEY = "bugesera.uiSound.v1";
+/** Where the kit kept them before Settings > Audio had its rows: read once into the player's settings, then removed */
+const OLD_STORAGE_KEY = "bugesera.uiSound.v1";
 export const DEFAULT_UI_SOUND_SETTINGS: UiSoundSettings = Object.freeze({
   enabled: false,
   volume: 0.6,
-  set: "showroom",
+  set: "felt",
   hover: true,
-  space: 0.6,
-  warmth: 0.5,
 });
 
 let settings: UiSoundSettings | null = null;
@@ -826,57 +521,100 @@ const settingsListeners = new Set<() => void>();
 
 const unit = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 
-function parseSettings(raw: string | null): UiSoundSettings {
-  const d = DEFAULT_UI_SOUND_SETTINGS;
-  if (!raw) return d;
+const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+function normalise(o: Record<string, unknown>, d: UiSoundSettings): UiSoundSettings {
+  return {
+    enabled: typeof o.enabled === "boolean" ? o.enabled : d.enabled,
+    volume: unit(o.volume, d.volume),
+    // A set from an earlier version (glass, showroom ...) falls back to the default
+    set: typeof o.set === "string" && (UI_SOUND_SET_IDS as readonly string[]).includes(o.set) ? (o.set as UiSoundSetId) : d.set,
+    hover: typeof o.hover === "boolean" ? o.hover : d.hover,
+  };
+}
+
+/** The player's settings record (SETTINGS_STORAGE_KEY), or null */
+function readRecord(): Record<string, unknown> | null {
   try {
-    const v: unknown = JSON.parse(raw);
-    if (!v || typeof v !== "object") return d;
-    const o = v as Record<string, unknown>;
-    return {
-      enabled: typeof o.enabled === "boolean" ? o.enabled : d.enabled,
-      volume: unit(o.volume, d.volume),
-      // A set from an earlier version (glass, carbon, hybrid) falls back to the default
-      set: typeof o.set === "string" && (UI_SOUND_SET_IDS as readonly string[]).includes(o.set) ? (o.set as UiSoundSetId) : d.set,
-      hover: typeof o.hover === "boolean" ? o.hover : d.hover,
-      space: unit(o.space, d.space),
-      warmth: unit(o.warmth, d.warmth),
-    };
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : null;
+    return isRecord(v) ? v : null;
   } catch {
-    return d;
+    return null;
   }
 }
 
+/**
+ * Writes the three into the player's settings record (audio.uiSound, uiSoundSet, uiSoundVolume), the rest of it as it
+ * was, as the kit changes them. Only into a record the game has made: the game fills a new one with its defaults
+ */
+function writeRecord(s: UiSoundSettings): void {
+  try {
+    const rec = readRecord();
+    if (!rec) return;
+    const audio = isRecord(rec.audio) ? rec.audio : {};
+    if (audio.uiSound === s.enabled && audio.uiSoundSet === s.set && audio.uiSoundVolume === s.volume) return;
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...rec, audio: { ...audio, uiSound: s.enabled, uiSoundSet: s.set, uiSoundVolume: s.volume } }));
+  } catch {
+    // Storage unavailable: for this page only
+  }
+}
+
+/** From the player's settings (Settings > Audio > Interface sound); the kit's old key, once, where they have none */
+function readSettings(): UiSoundSettings {
+  const d = DEFAULT_UI_SOUND_SETTINGS;
+  const rec = readRecord();
+  const audio = rec && isRecord(rec.audio) ? rec.audio : null;
+  let s = normalise({ enabled: audio?.uiSound, set: audio?.uiSoundSet, volume: audio?.uiSoundVolume }, d);
+  try {
+    const old = window.localStorage.getItem(OLD_STORAGE_KEY);
+    if (old !== null) {
+      const o: unknown = JSON.parse(old);
+      if (isRecord(o) && audio?.uiSound === undefined) {
+        s = normalise(o, d);
+        writeRecord(s);
+      }
+      window.localStorage.removeItem(OLD_STORAGE_KEY);
+    }
+  } catch {
+    // Unreadable: the settings as they are
+  }
+  return s;
+}
+
 const sameSettings = (a: UiSoundSettings, b: UiSoundSettings) =>
-  a.enabled === b.enabled && a.volume === b.volume && a.set === b.set && a.hover === b.hover && a.space === b.space && a.warmth === b.warmth;
+  a.enabled === b.enabled && a.volume === b.volume && a.set === b.set && a.hover === b.hover;
 
 /** The interface sound's settings (the same object until they change, for useSyncExternalStore) */
 export function getUiSoundSettings(): UiSoundSettings {
   if (settings) return settings;
   if (typeof window === "undefined") return DEFAULT_UI_SOUND_SETTINGS;
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(UI_SOUND_STORAGE_KEY);
-  } catch {
-    // Storage unavailable: the defaults
-  }
-  settings = parseSettings(raw);
+  settings = readSettings();
   return settings;
 }
 
-/** Changes and saves them; switching the sound off closes the context and every voice with it */
+/** Changes and saves them into the player's settings (the kit, which has no settings screen of its own) */
 export function setUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSettings {
+  const next = applyUiSoundSettings(patch);
+  writeRecord(next);
+  return next;
+}
+
+/**
+ * Changes them for this page without saving: the game's settings hand them over (Settings > Audio saves them with the
+ * rest). Switching the sound off closes the context and every voice with it
+ */
+export function applyUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSettings {
   const prev = getUiSoundSettings();
-  const next = parseSettings(JSON.stringify({ ...prev, ...patch }));
+  const next = normalise({ ...prev, ...patch }, prev);
   if (sameSettings(prev, next)) return prev;
   settings = next;
-  try {
-    window.localStorage.setItem(UI_SOUND_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage unavailable: for this page only
-  }
   if (!next.enabled) shutdown();
-  else applyLevel();
+  else {
+    applyLevel();
+    // Another set: its files now (only the chosen set's are ever fetched)
+    if (ctx && next.set !== prev.set && UI_SOUND_SETS[next.set].kind === "samples") bankFor(ctx, next.set);
+  }
   for (const fn of settingsListeners) {
     try {
       fn();
@@ -936,7 +674,7 @@ interface Chain {
   room: GainNode;
   /** The interface level */
   level: GainNode;
-  /** The room's return (Space) */
+  /** The room's return (the set's Space) */
   wet: GainNode;
   /** The room itself (its impulse may come a moment after the chain: see fillRoomSoon) */
   verb: ConvolverNode;
@@ -948,12 +686,14 @@ interface Chain {
   noise: AudioBuffer | null;
 }
 
-/** The room's return for a Space setting: none at 0, as tuned at the default 0.6, +6.6 dB at 1 */
-const wetGain = (space: number) => Math.pow(Math.max(0, space) / DEFAULT_UI_SOUND_SETTINGS.space, 1.5);
+/** The room's return for a Space: none at 0, as tuned at 0.6, +6.6 dB at 1 */
+const wetGain = (space: number) => Math.pow(Math.max(0, space) / 0.6, 1.5);
 /** Warmth's low-pass: 16 kHz at 0, about 7 kHz at the default 0.5, 3 kHz at 1 */
 const warmHz = (warmth: number) => 16000 * Math.pow(3000 / 16000, Math.min(1, Math.max(0, warmth)));
 /** Warmth's drive into the saturation: 1 (barely) to 2.5 (a little colour on the peaks) */
 const driveFor = (warmth: number) => 1 + 1.5 * Math.min(1, Math.max(0, warmth));
+/** A set's room and warmth: the synth's own; the sample sets bring their room, so only theirs is sent to ours */
+const toneOf = (set: UiSoundSet) => ({ space: set.kind === "synth" ? set.space : 0.6, warmth: set.warmth });
 /** The saturation's input range: its curve covers ±SAT_RANGE */
 const SAT_RANGE = 4;
 
@@ -1323,7 +1063,7 @@ function buildLayer(c: BaseAudioContext, chain: Chain, layer: SoundLayer, at: nu
 }
 
 /** Builds and schedules one sound at `t` on the context's clock. The caller owns the result's lifetime */
-function buildVoice(c: BaseAudioContext, chain: Chain, set: UiSoundSet, recipe: SoundRecipe, t: number, o: VoiceOptions): Built {
+function buildVoice(c: BaseAudioContext, chain: Chain, set: SynthSet, recipe: SoundRecipe, t: number, o: VoiceOptions): Built {
   const rng = o.rng ?? Math.random;
   const spread = (amount = 0) => (rng() * 2 - 1) * amount;
   const inst: Instrument = recipe.voice ? { ...set.instrument, ...recipe.voice } : set.instrument;
@@ -1359,6 +1099,126 @@ function buildVoice(c: BaseAudioContext, chain: Chain, set: UiSoundSet, recipe: 
     end = Math.max(end, buildNote(c, chain, inst, hz, at, vel, { attack: note.attack, t60: note.t60, pan, rng }, out, bag));
   });
   for (const layer of recipe.layers ?? []) end = Math.max(end, buildLayer(c, chain, layer, t + (layer.at ?? 0), rng, out, bag));
+  return { out, nodes: bag.nodes, sources: bag.sources, end };
+}
+
+// ---- Sample sets ------------------------------------------------------------------------------------------------------
+
+/** The files sit 6 dB over the ladder (scripts/audio/earshot_ui_sounds.py), so each is played this much down */
+const SAMPLE_DB = -6;
+/** Each play is a touch different: up to this many cents either way (taps more than phrases) and this many dB */
+const SAMPLE_JITTER = { tapCents: 12, phraseCents: 5, db: 1 };
+const SAMPLE_TAPS: ReadonlySet<UiSoundEvent> = new Set<UiSoundEvent>(["move", "tick", "holdProgress", "refuse", "toggleOn", "toggleOff"]);
+
+/** A set's manifest.json, as far as the engine reads it */
+interface SampleManifest {
+  cues?: Partial<Record<UiSoundEvent, readonly { name: string }[]>>;
+}
+
+interface Bank {
+  set: UiSoundSetId;
+  state: "loading" | "ready" | "failed";
+  /** performance.now() when it failed */
+  failedAt?: number;
+  /** Each cue's takes, decoded */
+  cues: Partial<Record<UiSoundEvent, AudioBuffer[]>>;
+  files: number;
+  bytes: number;
+  ready: Promise<void>;
+}
+
+/** Opus in Ogg where the browser plays it (Chrome, Firefox, Safari 18.4 on), else MP3 */
+function sampleFormat(): "ogg" | "mp3" {
+  try {
+    return typeof document !== "undefined" && document.createElement("audio").canPlayType('audio/ogg; codecs="opus"') ? "ogg" : "mp3";
+  } catch {
+    return "mp3";
+  }
+}
+
+/** One take: the preferred format, then MP3; null when neither comes (a missing file is silence, not an error) */
+async function decodeTake(c: BaseAudioContext, dir: string, name: string, b: Bank): Promise<AudioBuffer | null> {
+  for (const ext of sampleFormat() === "ogg" ? ["ogg", "mp3"] : ["mp3"]) {
+    try {
+      const res = await fetch(withBasePath(`${dir}/${name}.${ext}`));
+      if (!res.ok) continue;
+      const data = await res.arrayBuffer();
+      const bytes = data.byteLength;
+      const buf = await c.decodeAudioData(data);
+      b.files++;
+      b.bytes += bytes;
+      return buf;
+    } catch {
+      // The next format, or none
+    }
+  }
+  return null;
+}
+
+/** Fetches and decodes a sample set's takes into `c` (a context's decoded buffers play in any other too) */
+function loadBank(c: BaseAudioContext, id: UiSoundSetId): Bank {
+  const set = UI_SOUND_SETS[id];
+  const b: Bank = { set: id, state: "loading", cues: {}, files: 0, bytes: 0, ready: Promise.resolve() };
+  if (set.kind !== "samples") {
+    b.state = "ready";
+    return b;
+  }
+  b.ready = (async () => {
+    try {
+      const res = await fetch(withBasePath(`${set.dir}/manifest.json`));
+      if (!res.ok) throw new Error(`${set.dir}/manifest.json: ${res.status}`);
+      const m = (await res.json()) as SampleManifest;
+      await Promise.all(
+        UI_SOUND_EVENTS.map(async (ev) => {
+          const takes = m.cues?.[ev];
+          if (!Array.isArray(takes)) return;
+          const bufs = await Promise.all(takes.map((t) => (typeof t?.name === "string" ? decodeTake(c, set.dir, t.name, b) : null)));
+          const list = bufs.filter((x): x is AudioBuffer => x !== null);
+          if (list.length) b.cues[ev] = list;
+        }),
+      );
+      b.state = "ready";
+    } catch (err) {
+      b.state = "failed";
+      b.failedAt = performance.now();
+      warnOnce("the sound set did not load; the menus stay silent", err);
+    }
+  })();
+  return b;
+}
+
+/** Plays one take of a sample set at `t`: along the cue's walk for a value, a touch off in pitch and level, panned */
+function buildSampleVoice(c: BaseAudioContext, chain: Chain, set: SampleSet, event: UiSoundEvent, take: AudioBuffer, t: number, o: VoiceOptions): Built {
+  const rng = o.rng ?? Math.random;
+  const spread = (amount: number) => (rng() * 2 - 1) * amount;
+  const bag: Bag = { nodes: [], sources: [] };
+  const out = c.createGain();
+  out.gain.value = dbToGain(SAMPLE_DB + (o.db ?? 0) + spread(SAMPLE_JITTER.db));
+  bag.nodes.push(out);
+  const tail = panner(c, clamp(o.pan ?? 0, -1, 1), chain.input, bag);
+  if (tail === chain.input) out.connect(chain.input);
+  else out.connect(tail);
+  if (set.room > 0 && !o.dry) {
+    const send = c.createGain();
+    send.gain.value = set.room;
+    out.connect(send);
+    send.connect(chain.room);
+    bag.nodes.push(send);
+  }
+  const walk = set.walk[event];
+  const semis = walk && o.value !== undefined ? walkNote(o.value, walk) : 0;
+  const cents = spread(SAMPLE_TAPS.has(event) ? SAMPLE_JITTER.tapCents : SAMPLE_JITTER.phraseCents);
+  const rate = 2 ** ((semis + cents / 100) / 12);
+  const src = c.createBufferSource();
+  src.buffer = take;
+  src.playbackRate.value = rate;
+  src.connect(out);
+  const end = t + take.duration / rate;
+  // The files fade to silence themselves: the source just ends with them
+  src.start(t);
+  src.stop(end + 0.005);
+  bag.nodes.push(src);
+  bag.sources.push(src);
   return { out, nodes: bag.nodes, sources: bag.sources, end };
 }
 
@@ -1401,6 +1261,17 @@ class Performer {
   private last = new Map<UiSoundEvent, number>();
   private runs = new Map<UiSoundEvent, number>();
   private turns = new Map<UiSoundEvent, number>();
+  private picks = new Map<UiSoundEvent, number>();
+
+  /** Which of a cue's `n` takes plays: any but the one played last */
+  pick(event: UiSoundEvent, n: number, rng: () => number): number {
+    if (n <= 1) return 0;
+    const last = this.picks.get(event);
+    let i = Math.floor(rng() * (last === undefined ? n : n - 1));
+    if (last !== undefined && i >= last) i++;
+    this.picks.set(event, i);
+    return i;
+  }
 
   /** Whether `event` may sound at `t` (s on the context's clock), and how: null when the rate limit drops it */
   plan(event: UiSoundEvent, t: number, gapMs: number, force: boolean): { variant: number; dipDb: number } | null {
@@ -1445,6 +1316,15 @@ let deferred: { event: UiSoundEvent; opts: PlayOptions; at: number } | null = nu
 const stats = { played: 0, limited: 0, dropped: 0, stolen: 0, peakVoices: 0, contexts: 0 };
 /** The last cues scheduled, newest last (the kit shows them; the checks read them) */
 const recent: UiSoundEvent[] = [];
+/** The chosen sample set's takes (one set at a time) */
+let bank: Bank | null = null;
+
+/** The chosen sample set's takes: the first ask starts the fetch, another set replaces them, a failure waits a while */
+function bankFor(c: BaseAudioContext, id: UiSoundSetId): Bank {
+  const retry = bank?.state === "failed" && performance.now() - (bank.failedAt ?? 0) > BANK_RETRY_MS;
+  if (!bank || bank.set !== id || retry) bank = loadBank(c, id);
+  return bank;
+}
 
 /**
  * Whether the page may start audio. Where the browser reports it, the browser decides: Escape and a bare mouse move are
@@ -1503,7 +1383,7 @@ function fillRoomSoon(c: AudioContext, ch: Chain): void {
   }, 0);
 }
 
-/** The interface level, the room's return and the warmth, from the settings (smoothly, never a click) */
+/** The interface level, and the room's return and the warmth of the chosen set (smoothly, never a click) */
 function applyLevel(): void {
   if (!ctx || !chain) return;
   const s = getUiSoundSettings();
@@ -1516,9 +1396,10 @@ function applyLevel(): void {
     }
   };
   set(chain.level.gain, s.volume * masterLevel());
-  set(chain.wet.gain, wetGain(s.space));
-  set(chain.warm.frequency, warmHz(s.warmth));
-  const d = driveFor(s.warmth);
+  const tone = toneOf(UI_SOUND_SETS[s.set]);
+  set(chain.wet.gain, wetGain(tone.space));
+  set(chain.warm.frequency, warmHz(tone.warmth));
+  const d = driveFor(tone.warmth);
   set(chain.drive.gain, d / SAT_RANGE);
   set(chain.makeup.gain, SAT_RANGE / d);
 }
@@ -1533,6 +1414,9 @@ export function primeUiSound(): void {
     sawGesture = true;
     const c = contextNow();
     if (c && c.state === "suspended") void resume(c).then(() => (sleeping = false));
+    // The chosen sample set starts loading with the first gesture, ahead of the cue it brings
+    const set = getUiSoundSettings().set;
+    if (c && UI_SOUND_SETS[set].kind === "samples") bankFor(c, set);
   } catch {
     // Never into the input path
   }
@@ -1580,6 +1464,8 @@ function shutdown(): void {
   if (idleTimer !== null) clearTimeout(idleTimer);
   idleTimer = null;
   deferred = null;
+  // The decoded takes go too: off holds nothing
+  bank = null;
   for (const v of [...voices]) release(v);
   if (chain) disconnectAll(chain.nodes);
   chain = null;
@@ -1626,15 +1512,18 @@ export function playUiSound(event: UiSoundEvent, opts: PlayOptions = {}): boolea
       stats.dropped++;
       return false;
     }
-    if (c.state !== "running") {
-      // Starting or asleep: one cue waits for it, and sounds if it is quick about it. Blocked (no gesture yet): dropped
+    const b = UI_SOUND_SETS[s.set].kind === "samples" ? bankFor(c, s.set) : null;
+    if (c.state !== "running" || b?.state === "loading") {
+      // Starting, asleep or still loading its takes: one cue waits for it, and sounds if it is quick about it. Blocked
+      // (no gesture yet): dropped
       deferred = { event, opts, at: performance.now() };
-      void resume(c).then(() => {
+      const wait = b?.state === "loading" ? DEFER_BANK_MS : DEFER_MAX_MS;
+      void Promise.all([resume(c), b?.ready]).then(() => {
         const d = deferred;
         deferred = null;
         if (!d || ctx !== c || c.state !== "running") return;
         sleeping = false;
-        if (performance.now() - d.at <= DEFER_MAX_MS) schedule(c, d.event, d.opts);
+        if (performance.now() - d.at <= wait) schedule(c, d.event, d.opts);
         else stats.dropped++;
       });
       return false;
@@ -1650,13 +1539,17 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   const s = getUiSoundSettings();
   const policy = POLICY[event];
   const t = c.currentTime + LEAD_S + Math.max(0, opts.delay ?? 0);
+  const set = UI_SOUND_SETS[s.set];
+  // A sample set plays only once its takes are in, and a cue it has no take for is silent
+  const takes = set.kind === "samples" ? (bank?.set === s.set && bank.state === "ready" ? bank.cues[event] : undefined) : undefined;
+  if (set.kind === "samples" && !takes?.length) return false;
   const plan = performer.plan(event, t, opts.gapMs ?? policy.gapMs, opts.force === true);
   if (!plan) {
     stats.limited++;
     return false;
   }
   if (!chain) {
-    chain = buildChain(c, s.volume * masterLevel(), s, false);
+    chain = buildChain(c, s.volume * masterLevel(), toneOf(set), false);
     fillRoomSoon(c, chain);
   } else applyLevel();
   // Room for this one: the oldest of the same cue past its limit, then the oldest of all past the total. Only voices
@@ -1667,13 +1560,16 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   for (let i = 0; i <= same.length - policy.maxSame; i++) steal(same[i], c);
   const live = voices.filter(sounding);
   for (let i = 0; i <= live.length - MAX_VOICES; i++) steal(live[i], c);
-  const set = UI_SOUND_SETS[s.set];
-  const built = buildVoice(c, chain, set, set.sounds[event], t, {
+  const vo: VoiceOptions = {
     value: opts.value,
     pan: typeof opts.pan === "function" ? opts.pan() : opts.pan,
     db: (opts.db ?? 0) + plan.dipDb,
     variant: plan.variant,
-  });
+  };
+  const built =
+    set.kind === "synth"
+      ? buildVoice(c, chain, set, set.sounds[event], t, vo)
+      : buildSampleVoice(c, chain, set, event, takes![performer.pick(event, takes!.length, Math.random)], t, vo);
   const voice: Voice = { event, start: t, end: built.end, built, left: built.sources.length, done: false };
   for (const src of built.sources) {
     src.onended = () => {
@@ -1778,13 +1674,19 @@ export type UiSoundJourneyId = keyof typeof UI_SOUND_JOURNEYS;
 
 /** Plays a journey in the chosen set, every step at its time on the audio clock */
 export function playUiSequence(list: readonly SequenceStep[] = UI_SOUND_SEQUENCE): void {
-  const c = contextNow();
-  if (!c) return;
-  const go = () => {
-    for (const step of list) schedule(c, step.event, { value: step.value, pan: step.pan, delay: step.at, force: true });
-  };
-  if (c.state === "running") go();
-  else void resume(c).then(() => ctx === c && c.state === "running" && go());
+  try {
+    const c = contextNow();
+    if (!c) return;
+    const set = getUiSoundSettings().set;
+    const b = UI_SOUND_SETS[set].kind === "samples" ? bankFor(c, set) : null;
+    const go = () => {
+      for (const step of list) schedule(c, step.event, { value: step.value, pan: step.pan, delay: step.at, force: true });
+    };
+    if (c.state === "running" && b?.state !== "loading") go();
+    else void Promise.all([resume(c), b?.ready]).then(() => ctx === c && c.state === "running" && go());
+  } catch (err) {
+    warnOnce("a journey failed", err);
+  }
 }
 
 // ---- Offline renders (measurement) -----------------------------------------------------------------------------------
@@ -1797,7 +1699,7 @@ export interface RenderOptions {
   seed?: number;
   /** Without the room */
   dry?: boolean;
-  /** Space and Warmth (default the settings' defaults) */
+  /** Space and Warmth in place of the set's own (the synth) */
   space?: number;
   warmth?: number;
   /** Apply the live rate limits (a held key); by default every step sounds, as a journey does */
@@ -1820,9 +1722,11 @@ export async function renderUiSequence(o: RenderOptions, list: readonly Sequence
 export async function renderUiRecipe(recipe: SoundRecipe, o: RenderOptions): Promise<AudioBuffer> {
   const sr = o.sampleRate ?? 48000;
   const c = new OfflineAudioContext(2, Math.ceil(sr * (o.tail ?? 2.5)), sr);
-  const d = DEFAULT_UI_SOUND_SETTINGS;
-  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? d.space, warmth: o.warmth ?? d.warmth });
-  buildVoice(c, ch, UI_SOUND_SETS[o.set], recipe, 0.01, { rng: mulberry32(o.seed ?? 1), dry: o.dry });
+  const set = UI_SOUND_SETS[o.set];
+  if (set.kind !== "synth") throw new Error(`${o.set} is not synthesised`);
+  const tone = toneOf(set);
+  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? tone.space, warmth: o.warmth ?? tone.warmth });
+  buildVoice(c, ch, set, recipe, 0.01, { rng: mulberry32(o.seed ?? 1), dry: o.dry });
   return c.startRendering();
 }
 
@@ -1830,10 +1734,12 @@ async function renderSteps(list: readonly SequenceStep[], o: RenderOptions, firs
   const sr = o.sampleRate ?? 48000;
   const last = list.reduce((m, s) => Math.max(m, s.at), 0);
   const c = new OfflineAudioContext(2, Math.ceil(sr * (last + (o.tail ?? 2.5))), sr);
-  const d = DEFAULT_UI_SOUND_SETTINGS;
-  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? d.space, warmth: o.warmth ?? d.warmth });
-  const rng = mulberry32(o.seed ?? 1);
   const set = UI_SOUND_SETS[o.set];
+  const tone = toneOf(set);
+  const ch = buildChain(c, o.level ?? 1, { space: o.space ?? tone.space, warmth: o.warmth ?? tone.warmth });
+  const rng = mulberry32(o.seed ?? 1);
+  const samples = set.kind === "samples" ? loadBank(c, o.set) : null;
+  if (samples) await samples.ready;
   const perf = new Performer();
   const played: Played[] = [];
   for (const step of list) {
@@ -1842,7 +1748,15 @@ async function renderSteps(list: readonly SequenceStep[], o: RenderOptions, firs
     if (!plan) continue;
     perf.duckBefore(step.event, t, played);
     const variant = list.length === 1 ? firstVariant : plan.variant;
-    const built = buildVoice(c, ch, set, set.sounds[step.event], t, { value: step.value, pan: step.pan, rng, dry: o.dry, db: plan.dipDb, variant });
+    const vo: VoiceOptions = { value: step.value, pan: step.pan, rng, dry: o.dry, db: plan.dipDb, variant };
+    let built: Built;
+    if (set.kind === "synth") built = buildVoice(c, ch, set, set.sounds[step.event], t, vo);
+    else {
+      const takes = samples?.cues[step.event];
+      if (!takes?.length) continue;
+      const i = list.length === 1 ? firstVariant % takes.length : perf.pick(step.event, takes.length, rng);
+      built = buildSampleVoice(c, ch, set, step.event, takes[i], t, vo);
+    }
     played.push({ event: step.event, start: t, end: built.end, built });
   }
   return c.startRendering();
@@ -1859,6 +1773,9 @@ export function uiSoundDebug() {
     voices: live.length,
     nodes: live.reduce((n, v) => n + v.built.nodes.length, 0) + (chain ? chain.nodes.length : 0),
     chainBuilt: chain !== null,
+    bank: bank ? `${bank.set} ${bank.state}` : "none",
+    bankFiles: bank?.files ?? 0,
+    bankBytes: bank?.bytes ?? 0,
     recent: [...recent],
     ...stats,
   };

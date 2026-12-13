@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button, Card, Meter, Segmented, SettingRow, Slider, Stepper, Tabs, Toggle, uiSoundListening, useUiSoundSettings } from "@/components/ui";
 import { focusOnHover, useFocusNav } from "@/components/menu/useFocusNav";
 import {
-  DEFAULT_UI_SOUND_SETTINGS,
   UI_SOUND_EVENTS,
   UI_SOUND_JOURNEY_IDS,
   UI_SOUND_JOURNEYS,
@@ -23,7 +22,7 @@ import {
 /*
  * The interface sound, to judge by ear (docs/DESIGN.md §12). The whole kit page sounds through <UiSound /> once it is
  * on; this section adds the switches, a board that plays each cue on its own, three menu journeys, and the places where
- * the rate limits and the value-following ticks can be heard.
+ * the rate limits and the value-following ticks can be heard. The sample sets' files load the first time the sound is on.
  */
 
 function Group({ title, caption, children }: { title: string; caption: React.ReactNode; children: React.ReactNode }) {
@@ -49,13 +48,6 @@ const HOLD_MS = 1200;
 
 type Debug = ReturnType<typeof uiSoundDebug> & { listening: boolean };
 
-declare global {
-  interface Window {
-    /** The checks' handle on the interface sound (the kit only) */
-    __lcUiSound?: { debug: () => Debug; play: typeof playUiSound };
-  }
-}
-
 const readDebug = (): Debug => ({ ...uiSoundDebug(), listening: uiSoundListening() });
 
 /** The engine's state, read four times a second while the sound is on (nothing runs while it is off) */
@@ -79,6 +71,7 @@ function DebugLine({ d }: { d: Debug | null }) {
   const items: [string, React.ReactNode][] = d
     ? [
         ["Audio", d.context],
+        ["Files", d.bank === "none" ? "none" : `${d.bank}, ${d.bankFiles} (${Math.round(d.bankBytes / 1024)} KB)`],
         ["Listening", d.listening ? "yes" : "no"],
         ["Voices", d.voices],
         ["Nodes", d.nodes],
@@ -90,6 +83,7 @@ function DebugLine({ d }: { d: Debug | null }) {
       ]
     : [
         ["Audio", "none"],
+        ["Files", "none"],
         ["Listening", "no"],
       ];
   return (
@@ -231,7 +225,7 @@ export function SoundSection() {
     <div className="flex flex-col gap-14">
       <Group
         title="Sound"
-        caption="The menus' interface sound: small instrument notes made in the browser (no audio files), each set keeping to one chord, in a soft room, quiet under the music. Turn it on, then use anything on this page: every control makes its sound through one listener, and none plays while driving. Three sets to compare by ear."
+        caption="The menus' interface sound, quiet under the music. Three sets of short recorded-sounding files, rendered with Earshot from public-domain recordings, and a fallback made in the browser. Turn it on, then use anything on this page: every control makes its sound through one listener, and none plays while driving. Only the chosen set's files load, the first time the sound is on."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Interface sound" bodyClassName="gap-1">
@@ -246,28 +240,6 @@ export function SoundSection() {
             <SettingRow label="Interface volume" hint="Under the game's master volume">
               <Slider value={Math.round(s.volume * 100)} onChange={(v) => setUiSoundSettings({ volume: v / 100 })} min={0} max={100} step={5} unit=" %" defaultValue={60} />
             </SettingRow>
-            <SettingRow label="Space" hint="From dry to roomy: how much of the room you hear">
-              <Slider
-                value={Math.round(s.space * 100)}
-                onChange={(v) => setUiSoundSettings({ space: v / 100 })}
-                min={0}
-                max={100}
-                step={5}
-                unit=" %"
-                defaultValue={Math.round(DEFAULT_UI_SOUND_SETTINGS.space * 100)}
-              />
-            </SettingRow>
-            <SettingRow label="Warmth" hint="From clear to dark and a little saturated">
-              <Slider
-                value={Math.round(s.warmth * 100)}
-                onChange={(v) => setUiSoundSettings({ warmth: v / 100 })}
-                min={0}
-                max={100}
-                step={5}
-                unit=" %"
-                defaultValue={Math.round(DEFAULT_UI_SOUND_SETTINGS.warmth * 100)}
-              />
-            </SettingRow>
             <SettingRow label="Mouse moves the cursor" hint="A quieter move sound when the cursor follows the mouse">
               <Toggle checked={s.hover} onChange={(hover) => setUiSoundSettings({ hover })} />
             </SettingRow>
@@ -275,7 +247,7 @@ export function SoundSection() {
               <DebugLine d={debug} />
             </div>
           </Card>
-          <Card title="The three sets" bodyClassName="gap-3">
+          <Card title="The sets" bodyClassName="gap-3">
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {UI_SOUND_SET_IDS.map((id) => (
                 <li key={id} className="flex flex-col gap-0.5">
@@ -284,7 +256,7 @@ export function SoundSection() {
                     {id === s.set ? " (playing)" : ""}
                   </span>
                   <span className="lc-hint text-[13px]">{UI_SOUND_SETS[id].description}</span>
-                  <span className="lc-mono text-[12px] text-lc-slate">{UI_SOUND_SETS[id].palette}</span>
+                  <span className="lc-mono text-[12px] text-lc-slate">{UI_SOUND_SETS[id].detail}</span>
                 </li>
               ))}
             </ul>
@@ -321,14 +293,14 @@ export function SoundSection() {
 
       <Group
         title="In use"
-        caption="Real controls, heard through the page's one listener. Hold an arrow key in the list (or a pad direction): the move sound thins out and never piles up. Drag the slider or step the stepper: the tick climbs the set's chord with the value."
+        caption="Real controls, heard through the page's one listener. Hold an arrow key in the list (or a pad direction): the move sound thins out and never piles up. Drag the slider or step the stepper: the tick climbs with the value."
       >
         <div className="grid gap-4 lg:grid-cols-3">
           <Card title="Hold a direction" description="Click a row, then hold up or down" bodyClassName="gap-3">
             <HoldList />
           </Card>
           <Card title="Values" bodyClassName="gap-1">
-            <SettingRow label="Rear wing" hint="Each step one chord note higher">
+            <SettingRow label="Rear wing" hint="Each step a note higher">
               <Slider value={wing} onChange={setWing} min={0} max={10} format={(v) => `${v}`} />
             </SettingRow>
             <SettingRow label="Race laps" hint="At the ends the buttons refuse">
