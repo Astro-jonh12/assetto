@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import { Icon } from "@/components/ui/icons/Icon";
 import type { IconName } from "@/components/ui/icons/registry";
@@ -8,6 +8,7 @@ import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
 import { CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "@/components/ui/styles";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { t } from "@/i18n/runtime";
 import type { UiSoundEvent } from "@/lib/audio/ui-sound-control";
 import { useInputMode } from "./input-mode";
@@ -17,6 +18,29 @@ import { focusables, focusOnHover, useMoveHandler, type Dir } from "./useFocusNa
  * The parts the two menu shells share (the title menu and the pause menu): the rail's rows, the one main action at
  * the top of a rail, the footer prompts, and the reading-order moves inside an open panel.
  */
+
+/**
+ * Whether the words in the element are cut short (a truncated line, a clamped paragraph), looked at again as it is laid
+ * out anew: a `Tooltip` gives the whole words only then, never repeating a line that is already whole. Pass the words,
+ * so new ones are measured.
+ */
+export function useCutText<T extends HTMLElement>(words: string | undefined): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !words) {
+      setCut(false);
+      return;
+    }
+    const check = () => setCut(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [words]);
+  return [ref, cut];
+}
 
 export type RailRowSize = "lg" | "md" | "sm";
 
@@ -39,7 +63,7 @@ const ROW_SIZE: Record<RailRowSize, { box: string; label: string; icon: "lg" | "
   // The links under the title screen's grid
   sm: {
     box: "w-auto min-h-11 gap-2 rounded-lc-pill px-3",
-    label: "text-[13px] font-semibold",
+    label: "text-lc-ui-sm font-semibold",
     icon: "sm",
     top: "",
   },
@@ -99,6 +123,11 @@ export const RailRow: React.FC<RailRowProps> = ({
   const tx = useTranslations("menu.shell");
   const s = ROW_SIZE[size];
   const top = align === "top";
+  // A label or detail line the rail cuts short (a long language, a long circuit name): its whole words in a tooltip,
+  // which a pad and a touch screen show too (a `title` never did)
+  const [labelRef, labelCut] = useCutText<HTMLSpanElement>(label);
+  const [detailRef, detailCut] = useCutText<HTMLSpanElement>(detail);
+  const tip = labelCut || detailCut ? [labelCut ? label : null, detailCut ? detail : null].filter(Boolean).join(" · ") : "";
   const classes = cx(
     "group flex min-w-0 cursor-pointer border-0 text-start no-underline",
     top ? "items-start" : "items-center",
@@ -127,7 +156,7 @@ export const RailRow: React.FC<RailRowProps> = ({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {/* A badge that leaves the label no room goes under it ("Multiplayer" beside "Entered" in a long language) */}
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className={cx("min-w-0 truncate", s.label)} title={label}>
+          <span ref={labelRef} className={cx("min-w-0 truncate", s.label)}>
             {label}
           </span>
           {badge ? <span className="inline-flex shrink-0 not-italic">{badge}</span> : null}
@@ -135,8 +164,8 @@ export const RailRow: React.FC<RailRowProps> = ({
         {detail ? (
           // Up to two lines, never cut mid-number ("5.8…") or, right to left, from its start
           <span
+            ref={detailRef}
             className="line-clamp-2 text-lc-caption leading-snug break-words text-lc-slate group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-lc-micro"
-            title={detail}
           >
             {detail}
           </span>
@@ -149,31 +178,35 @@ export const RailRow: React.FC<RailRowProps> = ({
       ) : null}
     </>
   );
-  return href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-rail-id={id}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={focusOnHover}
-      onClick={onClick}
-      className={classes}
-    >
-      {inner}
-    </a>
-  ) : (
-    <button
-      type="button"
-      data-rail-id={id}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={focusOnHover}
-      onClick={onClick}
-      aria-expanded={expanded}
-      className={classes}
-    >
-      {inner}
-    </button>
+  return (
+    <Tooltip content={tip}>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-rail-id={id}
+          data-cursor={forceCursor ? "" : undefined}
+          onPointerEnter={focusOnHover}
+          onClick={onClick}
+          className={classes}
+        >
+          {inner}
+        </a>
+      ) : (
+        <button
+          type="button"
+          data-rail-id={id}
+          data-cursor={forceCursor ? "" : undefined}
+          onPointerEnter={focusOnHover}
+          onClick={onClick}
+          aria-expanded={expanded}
+          className={classes}
+        >
+          {inner}
+        </button>
+      )}
+    </Tooltip>
   );
 };
 
@@ -265,7 +298,7 @@ export const HeroAction: React.FC<{
       <span className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0.5">
         <span className={cx("lc-disp leading-none", s.label)}>{label}</span>
         {detail && s.detail ? (
-          <span className="truncate text-[14px] font-semibold text-lc-fog group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-[12px]">{detail}</span>
+          <span className="truncate text-lc-ui font-semibold text-lc-fog group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-lc-caption">{detail}</span>
         ) : null}
       </span>
       {s.prompt ? (
