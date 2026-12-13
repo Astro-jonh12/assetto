@@ -196,7 +196,7 @@ export function Tabs<T extends string>({
         }}
         className={cx(
           "relative flex min-w-0 gap-1 bg-lc-void/85 p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove",
-          wrap ? "flex-wrap rounded-lc-card" : "overflow-x-auto rounded-lc-track [scrollbar-width:none] [--lc-cut:11px]",
+          wrap ? "flex-wrap rounded-lc-card" : "overflow-x-auto rounded-lc-track [scrollbar-width:none]",
           shared ? "w-full" : undefined,
         )}
         style={edgeFadeStyle(edges)}

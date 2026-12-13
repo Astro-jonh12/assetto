@@ -142,7 +142,7 @@ for (const rel of KEEPS_BLUR) {
   const scrimmed = SCRIMS.some((s) => new RegExp(`(^|[\\s"'\`])${s}([\\s"'\`]|$)`, 'm').test(code));
   // Rendered on Overlay with its scrim left on
   const onOverlay = /<Overlay\b/.test(code) && !/\bscrim=\{?\s*["'`]none/.test(code) && overlayScrims;
-  const blurred = /backdrop-blur-(?!none)/.test(text) || scrimmed || onOverlay;
+  const blurred = /backdrop-blur-(?!none)/.test(code) || scrimmed || onOverlay;
   const untouched = !text.includes('HUD_GLASS') && !text.includes('pointer-coarse:backdrop-blur-none');
   check(
     `${rel.split('/').pop()} keeps its blur on every device`,

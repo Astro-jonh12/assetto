@@ -6,7 +6,6 @@ import { CoreSection } from "./sections/CoreSection";
 import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
 import { PolishSection } from "./sections/PolishSection";
-import { ShapeSwitcher } from "./sections/ShapeSwitcher";
 import { ShapesSection } from "./sections/ShapesSection";
 import { SoundSection } from "./sections/SoundSection";
 import { SymbolsSection } from "./sections/SymbolsSection";
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 const SECTIONS = [
-  { id: "shapes", label: "Shapes and the cursor" },
+  { id: "shapes", label: "The cursor" },
   { id: "polish", label: "Motion and feedback" },
   { id: "sound", label: "Sound" },
   { id: "controls", label: "Controls" },
@@ -50,7 +49,6 @@ export default function KitPage() {
               </a>
             ))}
           </nav>
-          <ShapeSwitcher />
         </div>
       </header>
       <main className="mx-auto flex max-w-[1320px] flex-col gap-20 px-[max(1.5rem,env(safe-area-inset-left))] pt-10 pb-24">

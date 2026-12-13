@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/Badge";
 import {
   Button,
   Card,
-  cx,
   IconButton,
   MedalBadge,
   NavList,
@@ -19,7 +18,6 @@ import {
   TextField,
   Toggle,
   Well,
-  type ShapeDirection,
 } from "@/components/ui";
 import { Icon } from "@/components/ui/icons/Icon";
 import { KeyCap } from "@/components/ui/prompts/KeyCap";
@@ -37,13 +35,6 @@ function Group({ title, caption, children }: { title: string; caption: React.Rea
     </section>
   );
 }
-
-const COLUMNS: readonly { shape: ShapeDirection; fallback?: boolean; name: string; note: string }[] = [
-  { shape: "a", name: "A  Refined rounded", note: "Today's radii, finished: lit top edges, recessed wells, grooves." },
-  { shape: "b", name: "B  Motorsport chamfer", note: "45° cuts: one at a surface's top end, a forward pair on actions, all four on caps and knobs." },
-  { shape: "c", name: "C  Hybrid", note: "Rounded surfaces; actions cut; a tile or row cut only while chosen or under the cursor." },
-  { shape: "b", fallback: true, name: "B without corner-shape", note: "What Safari and Firefox draw today: B's small radii, no cuts, the ring still whole." },
-];
 
 const SEG = [
   { id: "low", label: "Low" },
@@ -63,8 +54,8 @@ const NAV = [
   { id: "controls", label: "Controls", icon: <Icon name="controls" /> },
 ] as const;
 
-/** Every part under the forced cursor, in one direction */
-function Specimen({ shape, fallback }: { shape: ShapeDirection; fallback?: boolean }) {
+/** Every part under the forced cursor; `id` keeps the copies' nav zones and rail ids apart */
+function Specimen({ id }: { id: string }) {
   const [seg, setSeg] = useState<(typeof SEG)[number]["id"]>("mid");
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("car");
   const [nav, setNav] = useState<(typeof NAV)[number]["id"]>("display");
@@ -73,7 +64,7 @@ function Specimen({ shape, fallback }: { shape: ShapeDirection; fallback?: boole
   const [laps, setLaps] = useState(12);
   const [name, setName] = useState("Alex Rivera");
   return (
-    <div data-shape={shape} data-corner={fallback ? "fallback" : undefined} className="min-w-0">
+    <div className="min-w-0">
       <Sheet className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <Button variant="primary" forceCursor>
@@ -93,19 +84,19 @@ function Specimen({ shape, fallback }: { shape: ShapeDirection; fallback?: boole
             <Stepper value={laps} onChange={setLaps} min={1} max={50} forceCursor />
           </SettingRow>
         </Card>
-        <NavList aria-label="Categories" items={NAV} value={nav} onChange={setNav} forceCursorOn="audio" navZone={`gallery-${shape}`} />
+        <NavList aria-label="Categories" items={NAV} value={nav} onChange={setNav} forceCursorOn="audio" navZone={`gallery-${id}`} />
         <OptionTileGroup columns={2} aria-label="Session">
           <OptionTile checked={tile === "race"} onSelect={() => setTile("race")} title="Race" description="A grid and a finish" />
           <OptionTile checked={tile === "practice"} onSelect={() => setTile("practice")} title="Practice" description="Lap alone" forceCursor />
         </OptionTileGroup>
         <TextField label="Driver name" value={name} onChange={setName} forceCursor />
         <div className="flex flex-col gap-1">
-          <HeroAction id={`gallery-drive-${shape}`} label="Drive" detail="Spa, GT3, dusk" size="slim" onClick={() => undefined} forceCursor />
-          <RailRow id={`gallery-race-${shape}`} label="Race AI" icon="race" forceCursor />
-          <RailRow id={`gallery-mp-${shape}`} label="Multiplayer" icon="multiplayer" chosen />
+          <HeroAction id={`gallery-drive-${id}`} label="Drive" detail="Spa, GT3, dusk" size="slim" onClick={() => undefined} forceCursor />
+          <RailRow id={`gallery-race-${id}`} label="Race AI" icon="race" forceCursor />
+          <RailRow id={`gallery-mp-${id}`} label="Multiplayer" icon="multiplayer" chosen />
           <div className="flex flex-wrap gap-1">
-            <RailRow id={`gallery-credits-${shape}`} label="Credits" icon="credits" size="sm" forceCursor />
-            <RailRow id={`gallery-press-${shape}`} label="Press" icon="press" size="sm" />
+            <RailRow id={`gallery-credits-${id}`} label="Credits" icon="credits" size="sm" forceCursor />
+            <RailRow id={`gallery-press-${id}`} label="Press" icon="press" size="sm" />
           </div>
         </div>
         <Well className="flex flex-wrap items-center gap-2 p-3">
@@ -127,46 +118,25 @@ function Specimen({ shape, fallback }: { shape: ShapeDirection; fallback?: boole
   );
 }
 
-/** The three shape directions side by side, every part under the cursor, so the ring can be checked in each */
+/** Every part under the cursor, left to right and right to left, so the ring can be checked whole on each */
 export function ShapesSection() {
   return (
-    <div className="flex flex-col gap-14">
-      <Group
-        title="Shapes and the cursor"
-        caption={
-          <>
-            Three shape directions for the same parts, each column fixed to one whatever the switch above says. Every
-            part here wears the forced cursor: the volt fill, edge and halo must stay whole and follow the cut. The cuts
-            are drawn with corner-shape, which shapes the border, fill, hairlines, outline and halo together, so nothing
-            is clipped; a browser without it keeps the direction&apos;s radii (last column). The switch above sets the
-            whole page and the game for this session.
-          </>
-        }
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {COLUMNS.map((c) => (
-            <div key={c.name} className="flex min-w-0 flex-col gap-2.5">
-              <div className="flex flex-col gap-0.5">
-                <span className="lc-row-label">{c.name}</span>
-                <span className="lc-hint">{c.note}</span>
-              </div>
-              <Specimen shape={c.shape} fallback={c.fallback} />
-            </div>
-          ))}
+    <Group
+      title="The cursor on every part"
+      caption={
+        <>
+          Every part here wears the forced cursor: the volt fill, edge and halo must stay whole and follow the part&apos;s
+          corners, in both reading directions. The second copy is in Arabic order: the chosen marker, the bar on the
+          current category and the switch&apos;s knob turn round with it.
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Specimen id="ltr" />
+        <div dir="rtl" className="min-w-0">
+          <Specimen id="rtl" />
         </div>
-      </Group>
-      <Group
-        title="Right to left"
-        caption="The cuts are logical corners, so they mirror with the page: the lean of an action, the cut of a surface, the chosen marker and the bar on the current category all turn round. Here B and C in Arabic order."
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {(["b", "c"] as const).map((s) => (
-            <div key={s} dir="rtl" className={cx("min-w-0")}>
-              <Specimen shape={s} />
-            </div>
-          ))}
-        </div>
-      </Group>
-    </div>
+      </div>
+    </Group>
   );
 }

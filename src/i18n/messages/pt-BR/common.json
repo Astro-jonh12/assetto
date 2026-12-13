@@ -56,6 +56,10 @@
     "placesHeld": "Sem mudança",
     "medal": "{place, select, 1 {Medalha de ouro} 2 {Medalha de prata} other {Medalha de bronze}}",
     "locked": "Bloqueado",
+    "medalLocked": "{place, select, 1 {Medalha de ouro, bloqueada} 2 {Medalha de prata, bloqueada} other {Medalha de bronze, bloqueada}}",
+    "achievementLocked": "<title></title><sr>, bloqueada</sr>",
+    "fastestLap": "Volta mais rápida",
+    "streakHistory": "{kept} dos últimos {total} sem quebrar a sequência",
     "progress": "{done} de {total}"
   },
   "delta": {

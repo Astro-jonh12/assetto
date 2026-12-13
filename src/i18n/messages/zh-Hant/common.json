@@ -56,6 +56,10 @@
     "placesHeld": "名次不變",
     "medal": "{place, select, 1 {金牌} 2 {銀牌} other {銅牌}}",
     "locked": "未解鎖",
+    "medalLocked": "{place, select, 1 {金牌，未解鎖} 2 {銀牌，未解鎖} other {銅牌，未解鎖}}",
+    "achievementLocked": "<title></title><sr>，未解鎖</sr>",
+    "fastestLap": "最快單圈",
+    "streakHistory": "最近 {total} 次中保持 {kept} 次",
     "progress": "{done}/{total}"
   },
   "delta": {

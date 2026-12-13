@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useTranslations } from "use-intl/react";
+import { PlayerTag } from "./badges/PlayerTag";
 import { Icon } from "./icons/Icon";
 import type { IconName } from "./icons/registry";
 import { Trend } from "./icons/Trend";
@@ -11,9 +12,10 @@ import { useChangedSinceMount } from "./use-changed";
 
 /**
  * The game's standings and rewards, drawn the way a timing screen draws them: a leaderboard row with the places it
- * moved, a podium medal, an achievement with its progress, a streak of sessions. Colour only ever carries meaning
- * here (gain, loss, best, the podium's metals, the player's volt), and every number is tabular, so a column of times
- * lines up digit for digit. A list of them comes in with `Stagger`.
+ * moved, a podium medal, an achievement with its progress, a streak of sessions. Colour carries meaning here (gain,
+ * loss, best, the podium's metals, the player's volt) but never alone: each also has a shape or a word, seen and
+ * heard. Every number is tabular, so a column of times lines up digit for digit. A list of them comes in with
+ * `Stagger`.
  */
 
 export type Podium = 1 | 2 | 3;
@@ -73,18 +75,19 @@ export interface LeaderboardRowProps {
   gap?: React.ReactNode;
   /** Places moved since the last update; leave it out where it means nothing */
   change?: number;
-  /** The player's own line: volt place, a volt hairline */
+  /** The player's own line: volt place, a volt hairline and a "You" tag after the name */
   player?: boolean;
-  /** Holds the fastest time: the time in purple, as on every timing screen */
+  /** Holds the fastest time: the time in purple, as on every timing screen, after a stopwatch named "Fastest lap" */
   fastest?: boolean;
+  /** `li` for a line of a list: then the element around the lines must be a `ul` or `ol` (`Stagger as="ul"`) */
   as?: "div" | "li";
   className?: string;
 }
 
 /**
  * One line of a timing tower: the place (the podium's three marked by a thin metal bar at the leading edge), the
- * places moved, the name over its detail, then the time and the gap in tabular figures. The player's line is volt;
- * the fastest time is purple. A new place rolls in digit by digit.
+ * places moved, the name over its detail, then the time and the gap in tabular figures. The player's line is volt and
+ * tagged "You"; the fastest time is purple behind a stopwatch. A new place rolls in digit by digit.
  */
 export function LeaderboardRow({
   position,
@@ -99,6 +102,7 @@ export function LeaderboardRow({
   className,
 }: LeaderboardRowProps) {
   const tx = useTranslations("common.badges");
+  const ts = useTranslations("common.standings");
   return (
     <Tag
       className={cx(
@@ -113,7 +117,7 @@ export function LeaderboardRow({
         aria-label={tx("position", { position: String(position) })}
         role="img"
         className={cx(
-          "lc-data inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-lc-nub px-1 text-lc-ui leading-none [--lc-cut:5px]",
+          "lc-data inline-flex h-7 min-w-8 shrink-0 items-center justify-center rounded-lc-nub px-1 text-lc-ui leading-none",
           player ? "bg-lc-volt text-lc-void" : "text-lc-chalk",
         )}
       >
@@ -121,11 +125,20 @@ export function LeaderboardRow({
       </span>
       {change !== undefined ? <PositionChange change={change} className="shrink-0" /> : null}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={cx("truncate text-lc-ui leading-tight font-semibold", player ? "text-lc-chalk" : "text-lc-fog")}>{name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={cx("truncate text-lc-ui leading-tight font-semibold", player ? "text-lc-chalk" : "text-lc-fog")}>{name}</span>
+          {player ? <PlayerTag size="sm" className="shrink-0" /> : null}
+        </span>
         {detail ? <span className="truncate text-lc-caption leading-snug text-lc-slate">{detail}</span> : null}
       </span>
       {time !== undefined ? (
-        <span className={cx("lc-data shrink-0 text-end text-lc-ui leading-none", fastest ? "text-lc-best-ink" : "text-lc-chalk")}>
+        <span
+          className={cx(
+            "lc-data inline-flex shrink-0 items-center justify-end gap-1 text-end text-lc-ui leading-none",
+            fastest ? "text-lc-best-ink" : "text-lc-chalk",
+          )}
+        >
+          {fastest ? <Icon name="lapTimes" size="xs" label={ts("fastestLap")} /> : null}
           {time}
         </span>
       ) : null}
@@ -150,14 +163,14 @@ const MEDAL_SIZE = { sm: "size-6 text-lc-micro", md: "size-8 text-lc-ui-sm", lg:
 
 /**
  * A podium medal: the place on a disc of its metal (gold, silver, bronze), with a lit rim. Locked, it is an empty
- * outline. It takes the knob's shape, so the chamfer direction cuts it octagonal.
+ * outline. It takes the knob's radius role (`rounded-lc-knob`).
  */
 export function MedalBadge({ place, size = "md", locked, fresh, className }: MedalBadgeProps) {
   const tx = useTranslations("common.standings");
   return (
     <span
       role="img"
-      aria-label={locked ? `${tx("medal", { place: String(place) })}, ${tx("locked")}` : tx("medal", { place: String(place) })}
+      aria-label={tx(locked ? "medalLocked" : "medal", { place: String(place) })}
       className={cx(
         "lc-data inline-flex shrink-0 items-center justify-center rounded-lc-knob leading-none",
         MEDAL_SIZE[size],
@@ -218,14 +231,13 @@ export function AchievementTile({ icon, title, description, unlocked, progress, 
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={cx("text-lc-ui leading-tight font-semibold", unlocked ? "text-lc-chalk" : "text-lc-fog")}>
-          {title}
-          {unlocked ? null : <span className="sr-only">, {tx("locked")}</span>}
+          {unlocked ? title : tx.rich("achievementLocked", { title: () => title, sr: (words) => <span className="sr-only">{words}</span> })}
         </span>
         {description ? <span className="text-lc-caption leading-snug text-lc-slate">{description}</span> : null}
         {unlocked && detail ? <span className="text-lc-caption leading-snug text-lc-fog">{detail}</span> : null}
         {!unlocked && progress ? (
           <span className="mt-1.5 flex items-center gap-2.5">
-            <span aria-hidden className="relative block h-1.5 min-w-0 flex-1 overflow-hidden rounded-lc-nub bg-lc-titanium [--lc-cut:3px] [&:dir(rtl)]:-scale-x-100">
+            <span aria-hidden className="relative block h-1.5 min-w-0 flex-1 overflow-hidden rounded-lc-nub bg-lc-titanium [&:dir(rtl)]:-scale-x-100">
               <span
                 className="absolute inset-0 rounded-lc-nub bg-lc-fog transition-transform duration-lc-slow ease-lc motion-reduce:transition-none"
                 style={{ transform: `translateX(${(share - 1) * 100}%)` }}
@@ -259,9 +271,12 @@ export interface StreakTileProps {
 
 /**
  * A streak: the count in display type (it counts up when it first shows), what it counts, and the recent run as a strip
- * of slanted pips like a rev light, green for each kept, a dark slot for each missed, the latest outlined.
+ * of slanted pips like a rev light, green for each kept, a dark slot for each missed, the latest outlined. A screen
+ * reader hears the run as a count ("Kept 11 of the last 12").
  */
 export function StreakTile({ value, label, history, detail, className }: StreakTileProps) {
+  const tx = useTranslations("common.standings");
+  const kept = history.filter(Boolean).length;
   return (
     <div className={cx("flex min-w-0 flex-col gap-2 rounded-lc-tile border-[1.5px] border-lc-line p-3.5 inset-shadow-lc-edge", className)}>
       <span className="flex items-baseline gap-2.5">
@@ -281,6 +296,7 @@ export function StreakTile({ value, label, history, detail, className }: StreakT
           />
         ))}
       </span>
+      {history.length > 0 ? <span className="sr-only">{tx("streakHistory", { kept, total: history.length })}</span> : null}
       {detail ? <span className="text-lc-caption text-lc-slate">{detail}</span> : null}
     </div>
   );

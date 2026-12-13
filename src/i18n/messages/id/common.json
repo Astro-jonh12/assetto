@@ -56,6 +56,10 @@
     "placesHeld": "Tidak berubah",
     "medal": "{place, select, 1 {Medali emas} 2 {Medali perak} other {Medali perunggu}}",
     "locked": "Terkunci",
+    "medalLocked": "{place, select, 1 {Medali emas, terkunci} 2 {Medali perak, terkunci} other {Medali perunggu, terkunci}}",
+    "achievementLocked": "<title></title><sr>, terkunci</sr>",
+    "fastestLap": "Lap tercepat",
+    "streakHistory": "{kept} dari {total} terakhir tanpa putus",
     "progress": "{done} dari {total}"
   },
   "delta": {

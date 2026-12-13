@@ -3,7 +3,7 @@ import { cx } from "./styles";
 
 type DivProps = React.HTMLAttributes<HTMLDivElement>;
 
-/** The frosted sheet over the scene (`.lc-glass`): one per screen region. Its corners follow the shape direction */
+/** The frosted sheet over the scene (`.lc-glass`): one per screen region */
 export function Sheet({ className, children, ...rest }: DivProps) {
   return (
     <div {...rest} className={cx("lc-glass rounded-lc-sheet p-5 text-lc-chalk shadow-lc-sheet phone:p-4", className)}>
