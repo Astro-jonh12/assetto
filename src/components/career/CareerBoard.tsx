@@ -300,8 +300,8 @@ const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; navDefault?: bool
       <PositionBadge position={row.rank} player={mine} size="sm" className="min-w-10 shrink-0" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-[14px] font-semibold text-lc-chalk">{row.name}</span>
-          <span className="lc-mono shrink-0 text-[11px] font-bold text-lc-slate">{row.code}</span>
+          <span className="min-w-0 truncate text-lc-ui font-semibold text-lc-chalk">{row.name}</span>
+          <span className="lc-mono shrink-0 text-lc-micro font-bold text-lc-slate">{row.code}</span>
           {mine ? <PlayerTag size="sm" /> : null}
         </span>
         <span className="lc-hint flex min-w-0 items-center gap-2 short:hidden">
@@ -312,7 +312,8 @@ const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; navDefault?: bool
       <Badge tone={STATUS_TONE[row.status]} size="sm" className="shrink-0 phone:hidden">
         {tx(`status.${row.status}`)}
       </Badge>
-      <span className="lc-data shrink-0 text-end text-[15px] text-lc-chalk phone:text-[13px]">{tx("points", { score: format.number(row.score) })}</span>
+      {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
+      <span className="lc-data shrink-0 text-end text-[15px] text-lc-chalk phone:text-lc-ui-sm">{tx("points", { score: format.number(row.score) })}</span>
       <Icon name="next" size="xs" className="shrink-0 text-lc-slate group-hover:text-lc-chalk group-focus:text-lc-chalk phone:hidden rtl:-scale-x-100" />
     </button>
   );
@@ -357,7 +358,7 @@ const CareerDetail: React.FC<{
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
           <PositionBadge position={row.rank} player={mine} size="sm" />
-          <span className="lc-mono text-[12px] font-bold text-lc-slate">{row.code}</span>
+          <span className="lc-mono text-lc-caption font-bold text-lc-slate">{row.code}</span>
           <span className="lc-body">{tx("summary", { score: format.number(row.score), count: row.seasons })}</span>
           <Badge tone={STATUS_TONE[row.status]} size="sm">
             {txBoard(`status.${row.status}`)}
@@ -402,10 +403,10 @@ const CareerDetail: React.FC<{
                         {tx("promoted")}
                       </Badge>
                     ) : null}
-                    <span className="lc-data text-[14px] text-lc-chalk">{txBoard("points", { score: format.number(s.score) })}</span>
+                    <span className="lc-data text-lc-ui text-lc-chalk">{txBoard("points", { score: format.number(s.score) })}</span>
                   </span>
                 </div>
-                <table className="w-full border-collapse text-[13px]" aria-label={tx("roundsLabel", { n: i + 1 })}>
+                <table className="w-full border-collapse text-lc-ui-sm" aria-label={tx("roundsLabel", { n: i + 1 })}>
                   <thead>
                     <tr className="border-b border-lc-line">
                       <th scope="col" className="lc-lbl py-1.5 pe-2 text-start">

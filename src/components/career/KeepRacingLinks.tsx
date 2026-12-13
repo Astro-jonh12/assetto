@@ -34,7 +34,7 @@ export const KeepRacingLinks: React.FC<{
   if (bare) return buttons;
   return (
     <Well className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2", className)}>
-      <span className="text-[13px] font-semibold text-lc-chalk">{tx("keepRacingTitle")}</span>
+      <span className="text-lc-ui-sm font-semibold text-lc-chalk">{tx("keepRacingTitle")}</span>
       <span className="lc-hint min-w-0 truncate">{where}</span>
       {buttons}
     </Well>

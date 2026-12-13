@@ -91,6 +91,7 @@ export const RoundDebrief: React.FC<{
     <div className="flex min-w-0 flex-col gap-3 short:gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-1.5">
+          {/* ui-allow: text-arbitrary a display heading stepped down for a short screen or a long name */}
           {!hideTitle ? <h2 className="lc-h2 m-0 text-lc-chalk short:text-[22px]">{track.name}</h2> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="info" size="sm">
@@ -126,7 +127,7 @@ export const RoundDebrief: React.FC<{
             <span className="inline-flex items-baseline gap-1.5">
               <span>P{myPlace}</span>
               {moved !== 0 ? (
-                <span className={cx("lc-mono text-[12px] font-bold", moved > 0 ? "text-lc-gain" : "text-lc-loss")}>
+                <span className={cx("lc-mono text-lc-caption font-bold", moved > 0 ? "text-lc-gain" : "text-lc-loss")}>
                   {moved > 0 ? tx("placesGained", { count: moved }) : tx("placesLost", { count: -moved })}
                 </span>
               ) : null}
