@@ -35,7 +35,7 @@ import { useGamepads, type PadState } from "./useMenuNav";
 import { usePlayerPad } from "./usePlayerPad";
 import { focusInZone, focusZone, useFocusNav } from "./useFocusNav";
 import { useInputMode } from "./input-mode";
-import { Button, IconButton, ScreenTransition, Sheet, type TransitionDirection, useSlidingIndicator } from "@/components/ui";
+import { Button, IconButton, ScreenTransition, Sheet, type TransitionDirection } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/icons/Icon";
 import type { IconName } from "@/components/ui/icons/registry";
@@ -43,7 +43,7 @@ import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import type { Prompt } from "@/components/ui/prompts/PromptBar";
 import { CarClassTag, TrackQualityBadge } from "./menu-content-ui";
-import { arrive, CutText, HeroAction, RailRow, RESET_ROW_PROMPT, ShellPrompts, usePanelReadingOrder, useRowResettable } from "./menu-shell";
+import { arrive, CutText, HeroAction, MarkedRail, RailRow, RESET_ROW_PROMPT, ShellPrompts, usePanelReadingOrder, useRowResettable } from "./menu-shell";
 import { feedbackContextOf, RequestPanel, type FeedbackContext } from "./RequestPanel";
 import { CircuitBrowser } from "./CircuitBrowser";
 import { WhatsNewPanel } from "./WhatsNewPanel";
@@ -75,7 +75,7 @@ import { countSupportPress } from "@/lib/support-press";
 import { fetchSupporterCredits } from "@/lib/support-goal";
 import { SupportButton } from "@/components/SupportButton";
 import { SupportCard, type SupportCardOffer } from "@/components/support/SupportCard";
-import { CHOSEN_MARK, cx } from "@/components/ui/styles";
+import { cx } from "@/components/ui/styles";
 import { withBasePath } from "@/lib/base-path";
 import { InstallAppButton } from "./InstallAppButton";
 import { LiveLine } from "./LiveLine";
@@ -1395,18 +1395,9 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
   // What a bug report gets without the player typing it
   const feedbackContext: FeedbackContext = feedbackContextOf(track, vehicle.title, props.displayPanel?.settings);
 
-  // The slim rail's chosen fill is one marker: it glides to the next panel's entry for a press or the shoulder buttons
-  // (the cursor in the sheet), and lands at once where a key or the pad moved the cursor in the rail
-  const railRef = useRef<HTMLElement | null>(null);
-  const { indicatorRef: railMarker, ready: railMarked } = useSlidingIndicator(
-    railRef,
-    "[data-rail-chosen]",
-    panel ?? "",
-    items.map((i) => i.id).join("|"),
-  );
-
-  // A rail entry for the title screen or the slim rail: the open panel's entry is chosen
-  const row = (item: MenuItem, size: "lg" | "md" | "sm", slim = false) => (
+  // A rail entry for the title screen or the slim rail: the open panel's entry is chosen. The slim rail's chosen fill is
+  // its one sliding marker (`marked`, MarkedRail)
+  const row = (item: MenuItem, size: "lg" | "md" | "sm", slim = false, marked?: boolean) => (
     <RailRow
       key={item.id}
       id={item.id}
@@ -1420,7 +1411,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
       tone={slim ? "slate" : "chalk"}
       // The Garage stands for its Car panel
       chosen={slim && (item.panel === panel || (item.id === "garage" && panel === "car"))}
-      marked={slim ? railMarked : undefined}
+      marked={slim ? marked : undefined}
       expanded={item.panel ? item.panel === panel : undefined}
       href={item.href}
       onClick={item.run}
@@ -1596,15 +1587,26 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
           /* Panel view: slim rail + the panel's sheet */
           <div className={`grid flex-1 grid-cols-1 items-start gap-5 lg:gap-7 ${PANEL_GRID}`}>
             {/* Below lg the rail would stack 13 rows above the panel: the panel takes the screen, Close goes back */}
-            <nav ref={railRef} className="relative flex flex-col gap-0.5 max-lg:hidden" data-nav-zone="rail" aria-label={t("mainMenu")}>
-              <span ref={railMarker} aria-hidden className={cx("lc-indicator rounded-lc-row", CHOSEN_MARK, railMarked ? undefined : "invisible")} />
-              <HeroAction id={drive.id} label={drive.label} onClick={drive.run!} size="slim" sound="start" />
-              {byId(["race", "career", "multiplayer", "challenge"]).map((item) => row(item, "md", true))}
-              <div aria-hidden className="h-3" />
-              {byId(["circuit", "garage", "conditions", "leaderboard", "settings", "showroom"]).map((item) => row(item, "md", true))}
-              <div aria-hidden className="h-3" />
-              {byId(["credits", "mods", "request", "support", "whatsNew"]).map((item) => row(item, "md", true))}
-            </nav>
+            {/* The chosen fill glides to the next panel's entry for a press or the shoulder buttons (the cursor in the
+                sheet), and lands at once where a key or the pad moved the cursor in the rail */}
+            <MarkedRail
+              chosen={panel === "car" ? "garage" : panel}
+              itemsKey={items.map((i) => i.id).join("|")}
+              className="flex flex-col gap-0.5 max-lg:hidden"
+              data-nav-zone="rail"
+              aria-label={t("mainMenu")}
+            >
+              {(marked) => (
+                <>
+                  <HeroAction id={drive.id} label={drive.label} onClick={drive.run!} size="slim" sound="start" />
+                  {byId(["race", "career", "multiplayer", "challenge"]).map((item) => row(item, "md", true, marked))}
+                  <div aria-hidden className="h-3" />
+                  {byId(["circuit", "garage", "conditions", "leaderboard", "settings", "showroom"]).map((item) => row(item, "md", true, marked))}
+                  <div aria-hidden className="h-3" />
+                  {byId(["credits", "mods", "request", "support", "whatsNew"]).map((item) => row(item, "md", true, marked))}
+                </>
+              )}
+            </MarkedRail>
 
             <section ref={panelRef} className="min-h-0 min-w-0 scroll-mt-4" data-nav-zone="panel" aria-label={panelTitle}>
               {/* One sheet after another in the same column: the new one is there at once, the old fades over it. Each

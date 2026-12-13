@@ -8,8 +8,10 @@ import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
 import { motionMode } from "@/components/ui/motion";
+import { useSlidingIndicator } from "@/components/ui/sliding-indicator";
 import {
   CHOSEN_INK,
+  CHOSEN_MARK,
   CHOSEN_PILL,
   CURSOR_PILL,
   cx,
@@ -121,6 +123,36 @@ export function useArrival<T extends HTMLElement>(options: ArrivalOptions): Reac
     return () => run?.cancel();
   }, []);
   return ref;
+}
+
+/**
+ * A rail whose chosen entry's fill is one marker sliding from entry to entry (useSlidingIndicator, finding the
+ * `data-rail-chosen` row): a press, or a change from outside the rail, glides it; a key or pad move in the rail lands it
+ * at once. The marker lives and dies with the rail, so a rail that comes back starts with it placed, never gliding in
+ * from where the last one was. Its rows take `marked` (the render prop's flag) and keep only their chalk ink over it.
+ */
+export function MarkedRail({
+  chosen,
+  itemsKey,
+  className,
+  children,
+  ...rest
+}: {
+  /** The chosen entry's id (changes whenever the choice does) */
+  chosen: string;
+  /** Changes whenever the entries do */
+  itemsKey: string;
+  className?: string;
+  children: (marked: boolean) => React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLElement>, "children" | "className">) {
+  const ref = useRef<HTMLElement | null>(null);
+  const { indicatorRef, ready } = useSlidingIndicator(ref, "[data-rail-chosen]", chosen, itemsKey);
+  return (
+    <nav ref={ref} className={cx("relative", className)} {...rest}>
+      <span ref={indicatorRef} aria-hidden className={cx("lc-indicator rounded-lc-row", CHOSEN_MARK, ready ? undefined : "invisible")} />
+      {children(ready)}
+    </nav>
+  );
 }
 
 export type RailRowSize = "lg" | "md" | "sm";
