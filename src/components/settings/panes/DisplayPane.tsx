@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useTranslations } from "use-intl/react";
-import { Button, ConfirmDialog, SettingRow } from "@/components/ui";
+import { Button, ConfirmDialog, SettingRow, StatusBanner } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { KeyCap } from "@/components/ui/prompts";
 import { isTouchDevice } from "@/lib/input/touch-input";
@@ -326,11 +326,10 @@ export function ScreensTab() {
         rows={[screensMode, screenSize, screenDistance, screenBezel, sideAngle, eyeHeight]}
         first
         before={
-          notice ? (
-            <p role="status" className="rounded-lc-row border border-lc-caution/40 bg-lc-caution/10 px-3.5 py-2.5 text-lc-ui-sm leading-snug text-lc-chalk">
-              {notice}
-            </p>
-          ) : undefined
+          // Always in the page (empty, it takes no room), so a notice that appears with a resize is read out
+          <StatusBanner tone={triple ? "warn" : "info"} emptyClassName="sr-only">
+            {notice}
+          </StatusBanner>
         }
       >
         <div className="flex flex-col gap-3 px-1 pt-1">
