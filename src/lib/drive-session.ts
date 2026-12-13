@@ -9441,15 +9441,19 @@ export class DriveSession {
         // (the renderer again each frame too: a session disposed after this one was built must not leave it on WebGL)
         setCornerRigRenderer(prepared !== null);
         setCornerRigContext(renderCarPos);
-        carRig.updateFromTelemetry(
-          drawPlayerTelemetry,
-          replaying ? 0 : physics.pitchRad,
-          replaying ? 0 : physics.rollRad,
-          replaying ? rp.wheelRotRad : physics.wheelRotationRad,
-          drawDtS,
-          physics.tyreVisuals ? playerWheels : undefined
-        );
-        seatContactShadow(carRig.root, physics.tyreVisuals ? playerWheels : undefined);
+        // Not while the podium's parked-cars shot is on: it poses the car at rest itself, and two poses a frame made
+        // the parked wheels twitch
+        if (!podium.shot) {
+          carRig.updateFromTelemetry(
+            drawPlayerTelemetry,
+            replaying ? 0 : physics.pitchRad,
+            replaying ? 0 : physics.rollRad,
+            replaying ? rp.wheelRotRad : physics.wheelRotationRad,
+            drawDtS,
+            physics.tyreVisuals ? playerWheels : undefined
+          );
+          seatContactShadow(carRig.root, physics.tyreVisuals ? playerWheels : undefined);
+        }
         // Dirt from the simulated tyre dirt (held, not gathered, while a replay plays)
         updateCarSurface(
           carRig.root,
