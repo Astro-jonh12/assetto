@@ -242,6 +242,10 @@ export const AUDIO_SPLIT = {
   spotterVolume: "device",
   spotterVoice: "account",
   spotterRadio: "account",
+  // The interface sound suits the speakers, like the volumes
+  uiSound: "device",
+  uiSoundSet: "device",
+  uiSoundVolume: "device",
 } as const satisfies Record<keyof AudioSettings, "account" | "device">;
 
 export const UI_SPLIT = {

@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Musik bei Ergebnis & Replay"
     },
+    "uiSound": {
+      "label": "Menü-Sounds",
+      "hint": "Leise Klänge beim Navigieren durch die Menüs. Nie während der Fahrt.",
+      "off": "Menü-Sounds sind aus"
+    },
+    "uiSoundSet": {
+      "label": "Sound-Set",
+      "options": {
+        "felt": "Sanftes Klavier",
+        "desk": "Schreibtisch",
+        "marimba": "Marimba",
+        "synth": "Synth"
+      },
+      "details": {
+        "felt": "Ein echtes Klavier, sanft gespielt",
+        "desk": "Tippen, Klicken und Schalter, keine Töne",
+        "marimba": "Eine echte Marimba mit weichen Schlägeln",
+        "synth": "Sanfte Glasglocken, vom Spiel selbst erzeugt"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Menü-Lautstärke"
+    },
     "autoUpload": {
       "label": "Bestzeiten automatisch hochladen"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Sound",
+    "interfaceSound": "Menü-Sounds",
     "music": "Musik",
     "musicSource": "Die ganze Musik besteht aus gemeinfreien Klassikaufnahmen (CC0 oder Werke der US-Regierung), du kannst sie also in Streams und Videos anlassen. Automatische Urheberrechtsprüfungen können ein Stück trotzdem mit einer anderen Aufnahme desselben Werks verwechseln.",
     "menuTracks": "Menütitel",

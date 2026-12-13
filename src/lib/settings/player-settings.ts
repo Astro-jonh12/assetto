@@ -207,7 +207,17 @@ export interface AudioSettings {
   spotterVoice: "jim" | "clare" | "geoffrey";
   /** Pit-wall radio bandpass filter & squelch */
   spotterRadio: boolean;
+  /** The menus' interface sound (lib/audio/ui-sound.ts): off by default */
+  uiSound: boolean;
+  /** Its set: ids from ui-sound.ts UI_SOUND_SET_IDS */
+  uiSoundSet: UiSoundSetChoice;
+  /** Its level, 0 to 1, under the master volume */
+  uiSoundVolume: number;
 }
+
+/** The interface sound's sets (ui-sound.ts UI_SOUND_SET_IDS, kept here so the settings do not load the engine) */
+export const UI_SOUND_SET_CHOICES = ["felt", "desk", "marimba", "synth"] as const;
+export type UiSoundSetChoice = (typeof UI_SOUND_SET_CHOICES)[number];
 
 // The interface settings (units, scale, palette, detail, language) live in interface-settings.ts, which every page's
 // language provider reads without the rest of these settings
@@ -829,6 +839,9 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   spotterVolume: 1,
   spotterVoice: "jim",
   spotterRadio: true,
+  uiSound: false,
+  uiSoundSet: "felt",
+  uiSoundVolume: 0.6,
 };
 
 export const DEFAULT_DRIVER_PROFILE: DriverProfile = {
@@ -1353,6 +1366,9 @@ function parseAudio(v: unknown): AudioSettings {
     spotterVolume: num(v.spotterVolume, 0, 1, d.spotterVolume),
     spotterVoice: oneOf(v.spotterVoice, ["jim", "clare", "geoffrey"] as const, d.spotterVoice),
     spotterRadio: bool(v.spotterRadio, d.spotterRadio),
+    uiSound: bool(v.uiSound, d.uiSound),
+    uiSoundSet: oneOf(v.uiSoundSet, UI_SOUND_SET_CHOICES, d.uiSoundSet),
+    uiSoundVolume: num(v.uiSoundVolume, 0, 1, d.uiSoundVolume),
   };
 }
 

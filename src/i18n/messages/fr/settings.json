@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Musique des résultats et du replay"
     },
+    "uiSound": {
+      "label": "Sons de l'interface",
+      "hint": "Des sons doux quand vous parcourez les menus. Jamais pendant la conduite.",
+      "off": "Les sons de l'interface sont désactivés"
+    },
+    "uiSoundSet": {
+      "label": "Jeu de sons",
+      "options": {
+        "felt": "Piano doux",
+        "desk": "Bureau",
+        "marimba": "Marimba",
+        "synth": "Synthé"
+      },
+      "details": {
+        "felt": "Un vrai piano droit, joué doucement",
+        "desk": "Tapotements, clics et interrupteurs, sans notes",
+        "marimba": "Un vrai marimba joué avec des mailloches douces",
+        "synth": "De douces cloches de verre, créées par le jeu lui-même"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Volume de l'interface"
+    },
     "autoUpload": {
       "label": "Envoi auto des meilleurs tours"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Son",
+    "interfaceSound": "Sons de l'interface",
     "music": "Musique",
     "musicSource": "Toute la musique est faite d’enregistrements classiques du domaine public (CC0 ou œuvres du gouvernement américain), vous pouvez donc la laisser dans vos streams et vidéos. Les contrôles automatiques de droits d’auteur peuvent quand même confondre un morceau avec un autre enregistrement de la même œuvre.",
     "menuTracks": "Pistes des menus",

@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "结算与重播音乐"
     },
+    "uiSound": {
+      "label": "界面音效",
+      "hint": "在菜单中移动时发出轻柔的声音。驾驶时绝不播放。",
+      "off": "界面音效已关闭"
+    },
+    "uiSoundSet": {
+      "label": "音效组",
+      "options": {
+        "felt": "柔和钢琴",
+        "desk": "桌面",
+        "marimba": "马林巴",
+        "synth": "合成器"
+      },
+      "details": {
+        "felt": "真实立式钢琴，轻柔弹奏",
+        "desk": "轻敲、点击和开关声，没有音符",
+        "marimba": "真实马林巴，用软槌敲击",
+        "synth": "由游戏自身生成的柔和玻璃铃声"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "界面音量"
+    },
     "autoUpload": {
       "label": "自动上传最佳单圈"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "音效",
+    "interfaceSound": "界面音效",
     "music": "音乐",
     "musicSource": "所有音乐都是公有领域的古典录音（CC0 或美国政府作品），直播和视频中都可以放心开着。不过自动版权检测仍可能把某首曲子误认为同一作品的其他录音。",
     "menuTracks": "菜单曲目",

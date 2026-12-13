@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Nhạc kết quả & phát lại"
     },
+    "uiSound": {
+      "label": "Âm thanh giao diện",
+      "hint": "Âm thanh nhẹ khi bạn di chuyển trong menu. Không bao giờ phát khi đang lái.",
+      "off": "Âm thanh giao diện đang tắt"
+    },
+    "uiSoundSet": {
+      "label": "Bộ âm thanh",
+      "options": {
+        "felt": "Piano êm",
+        "desk": "Bàn làm việc",
+        "marimba": "Marimba",
+        "synth": "Synth"
+      },
+      "details": {
+        "felt": "Đàn piano đứng thật, chơi nhẹ nhàng",
+        "desk": "Tiếng gõ, tiếng click và công tắc, không có nốt nhạc",
+        "marimba": "Đàn marimba thật với dùi mềm",
+        "synth": "Tiếng chuông thủy tinh êm, do chính trò chơi tạo ra"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Âm lượng giao diện"
+    },
     "autoUpload": {
       "label": "Tự tải lên vòng tốt nhất"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Âm thanh",
+    "interfaceSound": "Âm thanh giao diện",
     "music": "Âm nhạc",
     "musicSource": "Toàn bộ nhạc là các bản thu âm nhạc cổ điển thuộc phạm vi công cộng (CC0 hoặc tác phẩm của chính phủ Mỹ), nên bạn có thể để nhạc khi phát trực tiếp và quay video. Các hệ thống kiểm tra bản quyền tự động vẫn có thể nhầm một bản nhạc với bản thu khác của cùng tác phẩm.",
     "menuTracks": "Nhạc menu",

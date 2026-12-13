@@ -33,10 +33,13 @@ import {
   TOUCH_STEER_SENSITIVITY_MIN,
   UI_SCALE_MAX,
   UI_SCALE_MIN,
+  UI_SOUND_SET_CHOICES,
   type FpsCap,
   type PlayerSettings,
+  type UiSoundSetChoice,
   withCarMirrors,
 } from "@/lib/settings/player-settings";
+import { applyUiSoundSettings, playUiSound, unlockUiSound, type UiSoundSetId } from "@/lib/audio/ui-sound";
 import { TOUCH_PRESET_IDS, TOUCH_PRESETS, touchPresetOf, withTouchPreset } from "@/lib/settings/touch-presets";
 import {
   facingAngleRad,
@@ -1863,6 +1866,53 @@ export const raceMusic = slider({
   ...audio("raceMusic"),
 });
 export const replayMusic = slider({ id: "replayMusic", get label() { return rt("replayMusic.label"); }, min: 0, max: 1, step: 0.05, format: pctOrOff, ...audio("replayMusic") });
+
+// The menus' interface sound (lib/audio/ui-sound.ts), off by default. The game hands these to it as they change
+// (<UiSound audio>); each row also tells it at once, so the press that changed it is heard in the new state
+const uiSoundOff = (env: SettingsEnv) => (env.settings.audio.uiSound ? null : rt("uiSound.off"));
+const uiSoundSets: readonly UiSoundSetId[] = UI_SOUND_SET_CHOICES;
+export const uiSoundOn = toggle({
+  id: "uiSound",
+  get label() { return rt("uiSound.label"); },
+  get hint() { return rt("uiSound.hint"); },
+  ...audio("uiSound"),
+  write: (env, on) => {
+    audio("uiSound").write(env, on);
+    applyUiSoundSettings({ enabled: on });
+    // Nothing listened while it was off: the switch's own sound says it is on
+    if (on) {
+      unlockUiSound();
+      playUiSound("toggleOn", { force: true });
+    }
+  },
+});
+export const uiSoundSet = choice("tiles", {
+  id: "uiSoundSet",
+  get label() { return rt("uiSoundSet.label"); },
+  off: uiSoundOff,
+  columns: 2,
+  options: () => uiSoundSets.map((id) => ({ id, label: rt(`uiSoundSet.options.${id}`), detail: rt(`uiSoundSet.details.${id}`) })),
+  ...audio("uiSoundSet"),
+  // The tile's press then sounds in the set just chosen: the preview
+  write: (env, id) => {
+    audio("uiSoundSet").write(env, id as UiSoundSetChoice);
+    applyUiSoundSettings({ set: id as UiSoundSetChoice });
+  },
+});
+export const uiSoundVolume = slider({
+  id: "uiSoundVolume",
+  get label() { return rt("uiSoundVolume.label"); },
+  off: uiSoundOff,
+  min: 0,
+  max: 1,
+  step: 0.05,
+  format: pctOrOff,
+  ...audio("uiSoundVolume"),
+  write: (env, v) => {
+    audio("uiSoundVolume").write(env, v);
+    applyUiSoundSettings({ volume: v });
+  },
+});
 
 /** One switch per soundtrack track, by pool (Advanced): a track switched off never plays */
 export const musicTrackRows = (pool: MusicPool) =>

@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Results & replay music"
     },
+    "uiSound": {
+      "label": "Interface sound",
+      "hint": "Soft sounds as you move through the menus. Never while driving.",
+      "off": "Interface sound is off"
+    },
+    "uiSoundSet": {
+      "label": "Sound set",
+      "options": {
+        "felt": "Felt piano",
+        "desk": "Desk",
+        "marimba": "Marimba",
+        "synth": "Synth"
+      },
+      "details": {
+        "felt": "A real upright piano, played softly",
+        "desk": "Taps, clicks and switches, no notes",
+        "marimba": "A real marimba with soft mallets",
+        "synth": "Soft glass bells, made by the game itself"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Interface volume"
+    },
     "autoUpload": {
       "label": "Auto-upload best laps"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Sound",
+    "interfaceSound": "Interface sound",
     "music": "Music",
     "musicSource": "All music consists of public-domain classical recordings (CC0 or US government works) and is safe for streams and videos, though automated copyright filters may still misidentify a piece as another recording.",
     "menuTracks": "Menu tracks",

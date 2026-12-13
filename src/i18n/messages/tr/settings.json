@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Sonuç ve tekrar müziği"
     },
+    "uiSound": {
+      "label": "Arayüz sesleri",
+      "hint": "Menülerde gezinirken yumuşak sesler. Sürüş sırasında asla çalmaz.",
+      "off": "Arayüz sesleri kapalı"
+    },
+    "uiSoundSet": {
+      "label": "Ses seti",
+      "options": {
+        "felt": "Yumuşak piyano",
+        "desk": "Masa",
+        "marimba": "Marimba",
+        "synth": "Synth"
+      },
+      "details": {
+        "felt": "Yumuşak çalınan gerçek bir duvar piyanosu",
+        "desk": "Dokunma, tık ve anahtar sesleri, nota yok",
+        "marimba": "Yumuşak tokmaklarla çalınan gerçek bir marimba",
+        "synth": "Oyunun kendisinin ürettiği yumuşak cam çanlar"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Arayüz ses düzeyi"
+    },
     "autoUpload": {
       "label": "En iyi turları otomatik yükle"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Ses",
+    "interfaceSound": "Arayüz sesleri",
     "music": "Müzik",
     "musicSource": "Tüm müzikler kamu malı klasik kayıtlardır (CC0 veya ABD hükümeti eserleri), yani yayınlarda ve videolarda açık bırakabilirsin. Otomatik telif hakkı kontrolleri yine de bir parçayı aynı eserin başka bir kaydıyla karıştırabilir.",
     "menuTracks": "Menü parçaları",

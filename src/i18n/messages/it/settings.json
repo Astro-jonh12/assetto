@@ -774,6 +774,29 @@
     "replayMusic": {
       "label": "Musica di risultati e replay"
     },
+    "uiSound": {
+      "label": "Suoni dell'interfaccia",
+      "hint": "Suoni delicati mentre ti muovi nei menu. Mai durante la guida.",
+      "off": "I suoni dell'interfaccia sono disattivati"
+    },
+    "uiSoundSet": {
+      "label": "Set di suoni",
+      "options": {
+        "felt": "Pianoforte morbido",
+        "desk": "Scrivania",
+        "marimba": "Marimba",
+        "synth": "Synth"
+      },
+      "details": {
+        "felt": "Un vero pianoforte verticale, suonato piano",
+        "desk": "Tocchi, clic e interruttori, senza note",
+        "marimba": "Una vera marimba con battenti morbidi",
+        "synth": "Morbide campane di vetro, create dal gioco stesso"
+      }
+    },
+    "uiSoundVolume": {
+      "label": "Volume dell'interfaccia"
+    },
     "autoUpload": {
       "label": "Carica in automatico i giri migliori"
     },
@@ -1287,6 +1310,7 @@
   },
   "audio": {
     "sound": "Suono",
+    "interfaceSound": "Suoni dell'interfaccia",
     "music": "Musica",
     "musicSource": "Tutta la musica è composta da registrazioni classiche di pubblico dominio (CC0 o opere del governo USA), quindi puoi lasciarla accesa in stream e video. I controlli automatici del copyright possono comunque scambiare un brano per un’altra registrazione della stessa opera.",
     "menuTracks": "Brani dei menu",
