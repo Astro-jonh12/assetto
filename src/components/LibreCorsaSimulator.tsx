@@ -4527,6 +4527,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         visible={loadingVisible}
         // What it waits for: the menus while nothing waits to go out on the circuit (its words), else the track
         waitingFor={preferMenu ? "menus" : "track"}
+        newSession={swapCover !== null}
         track={track}
         carId={carId}
         // Ready once the circuit is, or (nothing waiting to go out on it) once the car is in: the menus then show in the

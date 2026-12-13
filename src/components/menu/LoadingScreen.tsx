@@ -152,6 +152,11 @@ export interface LoadingScreenProps {
    * reads as finished
    */
   waitingFor?: "menus" | "track";
+  /**
+   * A new session is being built behind it (a renderer swap): the load the progress store holds is the old session's,
+   * so it waits at nothing for the new one's rather than show the old figure and then fall back
+   */
+  newSession?: boolean;
   /** The camera and racing-line keys (KeyboardEvent.code) the tips name, as printed on this keyboard */
   cameraKey?: string;
   freeCameraKey?: string;
@@ -175,14 +180,16 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ visible = true, ..
   if (shownAs.visible !== visible) setShownAs({ visible, epoch: visible ? shownAs.epoch + 1 : shownAs.epoch });
   const { mounted, state } = usePresence(visible, { exit: "scene", appear: false });
   if (!mounted) return null;
-  return <LoadingScreenBody key={shownAs.epoch} {...props} exiting={state === "exit"} />;
+  return <LoadingScreenBody key={shownAs.epoch} {...props} firstShowing={shownAs.epoch === 0} exiting={state === "exit"} />;
 };
 
-const LoadingScreenBody: React.FC<Omit<LoadingScreenProps, "visible"> & { exiting: boolean }> = ({
+const LoadingScreenBody: React.FC<Omit<LoadingScreenProps, "visible"> & { exiting: boolean; firstShowing: boolean }> = ({
   track,
   carId,
   ready,
   waitingFor = "track",
+  newSession = false,
+  firstShowing,
   cameraKey,
   freeCameraKey,
   tvCameraKey,
@@ -217,9 +224,11 @@ const LoadingScreenBody: React.FC<Omit<LoadingScreenProps, "visible"> & { exitin
     },
     []
   );
-  // Up over a load that is over (a circuit switch, a renderer swap: the new session has not begun its own yet), it
-  // waits at nothing for the new one rather than show the last one's figure and then fall back
-  const [staleLoad] = useState(() => (progress.settled && !ready ? progress.loadId : null));
+  // Up over a load that is not its own, it waits at nothing for the one it is for rather than show the other's figure and
+  // then fall back: up with the game (its session is built after it, and a circuit switch or a restart remounts the
+  // game over the last circuit's load, finished or not), over a new session (a renderer swap), or over a load that is
+  // over and not ready for it
+  const [staleLoad] = useState(() => (firstShowing || newSession || (progress.settled && !ready) ? progress.loadId : null));
   const fresh = staleLoad === null || progress.loadId !== staleLoad;
   const tasks = fresh ? progress.tasks : [];
   const failed = fresh && progress.anyFailed;
