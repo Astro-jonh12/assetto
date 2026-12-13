@@ -284,6 +284,62 @@ All of them run on the two dials, so reduced motion keeps the fades and drops th
 - Colour as the sole signal.
 - Emoji, gradient washes, or coloured left-border cards.
 
+## 12. Sound
+
+The menus have an interface sound: short tones made in the browser with Web Audio (`src/lib/audio/ui-sound.ts`), with no audio files. The aim is soft, clean and slightly glassy: very short, well under the music, and every pitch on one scale (D major pentatonic), so any two cues in a row sound consonant. No arcade bleeps, whooshes or bass drops, and no sound copied or imitated from another game.
+
+### Cues
+
+| Cue | Plays when | Read from |
+|---|---|---|
+| `move` | The cursor moves to another control | Focus moved under the arrows, Tab or a pad (`html[data-input="pad"]`); quieter when it follows the mouse (`focusOnHover`) |
+| `confirm` | A button, link, option or menu item is pressed | A click (Enter, Space and pad A click too) |
+| `back` | Esc, Backspace or B steps back a level | Esc or Backspace that moved the focus or closed a list; on a pad, the screen under the cursor going away |
+| `refuse` | A press on something that cannot be used now | A click on `aria-disabled` or `aria-busy`; a press on a disabled control (a stepper at its end) |
+| `toggleOn`, `toggleOff` | A switch or check box changes | `aria-checked` on `role="switch"` or `checkbox`; a native check box's click |
+| `tab` | Another tab or category is chosen | `aria-selected` becoming true on `role="tab"` |
+| `tick` | A slider or stepper moves a notch; the pitch follows the value up the scale | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
+| `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
+| `notify` | A toast comes in | The toast's entrance animation (`lc-toast-in`) |
+| `start` | The screen's main action (Drive, Start race) | A click on `data-sound="start"` |
+| `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | Called by the control itself |
+
+State changes only sound when the player brought them about (an input in the last 1.5 s, a held pointer, or a pad): a timer or the page changing a value stays silent.
+
+### Loudness
+
+From quietest: `move`, `holdProgress`, `tick`, then the switches, `tab` and `refuse`, then `open` and `close`, then `confirm`, `back` and `notify`, then `holdDone`, then `start`. Measured peaks of Glass at full interface volume: move -22 dBFS, tick -20.6, toggle -16.7, confirm -12.1, back -12.8, start -9.7. The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
+
+Rate limits keep a held key pleasant: a move at most every 45 ms, a tick every 30 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A cue that arrives within 80 ms of a stronger one gives way to it.
+
+Cues last 60 to 170 ms to -40 dB (Carbon's are the shortest); `notify`, `open` and `start` ring a little longer, and nothing passes 400 ms.
+
+### Sets
+
+Three sets share the cue names and are chosen at run time: **Glass** (soft FM tones: a light tick to move, a rising pair to confirm, an airy sweep to open), **Carbon** (dry, short clicks like a car's switchgear, each with a faint pitched ping so it stays in key) and **Hybrid** (Carbon for the cursor, values and switches; Glass for confirming, going back, tabs and panels). Each cue is data (`GLASS` and `CARBON` in `ui-sound.ts`): tone layers (a note in semitones from D4, light FM, a few partials, an optional glide) and noise layers (a filtered band, an optional sweep), a level in dB, a room send and a little random variation. Tune them there and check them with the kit's Sound section.
+
+### The `data-sound` contract
+
+- Mount `<UiSound />` once for a page. Controls need nothing else: the installer listens on the window and the document.
+- `data-sound="<cue>"` on an element, or the closest ancestor that has one, makes its press play that cue. The main action of a screen carries `data-sound="start"`.
+- `data-sound="none"` silences the element, its children and whatever a press on it brings about in the same moment. Use it on a control that plays its own cue (an audition button, a hold-to-confirm button).
+- One gesture plays one cue: the strongest of what it brought about, in the order start, refuse, open, close, back, toggle, tab, confirm, tick, move.
+- Code calls `playUiSound(cue, { value, pan })` for what the page cannot show (hold to confirm).
+
+### Never while driving
+
+The installer takes `enabled`. The game mounts it as `<UiSound enabled={!driving} />`: while driving nothing listens, so no cue can play under the car. The HUD keeps its own cues (`hud-cues.ts`).
+
+### Cost
+
+With the sound off, nothing is attached and nothing is made. Turned on, no AudioContext exists until a gesture and the first cue; it sleeps after 8 s of silence and is closed when the sound is switched off. Voices disconnect themselves when they end. The handlers are passive; the only layout read is the focused control's place across the screen for a slight pan, cached for a second.
+
+### To do
+
+- **Settings row**: in Settings > Audio, an "Interface sound" switch and an "Interface volume" slider (and the set, if it stays a choice), reading `getUiSoundSettings()` and writing `setUiSoundSettings()`. They are saved under `bugesera.uiSound.v1` until they move into the player's settings.
+- **Game mount**: one line beside the menus in the game shell, `<UiSound enabled={!driving} />`, and `setUiSoundMaster(volume, muted)` when the audio settings change (until then the master volume is read from the saved settings at most once a second).
+- **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast is heard through its entrance animation, which reduced motion turns off; `useToasts().show` could call `playUiSound("notify")`.
+
 ## Appendix: reference notes
 
 Patterns studied for this pass, taken as ideas only (no code, no dependency). What we kept, and where it came from:
