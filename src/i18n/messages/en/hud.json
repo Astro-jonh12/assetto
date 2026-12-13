@@ -1111,6 +1111,11 @@
   "finalLapNotice": {
     "title": "Final lap"
   },
+  "lowFuelNotice": {
+    "low": "Low fuel",
+    "critical": "Fuel critical",
+    "lapsLeft": "{laps} laps left"
+  },
   "startCountdown": {
     "clock": "Race start countdown",
     "badge": "Race start",
