@@ -59,7 +59,17 @@ interface Run {
   dir: 1 | -1 | 0;
 }
 
-const padAHeld = () => connectedPads().some((p) => Boolean(p.buttons[0]?.pressed));
+/**
+ * The controllers whose A is down now (standard layouts only: a wheel's button 0 can be a paddle held for a while, and
+ * is never taken for a hold; its press arms the button like a tap)
+ */
+const padsWithA = (): number[] => {
+  const out: number[] = [];
+  connectedPads().forEach((p, i) => {
+    if (p.mapping === "standard" && p.buttons[0]?.pressed) out.push(i);
+  });
+  return out;
+};
 
 /**
  * A button that confirms when held (`holdMs`), with a fill (or a ring) that shows how far the hold has come. A tap arms
@@ -92,8 +102,8 @@ export function HoldToConfirm({
   phaseRef.current = phase;
   const runRef = useRef(run);
   runRef.current = run;
-  const latest = useRef({ onConfirm, onFeedback, holdMs });
-  latest.current = { onConfirm, onFeedback, holdMs };
+  const latest = useRef({ onConfirm, onFeedback, holdMs, disabled });
+  latest.current = { onConfirm, onFeedback, holdMs, disabled };
 
   const progressAt = useCallback((t: number, r: Run = runRef.current) => {
     const { holdMs: ms } = latest.current;
@@ -120,6 +130,8 @@ export function HoldToConfirm({
 
   const confirm = useCallback(() => {
     clearTimer();
+    // Turned off meanwhile (a choice that no longer applies): it never fires
+    if (latest.current.disabled) return;
     setRun({ from: 1, at: performance.now(), dir: 0 });
     setPhase("done");
     setSaid("");
@@ -129,6 +141,7 @@ export function HoldToConfirm({
 
   /** Back to rest from wherever it is: drains what was filled, then rests */
   const drain = useCallback(() => {
+    setSaid("");
     clearTimer();
     const now = performance.now();
     const p = progressAt(now);
@@ -201,6 +214,16 @@ export function HoldToConfirm({
     [arm, drain],
   );
 
+  // Turned off mid-hold or while armed: the press is over, the fill drains
+  useEffect(() => {
+    if (!disabled) return;
+    const ph = phaseRef.current;
+    if (ph !== "holding" && ph !== "armed") return;
+    source.current = null;
+    stopPadWatch();
+    drain();
+  }, [disabled, drain]);
+
   // Losing the window (Alt + Tab mid-hold) lets go
   useEffect(() => {
     if (phase !== "holding") return;
@@ -235,7 +258,9 @@ export function HoldToConfirm({
         data-hold={phase}
         icon={
           appearance === "ring" ? (
-            <span className="lc-ring relative inline-block size-5" style={{ "--lc-ring-w": "2px" } as React.CSSProperties}>
+            // Heavier than a progress ring: it sits on the button's own colour (dark ink on a filled button), so a
+            // thin line or a faint track would be lost there
+            <span className="lc-ring relative inline-block size-5" style={{ "--lc-ring-w": "3px", "--lc-ring-track": "0.32" } as React.CSSProperties}>
               <span aria-hidden className="lc-ring-track" />
               <RingArcs plan={plan} />
             </span>
@@ -250,6 +275,9 @@ export function HoldToConfirm({
           begin("pointer");
         }}
         onPointerUp={() => end("pointer")}
+        // The cursor moved on (an arrow, Tab) while Enter, Space or A was down: its key-up goes elsewhere, so the
+        // hold ends here and drains
+        onBlur={() => source.current && end(source.current, true)}
         onPointerCancel={() => end("pointer", true)}
         onLostPointerCapture={() => end("pointer", true)}
         onContextMenu={(e) => {
@@ -270,10 +298,13 @@ export function HoldToConfirm({
         onClick={(e) => {
           // A pointer's or a key's press is already handled; a bare click is a pad's A (held: a hold) or assistive tech
           if (e.detail > 0 || source.current) return;
-          if (padAHeld()) {
+          const holders = padsWithA();
+          if (holders.length) {
             begin("pad");
+            // Held while those controllers keep A down; another one pressing A later does not extend it
             const watch = () => {
-              if (padAHeld()) raf.current = requestAnimationFrame(watch);
+              const still = padsWithA();
+              if (holders.some((i) => still.includes(i))) raf.current = requestAnimationFrame(watch);
               else end("pad");
             };
             raf.current = requestAnimationFrame(watch);

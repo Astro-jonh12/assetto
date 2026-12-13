@@ -2092,7 +2092,7 @@ html[data-bmc-code] #bmc-iframe {
 
   .lc-ring-track {
     border-color: currentColor;
-    opacity: 0.2;
+    opacity: var(--lc-ring-track, 0.2);
   }
 
   .lc-ring-half {
