@@ -166,6 +166,7 @@ import { BrowserAdviceNotice } from "@/components/menu/BrowserAdviceNotice";
 import { markAdviceSaid } from "@/lib/render/browser-advice";
 import { noteLoadMilestone, noteShell, noteSimulatorMounted } from "@/lib/render/load-profiler";
 import { NowPlayingToast } from "@/components/hud/NowPlayingToast";
+import { useQualityNotice } from "@/components/hud/QualityNotice";
 import {
   browserStore,
   clearWebGPUFailure,
@@ -3483,6 +3484,12 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
               (Boolean(telemetry.race?.results) && !resultsClosed && podiumUi.stage !== "waiting"))
           ? "results"
           : null;
+  // The automatic quality's notes; the low frame rate one offers the 30 fps cap once the drive is paused
+  useQualityNotice(qualityNotice, {
+    fpsCap: settings.graphics.fpsCap,
+    onCapTo30: () => handleChangeSettings((s) => ({ ...s, graphics: { ...s.graphics, fpsCap: 30 } })),
+    driving: !menusUp,
+  });
   const raceHistory = useRaceHistory(telemetry.race, telemetry.runId, {
     trackId,
     carId,
@@ -4109,7 +4116,6 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           track={track}
           weather={weatherHud}
           boostLatch={boostLatch}
-          qualityNotice={qualityNotice}
           showLaunchHint={launchHint}
           launchHintText={launchHintText}
           hudToggleButton={settings.padButtons.hud === null ? undefined : padButtonLabel(settings.padButtons.hud)}

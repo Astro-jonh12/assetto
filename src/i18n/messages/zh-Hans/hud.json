@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "已自动调降画质",
-    "floor": "低 FPS · 可至「设置」启用 30 fps 上限"
+    "floor": "低 FPS · 可至「设置」启用 30 fps 上限",
+    "capTo30": "限制为 30 fps"
   },
   "f12026ChannelsPanel": {
     "region": "悬吊与空力遥测",

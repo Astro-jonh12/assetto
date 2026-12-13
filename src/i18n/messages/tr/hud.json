@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "Grafikler düşürüldü",
-    "floor": "Düşük FPS · Ayarlar’da 30 fps sınırı mevcut"
+    "floor": "Düşük FPS · Ayarlar’da 30 fps sınırı mevcut",
+    "capTo30": "30 fps ile sınırla"
   },
   "f12026ChannelsPanel": {
     "region": "Süspansiyon ve aero telemetrisi",

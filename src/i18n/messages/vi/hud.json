@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "Đã tự động hạ đồ họa",
-    "floor": "FPS thấp · Có thể giới hạn 30 fps trong Cài đặt"
+    "floor": "FPS thấp · Có thể giới hạn 30 fps trong Cài đặt",
+    "capTo30": "Giới hạn 30 fps"
   },
   "f12026ChannelsPanel": {
     "region": "Dữ liệu đo từ xa hệ thống treo và khí động",

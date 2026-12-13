@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "그래픽 품질이 자동 하향되었습니다",
-    "floor": "낮은 FPS · 설정에서 30 fps 제한 사용 가능"
+    "floor": "낮은 FPS · 설정에서 30 fps 제한 사용 가능",
+    "capTo30": "30 fps로 제한"
   },
   "f12026ChannelsPanel": {
     "region": "서스펜션 및 에어로 텔레메트리",

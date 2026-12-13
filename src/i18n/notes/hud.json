@@ -410,6 +410,7 @@
   "perfReportCard.copyLoad": "Button: copy a second report, on loading: how long it took from opening the page (or picking a circuit) to driving, and what made the game freeze on the way. Sent to the developer.",
   "qualityNotice.lowered": "Short note while driving: the game lowered the graphics quality to keep the frame rate up.",
   "qualityNotice.floor": "Short note while driving: the frame rate is low even at the lowest quality; a 30 frames-per-second cap is in Settings. FPS = frames per second.",
+  "qualityNotice.capTo30": "Button on the low frame rate note (shown in the pause menu, never while driving): sets the frame rate cap to 30 frames per second, as Settings > Display > Frame rate does. Keep it short, a verb. FPS = frames per second.",
   "f12026ChannelsPanel.region": "Screen-reader name of the suspension and aero telemetry panel (live car data for engineers).",
   "f12026ChannelsPanel.title": "Short heading at the top of the suspension and aero telemetry panel.",
   "f12026ChannelsPanel.suspensionGrip": "Sub-panel label above the four-wheel suspension travel, slip ratio and grip bars.",

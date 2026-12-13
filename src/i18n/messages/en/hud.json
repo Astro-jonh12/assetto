@@ -797,7 +797,8 @@
   },
   "qualityNotice": {
     "lowered": "Graphics scaled down",
-    "floor": "Low FPS · 30 fps cap available in Settings"
+    "floor": "Low FPS · 30 fps cap available in Settings",
+    "capTo30": "Cap to 30 fps"
   },
   "f12026ChannelsPanel": {
     "region": "Suspension and aero telemetry",

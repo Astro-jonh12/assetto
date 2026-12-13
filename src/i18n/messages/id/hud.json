@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "Grafis diturunkan",
-    "floor": "FPS rendah · batas 30 fps tersedia di Pengaturan"
+    "floor": "FPS rendah · batas 30 fps tersedia di Pengaturan",
+    "capTo30": "Batasi ke 30 fps"
   },
   "f12026ChannelsPanel": {
     "region": "Telemetri suspensi dan aero",
