@@ -33,7 +33,7 @@ import { onLayerChange } from "../layers";
  *   open      a dialog opened (the kit's layer stack, layers.ts)
  *   close     a dialog closed other than by a button inside it (Esc, B, the scrim)
  *   back      Esc or Backspace that moved the focus or closed a list; on a pad, the screen under the cursor going away
- *   notify    a toast came in (its entrance animation)
+ *   notify    a toast came in (a stack's message by queueUiSound, from its announcer; a lone toast by its entrance animation)
  *   start     a click on anything marked data-sound="start"
  *
  * `data-sound="<event>"` on an element (or the closest ancestor that has one) makes its press play that event instead,
@@ -115,6 +115,18 @@ interface Candidate {
 
 const refused = (el: Element): boolean =>
   el.getAttribute("aria-disabled") === "true" || el.getAttribute("aria-busy") === "true" || (el as HTMLButtonElement).disabled === true;
+
+/** The live installation's queue, while one listens */
+let enqueue: ((event: UiSoundEvent) => void) | null = null;
+
+/**
+ * A cue the page cannot show the listener (a message coming into a notification stack): gathered with whatever the
+ * gesture that brought it about plays, as the listener's own are (a notify follows the press's cue), and nothing at all
+ * while nothing listens: the sound off, no installer, or driving.
+ */
+export function queueUiSound(event: UiSoundEvent): void {
+  enqueue?.(event);
+}
 
 /** Installs the listeners; returns their removal */
 function install(): () => void {
@@ -385,8 +397,10 @@ function install(): () => void {
   doc.addEventListener("focusin", onFocusIn, capture);
   doc.addEventListener("input", onInput, capture);
   doc.addEventListener("animationstart", onAnimation, capture);
+  enqueue = (event) => queue({ event, el: null, prio: PRIORITY[event] });
 
   return () => {
+    enqueue = null;
     window.removeEventListener("keydown", onKeyDown, capture);
     window.removeEventListener("pointerdown", onPointerDown, capture);
     window.removeEventListener("pointerup", onPointerUp, capture);

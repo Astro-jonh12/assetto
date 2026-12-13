@@ -390,7 +390,7 @@ Three of its four sets are short files rendered with [Earshot](https://github.co
 | `tab` | Another tab or category is chosen | `aria-selected` becoming true on `role="tab"` |
 | `tick` | A slider or stepper moves a notch; its pitch climbs with the value | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
 | `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
-| `notify` | A toast comes in | The toast's entrance animation (`lc-toast-in`) |
+| `notify` | A toast comes in | A message showing for the first time in a notification stack (the centre's two places, a `NotificationSlot`, a `ToastRegion`): its `NotificationAnnouncer` calls `queueUiSound("notify")`, once per message and never while the centre is quiet. A toast on its own (outside a stack): its entrance animation (`lc-toast-in`) |
 | `start` | The screen's main action: Drive on the title, Start race | A click on `data-sound="start"` (`<HeroAction sound="start">` for Drive; the race panels' Start race buttons). Resume in the pause menu is a plain `confirm` |
 | `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | Called by the control itself |
 
@@ -447,7 +447,7 @@ Before the card existed, the kit kept its choice under `bugesera.uiSound.v1` (de
 - `data-sound="<cue>"` on an element, or the closest ancestor that has one, makes its press play that cue. A screen's main action carries `data-sound="start"`.
 - `data-sound="none"` silences the element, its children and whatever a press on it brings about in the same moment. Use it on a control that plays its own cue (an audition button, a hold-to-confirm button).
 - One gesture plays one cue: the strongest of what it brought about, in the order start, refuse, open, close, back, toggle, tab, confirm, tick, move.
-- Code calls `playUiSound(cue, { value, pan })` for what the page cannot show (hold to confirm).
+- Code calls `playUiSound(cue, { value, pan })` for what the page cannot show (hold to confirm). `queueUiSound(cue)` (from `useUiSound.ts`) does the same through the listener: it sounds only while the listener listens (never while driving) and after the cue of the press that brought it about.
 
 ### Never while driving
 
@@ -465,7 +465,7 @@ The service worker (`public/sw.js`) caches `.ogg`, `.mp3` and `.json` under `/au
 
 ### To do
 
-- **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast is heard through its entrance animation, which reduced motion turns off; `useToasts().show` could call `playUiSound("notify")`.
+- **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast on its own is heard through its entrance animation, which reduced motion turns off (a stack's messages are not). A message is heard as it shows even under a loading screen (`covered`) or in a hidden tab. `HoldToConfirm` does not call `holdProgress` and `holdDone` yet.
 
 ## 13. Don't
 

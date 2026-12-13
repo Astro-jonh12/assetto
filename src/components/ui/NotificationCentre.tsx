@@ -38,6 +38,7 @@ import { ProgressBar } from "./Progress";
 import { KeysFromString } from "./prompts/KeyCap";
 import { PadGlyph } from "./prompts/PadGlyph";
 import { InputHint, NOTIFICATION_ICON, NOTIFICATION_TONE, PromptPill } from "./PromptPill";
+import { queueUiSound } from "./sound/useUiSound";
 import { cx, TONE_HAIRLINE, TONE_TEXT, uiZoomOf, Z, type ZTier } from "./styles";
 
 /** The store's state, re-rendering when it changes (the server and the first render see an empty store) */
@@ -764,15 +765,20 @@ const plain = (node: React.ReactNode): string => (typeof node === "string" ? nod
  * Says each message once as it shows, and again only when its words change (never for a countdown, a progress tick or
  * a repeat): politely, or at once for an urgent one. The drawn messages are not live regions, so their buttons are
  * never read out with them. Always in the page, even empty, so the first message is read too.
+ *
+ * A message showing for the first time also plays the interface sound's `notify` (once however many show together;
+ * nothing while the sound is off or driving), unless `quiet`: one that shows while quiet stays silent after it too.
  */
-export function NotificationAnnouncer({ items }: { items: readonly NotificationItem[] }) {
+export function NotificationAnnouncer({ items, quiet = false }: { items: readonly NotificationItem[]; quiet?: boolean }) {
   const said = useRef(new Map<string, number>());
   const [text, setText] = useState({ polite: "", assertive: "", n: 0 });
   useEffect(() => {
     let polite = "";
     let assertive = "";
+    let fresh = false;
     for (const it of items) {
       if (it.status !== "shown" || said.current.get(it.id) === it.said) continue;
+      if (!said.current.has(it.id)) fresh = true;
       said.current.set(it.id, it.said);
       const words = it.announce ?? [plain(it.title), plain(it.detail)].filter(Boolean).join(". ");
       if (!words) continue;
@@ -780,6 +786,7 @@ export function NotificationAnnouncer({ items }: { items: readonly NotificationI
       else polite = polite ? `${polite} ${words}` : words;
     }
     for (const id of [...said.current.keys()]) if (!items.some((i) => i.id === id)) said.current.delete(id);
+    if (fresh && !quiet) queueUiSound("notify");
     if (!polite && !assertive) return;
     // The same words twice in a row are read again: a no-break space tells them apart
     setText((t) => ({
@@ -787,7 +794,7 @@ export function NotificationAnnouncer({ items }: { items: readonly NotificationI
       assertive: assertive ? assertive + (t.n % 2 ? " " : "") : t.assertive,
       n: t.n + 1,
     }));
-  }, [items]);
+  }, [items, quiet]);
   return (
     <>
       <LiveRegion visuallyHidden politeness="polite">
@@ -928,7 +935,7 @@ export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", 
   const own = useMemo(() => snap.items.filter((i) => i.place === slot), [snap, slot]);
   return (
     <div className={cx("pointer-events-none relative flex w-full justify-center", className)}>
-      <NotificationAnnouncer items={own} />
+      <NotificationAnnouncer items={own} quiet={snap.quiet} />
       <NotificationStack
         items={items}
         edge={edge}
@@ -1060,7 +1067,7 @@ export function NotificationCentre({
 
   return (
     <>
-      {owner ? <NotificationAnnouncer items={own} /> : null}
+      {owner ? <NotificationAnnouncer items={own} quiet={quiet || snap.quiet} /> : null}
       {mounted && root
         ? createPortal(
             <StackRegistry.Provider value={registry}>
