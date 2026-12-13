@@ -612,8 +612,11 @@ export function applyUiSoundSettings(patch: Partial<UiSoundSettings>): UiSoundSe
   if (!next.enabled) shutdown();
   else {
     applyLevel();
-    // Another set: its files now (only the chosen set's are ever fetched)
-    if (ctx && next.set !== prev.set && UI_SOUND_SETS[next.set].kind === "samples") bankFor(ctx, next.set);
+    // Another set: its files now (only the chosen set's are ever fetched); Synth has none, so the last set's takes go
+    if (next.set !== prev.set) {
+      if (UI_SOUND_SETS[next.set].kind !== "samples") bank = null;
+      else if (ctx) bankFor(ctx, next.set);
+    }
   }
   for (const fn of settingsListeners) {
     try {
