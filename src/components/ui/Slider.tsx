@@ -69,8 +69,11 @@ export function Slider({
   const big = bigStep ?? Math.max(step, Math.round(span / 10 / step) * step);
   const decimals = Math.max(decimalsOf(step), decimalsOf(min));
   const text = format ? format(value) : `${value.toFixed(decimals)}${unit}`;
-  const steps = Math.round(span / step);
-  const ticks = steps >= 2 && steps <= MAX_TICKS ? Array.from({ length: steps - 1 }, (_, i) => min + (i + 1) * step) : [];
+  // The stops the slider can really land on between its ends (0 to 1 by 0.3: 0.3, 0.6 and 0.9), a tick on each while
+  // there are few; the epsilon keeps a stop that float error puts a hair short of a whole step
+  const steps = Math.floor(span / step + 1e-9);
+  const stops = Array.from({ length: steps }, (_, i) => Number((min + (i + 1) * step).toFixed(decimals))).filter((v) => v < max - step * 1e-9);
+  const ticks = stops.length >= 1 && steps <= MAX_TICKS ? stops : [];
   const fraction = (Math.min(max, Math.max(min, value)) - min) / span;
 
   const commit = (next: number) => {

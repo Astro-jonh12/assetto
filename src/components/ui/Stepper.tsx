@@ -38,11 +38,14 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
   const timer = useRef<number | null>(null);
   const latest = useRef(value);
   latest.current = value;
+  // Read by the hold's timer, which outlives the render it started in
+  const disabledNow = useRef(disabled);
+  disabledNow.current = disabled;
   const text = format ? format(value) : String(value);
   const width = Math.max((format ? format(min) : String(min)).length, (format ? format(max) : String(max)).length);
 
   const set = (next: number) => {
-    if (disabled) return;
+    if (disabledNow.current) return;
     const clamped = Math.min(max, Math.max(min, next));
     if (clamped !== latest.current) {
       latest.current = clamped;
@@ -54,6 +57,10 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
     timer.current = null;
   };
   useEffect(() => stopHold, []);
+  // Turned off mid-hold (a setting that locks it): the hold ends there, and turning it back on does not resume it
+  useEffect(() => {
+    if (disabled) stopHold();
+  }, [disabled]);
 
   const startHold = (sign: 1 | -1) => (e: React.PointerEvent<HTMLButtonElement>) => {
     // Keep the focus on the range input, where the keys and the row ring live
@@ -62,6 +69,10 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
     set(latest.current + sign * step);
     const repeat = (delay: number) => {
       timer.current = window.setTimeout(() => {
+        if (disabledNow.current) {
+          timer.current = null;
+          return;
+        }
         set(latest.current + sign * step);
         // At the limit the button turns disabled, and some browsers then send it no pointerup: the hold ends here, or
         // it would keep pushing a later key step straight back to the limit
@@ -117,7 +128,7 @@ export function Stepper({ value, onChange, min, max, step = 1, format, forceCurs
         }
       }}
       className={cx(
-        "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-lc-track bg-lc-void p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove pointer-coarse:h-12 [--lc-cut:11px]",
+        "relative inline-flex h-10 shrink-0 items-center gap-1 rounded-lc-track bg-lc-void p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove pointer-coarse:h-12",
         // On its own the control rings itself; in a row the row does
         row ? undefined : "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lc-volt",
         row ? undefined : "data-cursor:outline-2 data-cursor:outline-offset-2 data-cursor:outline-lc-volt",
