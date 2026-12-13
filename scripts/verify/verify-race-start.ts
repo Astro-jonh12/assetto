@@ -188,6 +188,13 @@ console.log('\n== Jump starts');
     const placed = trace(Array.from({ length: n }, (_, i) => 5200 + (i >= 2 ? moveM : 0)));
     check(`the car placed ${name} two frames into the hold, then still: no jump start`, !placed.j.jumped && placed.out.length === 0, `${placed.j.penaltyS} s ${placed.out.join(',')}`);
   }
+  // Issue #550 (career: a jump start called at once, the car standing at 0 km/h, before the lights). A race in the
+  // worker with a qualifying result: the page's stand-in car is put on the slot the setup's grid choice names (the
+  // back row by default, worker-ai-field.ts `startRace`), the worker's car on the slot the qualifying gave it
+  // (ai-opponents.ts `assignGrid`), which reaches the page a frame or two into the hold. Qualified third of eight on
+  // a grid 8 m a row: 40 m "up the road" without turning a wheel
+  const career = trace(Array.from({ length: n }, (_, i) => 5200 + (i >= 2 ? 5 * 8 : 0)));
+  check("issue #550: qualified 3rd, shown on the back row for two frames, standing at 0 km/h: no jump start", !career.j.jumped && career.j.penaltyS === 0 && career.out.length === 0, `${career.j.penaltyS} s ${career.out.join(",")}`);
   const placedThenGone = trace(Array.from({ length: n }, (_, i) => 5200 + (i >= 2 ? 8 : 0) + (i > 300 ? Math.min(3, (i - 300) * 0.02) : 0)), (i) => (i > 300 && i < 450 ? 1.2 : 0));
   check('... and a jump start driven from the new spot is still called (+10 s for 3 m)', placedThenGone.j.jumped && placedThenGone.j.big);
   // The same placement as the hold releases (the worker's car taking over at lights out) is after the hold: nothing
