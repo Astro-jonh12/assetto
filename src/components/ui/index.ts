@@ -75,3 +75,7 @@ export {
   type ShapeDirection,
 } from "./shape";
 // ---- end of kit polish ----
+// ---- Interface sound (docs/DESIGN.md §12) ----
+export { UiSound, type UiSoundProps } from "./sound/UiSound";
+export { useUiSound, useUiSoundSettings, uiSoundListening } from "./sound/useUiSound";
+// ---- end of interface sound ----

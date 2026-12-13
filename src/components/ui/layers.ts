@@ -24,10 +24,33 @@ const surfaces = new WeakMap<object, Element>();
 export function pushLayer(token: object, surface?: Element | null): () => void {
   stack.push(token);
   if (surface) surfaces.set(token, surface);
+  tellLayers("open", surface ?? null);
   return () => {
     const i = stack.lastIndexOf(token);
-    if (i >= 0) stack.splice(i, 1);
+    if (i >= 0) {
+      stack.splice(i, 1);
+      tellLayers("close", surfaces.get(token) ?? null);
+    }
   };
+}
+
+/** Told when a layer opens or closes, with its surface (the interface sound, sound/useUiSound.ts) */
+export type LayerListener = (change: "open" | "close", surface: Element | null) => void;
+const layerListeners = new Set<LayerListener>();
+export function onLayerChange(fn: LayerListener): () => void {
+  layerListeners.add(fn);
+  return () => {
+    layerListeners.delete(fn);
+  };
+}
+function tellLayers(change: "open" | "close", surface: Element | null): void {
+  for (const fn of layerListeners) {
+    try {
+      fn(change, surface);
+    } catch {
+      // A listener's failure never stops a layer
+    }
+  }
 }
 
 /** The surface of the newest open layer, if any: what a layer opened with nothing focused was opened over */
