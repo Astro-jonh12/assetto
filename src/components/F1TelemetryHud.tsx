@@ -50,6 +50,7 @@ import { Button } from "./ui/Button";
 import { Icon } from "./ui/icons/Icon";
 import { KeyCap, PadGlyph } from "./ui/prompts";
 import { HudModeContext, type HudMode } from "./hud/hud-mode";
+import { drivingHudOff } from "@/lib/show/results-backdrop";
 import { type AeroNotice, aeroNotice, aeroReadout, carHasDrs, latestAeroEvent } from "./hud/aero-label";
 import { LibreCorsaLogo } from "./ui/LibreCorsaLogo";
 import { InputTrace } from "./hud/InputTrace";
@@ -253,6 +254,11 @@ interface F1TelemetryHudProps extends MultiplayerPanelProps {
   onToggleTvCamera?: () => void;
   /** Off the track: the crimson edge glow that breathes behind the HUD, which the renderer draws into the frame */
   onOffTrackGlow?: (on: boolean) => void;
+  /**
+   * The race results are up over the drive (also under the pause menu opened over them): the session fades the
+   * drive's sound and films the car from outside behind them (show/results-backdrop.ts)
+   */
+  onResultsShown?: (on: boolean) => void;
   onChangeTireCompound: (compound: TireCompound) => void;
   /** The MFD Pit page's choices: next tyres, repairs, the box call (pit/pit-stop.ts) */
   onChangePitStrategy?: (patch: Partial<PitStrategyState>) => void;
@@ -583,10 +589,13 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
   const hudModeRef = useRef(hudMode);
   hudModeRef.current = hudMode;
   // The HUD pad button (R3 by default) clears every panel off the screen; start lights and alerts stay
-  const [hudHidden, setHudHidden] = useState(false);
+  const [hudOff, setHudOff] = useState(false);
+  // ... and the race results clear them too, as the podium does: the results are read over the car's cool-down lap, not
+  // over a speedometer (the results card itself is not one of these panels)
+  const hudHidden = drivingHudOff(hudOff, hudMode);
   // The editor opens on the HUD with every panel up, from the layout as saved
   useEffect(() => {
-    if (editMode) setHudHidden(false);
+    if (editMode) setHudOff(false);
     else {
       setDraftParts(null);
       setDraftTouchParts(null);
@@ -595,7 +604,8 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
   const [hiddenNote, setHiddenNote] = useState(false);
   useEffect(() => {
     const toggle = () => {
-      if (hudModeRef.current !== "hidden") setHudHidden((h) => !h);
+      // (not under the results either: the panels are off there whatever the switch says)
+      if (hudModeRef.current === "live") setHudOff((h) => !h);
     };
     window.addEventListener(HUD_TOGGLE_EVENT.hud, toggle);
     return () => window.removeEventListener(HUD_TOGGLE_EVENT.hud, toggle);
@@ -611,11 +621,11 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
     return () => window.removeEventListener(HUD_TOGGLE_EVENT.gtSimList, flip);
   }, [listKeyLive, onChangeSettings]);
   useEffect(() => {
-    setHiddenNote(hudHidden);
-    if (!hudHidden) return;
+    setHiddenNote(hudOff);
+    if (!hudOff) return;
     const id = window.setTimeout(() => setHiddenNote(false), 2500);
     return () => window.clearTimeout(id);
-  }, [hudHidden]);
+  }, [hudOff]);
 
 
   const lightsPhase = race?.phase === "lights";
@@ -824,6 +834,13 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
     onOffTrackGlow?.(offTrackGlow);
     return () => onOffTrackGlow?.(false);
   }, [offTrackGlow, onOffTrackGlow]);
+  // The results are up, or wait under the pause menu: what is behind them changes with them (the session's part)
+  const resultsShown = showResults && Boolean(race) && !props.watch && !props.replay;
+  const { onResultsShown } = props;
+  useEffect(() => {
+    onResultsShown?.(resultsShown);
+    return () => onResultsShown?.(false);
+  }, [resultsShown, onResultsShown]);
   const aeroSkinTone: SkinTone =
     aeroNoticeNow?.tone === "good"
       ? "gain"

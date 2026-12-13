@@ -1440,6 +1440,8 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   }, [settings.realism, getTrackEnv]);
 
   const handleOffTrackGlow = useCallback((on: boolean) => session?.setOffTrackGlow(on), [session]);
+  /** The race results are up: the session quiets the drive and films the car from outside behind them */
+  const handleResultsShown = useCallback((on: boolean) => sessionRef.current?.setResultsShown(on), []);
 
   /** null returns to the car's own FOV */
   const handleCockpitFovChange = useCallback((fovDeg: number | null) => {
@@ -4121,6 +4123,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           }
           onCycleCamera={cycleCamera}
           onOffTrackGlow={handleOffTrackGlow}
+          onResultsShown={handleResultsShown}
           inviteRoom={inviteRoom}
           cockpitFovDeg={cockpitFovInUse}
           cockpitFovDefaultDeg={carCockpitFov}

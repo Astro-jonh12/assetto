@@ -145,6 +145,8 @@ import { graphicsLadderRestarts, serialized } from "@/lib/render/graphics-change
 import { CURSOR_KEEP_SELECTOR, cursorHidesNow, cursorRestartsOnResume } from "@/lib/input/cursor-hide";
 import { PreRaceShowDirector, type ShowGridRow } from "@/lib/render/pre-race-show";
 import { placeStartOrbit } from "@/lib/render/start-orbit";
+import { placeResultsOrbit } from "@/lib/render/results-orbit";
+import { resultsBackdropOn, resultsMixGain, resultsOrbitOn, stepResultsMix } from "@/lib/show/results-backdrop";
 import { StartCameraPlan, type StartCameraShot } from "@/lib/show/start-camera";
 import { NameplateBadgeCache, OverheadNameplateProjector, type OverheadNameplatesSink } from "@/lib/render/overhead-nameplates";
 import { uiFrame } from "@/lib/display/ui-frame";
@@ -1155,6 +1157,11 @@ export class DriveSession {
   readonly applySettings: (settings: PlayerSettings, opts?: { holdQuality?: boolean }) => void;
   /** Puts the tyre compound on the car and its model */
   readonly setTireCompound: (compound: TireCompound) => void;
+  /**
+   * The race results are on screen (the HUD says so): behind them the drive's sound fades out and the camera orbits the
+   * player's car in place of the driver's view, both handed back when they close (show/results-backdrop.ts)
+   */
+  readonly setResultsShown: (on: boolean) => void;
   /** The player's own tyre pick: kept through restarts until other conditions are picked (`fitRecommendedTyre`) */
   readonly pickTireCompound: (compound: TireCompound) => void;
   /**
@@ -5832,6 +5839,16 @@ export class DriveSession {
     const startCamera = new StartCameraPlan();
     let startShot: StartCameraShot = { active: false, progress: 0, elapsedS: 0 };
     let startShotWas = false;
+    // Behind the race results (show/results-backdrop.ts): the HUD's word that they are up, the drive's level under
+    // them (1 as the player set it, 0 silent), and the orbit's clock
+    let resultsShown = false;
+    let resultsMix = 1;
+    let resultsMixWas = 1;
+    let resultsOrbitS = 0;
+    let resultsOrbitWas = false;
+    this.setResultsShown = (on) => {
+      resultsShown = on;
+    };
     const showWheelAt = new THREE.Vector3();
     /**
      * The drawn car's front wheel for the show's tyre shot: the model's own wheel node, looked up once per car, or
@@ -9391,8 +9408,11 @@ export class DriveSession {
       // The menus film the car from outside, whatever the player's camera is
       const inVr = renderer.xr.isPresenting;
       // In a headset always the driver's seat: a camera that moves the head for the player makes them sick
+      // The race results are up over the drive: its sound fades, and outside a headset the car is filmed from outside
+      const resultsBackdrop = resultsBackdropOn({ shown: resultsShown, driving: !inMenu, replaying, watching });
+      const resultsOrbit = resultsOrbitOn(resultsBackdrop, inVr) && !podium.playing;
       const mode: CameraMode =
-        inVr ? "cockpit" : inMenu || podium.playing || preRaceShow.playing || startShot.active ? "chase" : (clipRun?.cameraMode ?? cameraOverride ?? settings.camera ?? DEFAULT_DRIVING_CAMERA);
+        inVr ? "cockpit" : inMenu || podium.playing || preRaceShow.playing || startShot.active || resultsOrbit ? "chase" : (clipRun?.cameraMode ?? cameraOverride ?? settings.camera ?? DEFAULT_DRIVING_CAMERA);
       const view = CAMERA_MODES[mode];
       const lc26Cams = carRig.getCameraAnchors();
       const carFovDeg = lc26Cams ? lc26Cams.cockpit.fovDeg : FALLBACK_COCKPIT_FOV_DEG;
@@ -9815,7 +9835,18 @@ export class DriveSession {
         // Handed back: the drive's camera starts over where the player sits, as after the show
         if (startShotWas && !startFilmed) cameraRig.reset();
         startShotWas = startFilmed;
-        const showCamera = placeShowCamera() || startFilmed || podium.placeCamera(camera, podiumView) || placeShowroom();
+        // Behind the results: a slow orbit of the player's car, on the orbit's own clock (it stands still under a pause)
+        resultsOrbitS = resultsOrbit ? resultsOrbitS + drawDtS : 0;
+        let resultsFilmed = false;
+        const showCamera =
+          placeShowCamera() ||
+          startFilmed ||
+          podium.placeCamera(camera, podiumView) ||
+          (resultsFilmed = placeResultsOrbit(camera, resultsOrbit, resultsOrbitS, carRig.root, reducedMotion?.matches ?? false)) ||
+          placeShowroom();
+        // Handed back (the results closed, a restart, a replay): the player's camera starts over where they sit
+        if (resultsOrbitWas && !resultsFilmed) cameraRig.reset();
+        resultsOrbitWas = resultsFilmed;
         // The camera effects at speed: the views on the car (and the chase cameras if asked), never in a headset, on three
         // screens or in the shows; all zero leaves every view and the post chain as they were
         const feelSettings = settingsNow.cameraFeel;
@@ -9959,6 +9990,11 @@ export class DriveSession {
       });
       audio?.setCameraMode(mode);
       audio?.setPaused(!(driving || replayAud.focusEngine));
+      // Behind the race results the whole drive (the engine, the other cars, the spotter) fades to silence on the
+      // player's volume, after the mix a replay clip records; back up when they drive on, restart or open the replay
+      resultsMix = stepResultsMix(resultsMix, resultsBackdrop, dtSeconds);
+      if (resultsMix < 1 || resultsMixWas < 1) audio?.setVolume(settingsNow.audio.volume * resultsMixGain(resultsMix));
+      resultsMixWas = resultsMix;
       if (replayAud.focusEngine) {
         audio?.update(rp.focusedCarId === "player" ? replayPlayerTelemetry : replayFocusTelemetry, dtSeconds);
       }
