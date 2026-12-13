@@ -211,7 +211,7 @@ export function PolishSection() {
 
       <Group
         title="Timing tower"
-        caption="Leaderboard lines as a timing screen draws them: the podium's metal at the leading edge, the places moved in gain and loss colours, the player's line in volt, the fastest time in purple. A new place rolls in. The list comes in one line after another, capped so a long list is no slower."
+        caption="Leaderboard lines as a timing screen draws them: the podium's metal at the leading edge, the places moved in gain and loss colours, the player's line in volt and tagged You, the fastest time in purple behind a stopwatch, so no colour stands alone. A new place rolls in. The list comes in one line after another, capped so a long list is no slower."
       >
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Card
