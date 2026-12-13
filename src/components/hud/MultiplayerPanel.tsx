@@ -39,7 +39,7 @@ import { MP_PIT_STOPS, MP_RACING_LINE_RULES, WATCH_DELAYS_S, type MpRacingLineRu
 import { RULE_PRESET_HINTS, RULE_PRESET_LABELS, TRACK_LIMITS_CHOICE_LABELS, type TrackLimitsChoice } from "@/lib/sim/race-rules";
 import { safetyGrade } from "@/lib/net/safety-rating";
 import { RACE_START_MODE_HINTS, RACE_START_MODE_LABELS, RACE_START_MODES, type RaceStartMode } from "@/lib/sim/race-start";
-import { CARS, carClass, carClassesInUse } from "@/lib/cars/car-registry";
+import { carClass, carClassesInUse } from "@/lib/cars/car-registry";
 import { getTrackInfo, TRACKS } from "@/lib/track-registry";
 import { roomTrackStatus } from "@/lib/mods/room-content";
 import { Button, Card, ConfirmDialog, Disclosure, Modal, Segmented, Select, SettingRow, Slider, Stepper, TextField, Toggle, Well } from "@/components/ui";
@@ -68,6 +68,7 @@ import { RacesCard, type RacesCardProps } from "./RacesCard";
 import { loadStreamerMode, maskRoomCode, maskRoomCodesInText, saveStreamerMode, subscribeStreamerMode } from "@/lib/net/invite-room";
 import { broadcastLink } from "@/lib/net/broadcast-feed";
 import { markMpNameAsked, mpNameDraft, shouldAskMpName } from "@/lib/settings/mp-name-prompt";
+import { canChangeRoomCar, roomCarChoices } from "@/lib/cars/room-car-choices";
 
 export interface MultiplayerPanelProps {
   p2pStatus?: P2PConnectionStatus;
@@ -93,6 +94,8 @@ export interface MultiplayerPanelProps {
   displayPanel?: { onRenameDriver?: (name: string) => Promise<string | null> };
   currentTrackId?: string;
   currentVehicle?: string;
+  /** The car this player is in (both menus pass it along): the one shown as chosen under the lobby's "Change car" */
+  carId?: string;
   vehicleLabel?: (id: string) => string;
   /** Vehicle ids allowed by a car-class rule (every model of the class: what a driver may race in) */
   vehiclesForClass?: (rule: CarClassRule) => string[];
@@ -828,6 +831,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   profile,
   currentTrackId,
   currentVehicle,
+  carId,
   vehicleLabel,
   vehiclesForClass,
   carsForClass,
@@ -858,6 +862,8 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   // (mp-name-prompt.ts). `then`: what the player was doing, done once they answer
   const renameDriver = onRenameDriver ?? displayPanel?.onRenameDriver;
   const [nameAsk, setNameAsk] = useState<{ then: () => void } | null>(null);
+  /** The lobby's "Change car" list is open */
+  const [carPickOpen, setCarPickOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSaving, setNameSaving] = useState(false);
@@ -1181,9 +1187,16 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
     // A mod circuit this copy hasn't got, or has in another version: no switching to it
     const roomTrack = roomTrackStatus(settings.trackId, settings.trackMod);
     const vehicleBlocked = outOfClass(currentVehicle);
-    const switchCars = settings.vehicle
-      ? CARS.filter((c) => c.physics === settings.vehicle).map((c) => ({ id: c.id, title: c.title }))
-      : (carsForClass?.(settings.carClass) ?? []);
+    const switchCars = roomCarChoices(settings, carsForClass);
+    // "Change car" beside the player's own car: the cars the room allows, switched to as the wrong-class warning does
+    const canChangeCar = canChangeRoomCar({
+      choices: switchCars.length,
+      canSwitch: Boolean(onSwitchCar),
+      spectator: state.players.find((p) => p.peerId === localPeerId)?.spectator === true,
+      sessionRunning: raceRunning || qualifyingActive,
+      starting: state.startingInMs !== undefined,
+      drivingAllowed: !vehicleBlocked,
+    });
     const effectiveStartBlocked =
       startBlocked ?? (vehicleBlocked ? tx("drivers.wrongCarStartBlocked", { class: requiredLabel }) : undefined);
     // What the host's Start begins: qualifying first in a private room that has it, else the race
@@ -1274,6 +1287,11 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     </Badge>
                   ) : null}
                   {!isMe ? <NetBadge stats={peerStats?.find((s) => s.peerId === p.peerId)} /> : null}
+                  {isMe && canChangeCar ? (
+                    <Button size="sm" variant="ghost" aria-expanded={carPickOpen} onClick={() => setCarPickOpen((open) => !open)}>
+                      {tx("drivers.changeCar")}
+                    </Button>
+                  ) : null}
                   {isPrivate && raceRunning && raceDirector && !p.spectator ? (
                     <Button size="sm" variant="ghost" title={tx("raceDirector.openTitle", { name: p.name })} onClick={() => setDirecting({ peerId: p.peerId, code: p.code, name: p.name })}>
                       {tx("raceDirector.open")}
@@ -1316,6 +1334,21 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     )
                   ) : null}
                 </div>
+                {isMe && canChangeCar && carPickOpen ? (
+                  <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 ps-4">
+                    <span className="lc-hint">{tx("drivers.changeCarHint", { class: requiredLabel })}</span>
+                    <Select<string>
+                      aria-label={tx("drivers.changeCar")}
+                      value={carId ?? ""}
+                      placeholder={tx("drivers.changeCarPick")}
+                      options={switchCars.map((c) => ({ id: c.id, label: c.title }))}
+                      onChange={(id) => {
+                        setCarPickOpen(false);
+                        if (id !== carId) onSwitchCar?.(id);
+                      }}
+                    />
+                  </div>
+                ) : null}
               </li>
             );
           })}
