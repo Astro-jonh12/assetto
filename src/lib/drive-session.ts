@@ -138,7 +138,8 @@ import { vehicleOwnSpeedMs } from "@/lib/sim/own-pace";
 import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from "@/lib/sim/race-session";
 import { CarDamage } from "@/lib/sim/car-damage";
 import { FrameGapGuard } from "@/lib/sim/frame-gap";
-import { ImmobileCarDetector, type ImmobileState } from "@/lib/sim/immobile-car";
+import { ImmobileCarDetector, RECOVERY_EVENT, type ImmobileState, type RecoveryAction } from "@/lib/sim/immobile-car";
+import { TowToPit, towPlan } from "@/lib/sim/car-recovery";
 import { followedCarOvertakingRules } from "@/lib/sim/replay-focus-rules";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
@@ -352,7 +353,7 @@ import { noteDrivingFrame, noteDrivingInput, noteFrameGraphics } from "@/lib/ren
 import { frameHoldOf, noteUsageAutoStep, noteUsagePressure, noteUsageQuality, noteUsageRecovery, noteUsageRender } from "@/lib/net/usage-render";
 import { CLIP_SOUND_PREROLL_S, clipFrameCount, clipSampleCount, type ClipSink } from "@/lib/replay-clip/clip-sink";
 import { ClipSampleWindow, mixTapAvailable, startMixTap, type MixTap } from "@/lib/replay-clip/clip-tap";
-import { PitStopManager } from "@/lib/sim/pit/pit-stop";
+import { PitStopManager, repairS } from "@/lib/sim/pit/pit-stop";
 import { withPlayerPit } from "@/lib/broadcast/player-pit";
 import { pitBoxIndex } from "@/lib/sim/pit/ai-pit";
 import { createPitBoxVisual } from "@/lib/render/pit-box-visual";
@@ -1426,6 +1427,57 @@ export class DriveSession {
     const immobile = new ImmobileCarDetector();
     let immobileNow: ImmobileState | null = null;
     const driverPedals = { throttle: 0, brake: 0, clutch: 0, handbrake: 0 };
+    /**
+     * The tow to the pits (car-recovery.ts): its keys down, what the prompt's own buttons asked (RecoveryPrompt.tsx),
+     * the tow under way (`pit`: the car stands in its box meanwhile; with no pit lane it waits where it is and goes to
+     * the back of the grid at the end), and the move the car makes before its next step
+     */
+    const tow = new TowToPit();
+    const towKeysDown = new Set<string>();
+    let recoveryAsked: RecoveryAction | null = null;
+    let towOfferedLast = false;
+    let padRestartHeldSinceMs: number | null = null;
+    let towUnder: { cause: ImmobileState["cause"]; reason: ImmobileState["reason"]; pit: boolean } | null = null;
+    let towMove: "pit" | "grid" | null = null;
+    let recoveryNow: CarTelemetry["recovery"] = undefined;
+    const onRecoveryAsk = (e: Event) => {
+      const asked = (e as CustomEvent<unknown>).detail;
+      if (asked === "tow" || asked === "retire") recoveryAsked = asked;
+    };
+    window.addEventListener(RECOVERY_EVENT, onRecoveryAsk);
+    /**
+     * The towed car to its pit box, or (`toGrid`, a circuit with no pit lane) to the back of the start grid: stopped,
+     * on the tyres it has. An online race's distance goes back to there, as when race control sends a car to the pits;
+     * the others pass through it for a moment (the spawn ghost)
+     */
+    const moveTowedCar = (toGrid: boolean, mpRace: MultiplayerRace | null, raceTimeS: number, nowMs: number) => {
+      const L = track.totalLengthM;
+      const box = pitStop.box;
+      const lane = pitStop.lane;
+      const fromS = physics.sMeters;
+      let toS: number;
+      if (!toGrid && box && lane && physics.restorePose) {
+        toS = lane.trackSAt(box.laneM);
+        physics.restorePose({ x: box.x, z: box.z, yawRad: box.yawRad, speedMs: 0, s: toS, pitLane: true });
+      } else {
+        const slot = track.spawnGrid[track.spawnGrid.length - 1];
+        if (slot && physics.restorePose) {
+          toS = slot.s;
+          physics.restorePose({ x: slot.position[0], z: slot.position[2], yawRad: slot.yawRad, speedMs: 0, s: slot.s });
+        } else {
+          toS = (((L - 12) % L) + L) % L;
+          physics.teleportToDistance(toS, 0, 0, true);
+        }
+      }
+      if (mpRace) {
+        const back = (((fromS - toS) % L) + L) % L;
+        mpRace.lapClock.rewindTo(toS, raceTimeS, mpRace.lapClock.distM - back);
+        mpRace.lapClock.invalidateCurrentLap();
+      }
+      wheelFfb.stop();
+      lapRecorder.invalidateCurrentLap();
+      localContactSafety.armSpawnProtection(nowMs);
+    };
     /** The page was hidden or lost the focus since the last frame: a gap in the frames then earns no grace */
     let pageAwaySinceFrame = false;
     /** The assisted launch's limiter holds the car to a rolling start's formation pace this frame (`rollingAutoLimiterMs`) */
@@ -4746,6 +4798,12 @@ export class DriveSession {
 
       const action = keyLookup.get(code);
       if (!action) return;
+      // The tow's key is held, not tapped (car-recovery.ts): the frame loop reads it while the prompt offers the tow
+      if (action === "towToPit") {
+        e.preventDefault();
+        if (!replay.active) towKeysDown.add(code);
+        return;
+      }
       // Prevent browser built-in shortcuts (F7 caret browsing; Space activating a focused HUD button or scrolling, Tab
       // moving the focus, and arrows scrolling while actively driving — never intercepting ReplayBar, RaceResults, or
       // open dialogs/menus)
@@ -4936,7 +4994,9 @@ export class DriveSession {
     const onKeyUp = (e: KeyboardEvent) => {
       physicalKeys.keyUp(e.code);
       const effect = keyUpRelease(e.code, e.target, keyLookup);
+      towKeysDown.delete(e.code);
       if (effect.releaseAll) {
+        towKeysDown.clear();
         releaseHeldKeys();
         clearCameraKeyState();
         return;
@@ -5636,6 +5696,13 @@ export class DriveSession {
       if (reason === "race") localContactSafety.clearSpawnProtection();
       else localContactSafety.armSpawnProtection(performance.now());
       jumpWatch.reset();
+      // (a tow under way ends with the run: `pitStop.reset` below lets the car go)
+      immobile.reset();
+      immobileNow = null;
+      tow.cancel();
+      towUnder = null;
+      towMove = null;
+      recoveryNow = undefined;
       rollingSpeedWatch.reset();
       wasRollingFormation = false;
       reactionWatch.reset();
@@ -7764,6 +7831,7 @@ export class DriveSession {
       // With the GPU lost the notice over the game has the buttons: the pad's Menu must not open the pause menu under it
       let lightsPressed = false;
       let mfdPagePressed = false;
+      const towButtonBound = device.source === "wheel" ? settingsNow.wheel.buttons.towToPit != null : settingsNow.padButtons.towToPit != null;
       if (!inMenu && !gpuLost) {
         for (const action of device.pressed) {
           // polish:B any pad button skips the podium shot
@@ -7787,6 +7855,12 @@ export class DriveSession {
             continue;
           }
           if (!driving) continue;
+          // The Restart button while the recovery prompt offers a tow and the tow has no button of its own (no layout
+          // has one free): a tap restarts as ever, on release; held for a second it tows the car
+          if (action === "restart" && towOfferedLast && !towButtonBound) {
+            padRestartHeldSinceMs = nowMs;
+            continue;
+          }
           // The camera button, like the key: a tap changes the view on release, held it opens the seat panel
           if (action === "camera") {
             padCameraHeldSinceMs = nowMs;
@@ -7807,6 +7881,11 @@ export class DriveSession {
           if (action !== "boost" && action !== "headlightFlash" && action !== "handbrake" && !isMfdDialAction(action)) runAction(action);
         }
 
+        if (padRestartHeldSinceMs !== null && (!driving || !device.held?.has("restart"))) {
+          // Let go before the tow began: the tap it was
+          padRestartHeldSinceMs = null;
+          if (driving && !tow.towing) runAction("restart");
+        }
         if (padCameraHeldSinceMs !== null) {
           if (!driving) padCameraHeldSinceMs = null;
           else if (!device.held?.has("camera")) {
@@ -8131,6 +8210,11 @@ export class DriveSession {
         pitStop.resumeStops(rejoinCar.stops ?? 0);
         wheelFfb.stop();
         localContactSafety.armSpawnProtection(nowMs);
+      }
+      // A towed car goes to its box (or, with no pit lane, to the back of the grid once its time is up) before its step
+      if (towMove) {
+        moveTowedCar(towMove === "grid", mpRace, mpFrame?.raceTimeS ?? 0, nowMs);
+        towMove = null;
       }
       /** Other players' cars can touch this one: an online race, or a room's practice and qualifying */
       const online = mpRace !== null || isInOnlineRoom(multiplayerSync.status, peersOnTrack);
@@ -8608,7 +8692,75 @@ export class DriveSession {
           limiterHolds: limiterMs !== undefined && limiterMs !== null && limiterMs < 2,
         });
       }
-      physics.telemetry.recovery = immobileNow ? { cause: immobileNow.cause, reason: immobileNow.reason } : undefined;
+      // The ways out (car-recovery.ts). A tow to the pits: its control held for a second, or the prompt's own button.
+      // Not for an empty tank: no crew fuels a car here, so the tow would only move it
+      if (!pauseHold) {
+        const dmgSt = physics.telemetry.race?.damage;
+        const towLane = pitStop.lane;
+        const towBox = pitStop.box;
+        const towPit = Boolean(towBox && towLane && physics.restorePose);
+        const lastSlot = track.spawnGrid[track.spawnGrid.length - 1];
+        const plan = towPlan({
+          sM: physics.sMeters,
+          boxS: towBox && towLane && towPit ? towLane.trackSAt(towBox.laneM) : (lastSlot?.s ?? track.totalLengthM - 12),
+          lapLengthM: track.totalLengthM,
+          repairS: repairS(dmgSt?.overall ?? physics.telemetry.practiceDamage?.overall ?? 0, dmgSt?.punctured?.filter(Boolean).length ?? 0),
+          // An AI race's field counts the player's distance from the lap position alone, and is not the page's to rewind
+          countsForward: Boolean(aiField) && !mpRace,
+        });
+        const towOffered = immobileNow?.actions === true && immobileNow.cause !== "fuel";
+        const padTowHeld =
+          device.held?.has("towToPit") === true || (padRestartHeldSinceMs !== null && device.held?.has("restart") === true);
+        const towStep = tow.update({
+          dtS: dtSeconds,
+          offered: towOffered,
+          held: driving && (towKeysDown.size > 0 || padTowHeld),
+          asked: recoveryAsked === "tow",
+          timeS: plan.timeS,
+        });
+        recoveryAsked = null;
+        if (towStep.started && immobileNow) {
+          console.info(`[race] tow to the pits: ${plan.timeS} s (${immobileNow.cause})`);
+          padRestartHeldSinceMs = null;
+          towUnder = { cause: immobileNow.cause, reason: immobileNow.reason, pit: towPit };
+          if (towPit) towMove = "pit";
+        }
+        if (towStep.towing) pitStop.holdForTow(towStep.towing.leftS, towStep.towing.totalS);
+        if (towStep.done) {
+          // The car as new (an online race's damage too), its battery charged, and out through the pit exit on the
+          // lane's limiter; with no pit lane, now to the back of the grid
+          if (towUnder && !towUnder.pit) towMove = "grid";
+          repairCar();
+          physics.rechargeInPits?.();
+          pitStop.endTow();
+          towUnder = null;
+        }
+        towOfferedLast = towOffered && !tow.towing;
+        if (towUnder && towStep.towing) {
+          recoveryNow = { cause: towUnder.cause, reason: towUnder.reason, towing: { leftS: towStep.towing.leftS, totalS: towStep.towing.totalS, pit: towUnder.pit } };
+        } else if (immobileNow) {
+          let control: StartClutchControl | undefined;
+          if (towOffered && activeClutchDevice !== "touch") {
+            const towKey = settingsNow.keys.towToPit?.[0];
+            const padButton = settingsNow.padButtons.towToPit ?? settingsNow.padButtons.restart;
+            const wheelButton = settingsNow.wheel.buttons.towToPit ?? settingsNow.wheel.buttons.restart;
+            control =
+              activeClutchDevice === "controller" && padButton != null
+                ? { pad: padButton }
+                : activeClutchDevice === "wheel" && wheelButton
+                  ? { name: stallNeutralWords().wheelButton(wheelButton) }
+                  : towKey
+                    ? { key: keyLabel(towKey) }
+                    : undefined;
+          }
+          recoveryNow = {
+            cause: immobileNow.cause,
+            reason: immobileNow.reason,
+            tow: towOffered ? { control, hold: towStep.hold, timeS: plan.timeS } : undefined,
+          };
+        } else recoveryNow = undefined;
+      }
+      physics.telemetry.recovery = recoveryNow;
       // The stall banner names the device's real way to neutral (`neutral-control.ts`)
       physics.telemetry.neutralControl = physics.telemetry.engineStalled
         ? neutralControl(
@@ -11083,6 +11235,7 @@ export class DriveSession {
       setCursorHidden(false);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener(RECOVERY_EVENT, onRecoveryAsk);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       containerRo?.disconnect();
       window.removeEventListener("resize", onResize);
