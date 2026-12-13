@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Steering return"
     },
+    "steerSensitivity": {
+      "label": "Steering sensitivity",
+      "hint": "Lower turns in more gently on a key tap"
+    },
     "halfThrottle": {
       "label": "Half throttle"
     },

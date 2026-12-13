@@ -96,6 +96,7 @@
   "rows.throttleRiseS.label": "Keyboard: how long the throttle takes to reach full when the key is pressed.",
   "rows.brakeRiseS.label": "Keyboard: how long the brake takes to reach full when the key is pressed.",
   "rows.steerReturnS.label": "Keyboard: how fast the steering comes back to centre after the key is released.",
+  "rows.steerSensitivity.label": "Keyboard: how quickly steering builds while a key is held; a multiplier shown as 1.00x.",
   "rows.halfThrottle.label": "Keyboard: how much throttle the half-throttle key gives.",
   "rows.halfBrake.label": "Keyboard: how much brake the half-brake key gives.",
   "rows.rumble.label": "Controller vibration (rumble motors).",

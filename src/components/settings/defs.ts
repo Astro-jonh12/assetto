@@ -556,6 +556,7 @@ export const keyboardFeel: RowDef[] = [
     ...kb("steerRiseS"),
   }),
   slider({ id: "steerReturnS", get label() { return rt("steerReturnS.label"); }, advanced: true, min: 0.05, max: 1, step: 0.01, format: ms, ...kb("steerReturnS") }),
+  slider({ id: "steerSensitivity", get label() { return rt("steerSensitivity.label"); }, hint: () => rt("steerSensitivity.hint"), min: 0.5, max: 1.5, step: 0.05, format: (v) => `${v.toFixed(2)}x`, ...kb("steerSensitivity") }),
   slider({ id: "halfThrottle", get label() { return rt("halfThrottle.label"); }, advanced: true, min: 0.2, max: 0.9, step: 0.01, format: pct, ...kb("halfThrottle") }),
   slider({ id: "halfBrake", get label() { return rt("halfBrake.label"); }, advanced: true, min: 0.2, max: 0.9, step: 0.01, format: pct, ...kb("halfBrake") }),
 ];
