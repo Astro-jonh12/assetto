@@ -35,6 +35,7 @@ const loadBootModules = () =>
 const perfRequested = () => new URLSearchParams(window.location.search).getAll("perf").includes("1");
 const loadProfiler = () => import("@/lib/render/load-profiler");
 import { Button, Toast } from "@/components/ui";
+import { LIGHTS, LOADING_ROOT, LoadingShell } from "@/components/menu/LoadingShell";
 import {
   beginTrackLoad,
   browserStore,
@@ -162,6 +163,23 @@ function pageStartAdvice(store: Store, gpu: GpuClass, touch: boolean): PageStart
   const browser = preferredBrowserNote({ userAgent: navigator.userAgent, brands: hints?.brands, touch, shell });
   return browser ? { kind: "browser", browser } : null;
 }
+
+/**
+ * The loading screen's first frame (the route's placeholder, LoadingShell) while the circuit's data and the simulator's
+ * code arrive: the simulator's own loading screen then takes over with nothing on the screen moving
+ */
+const WaitingShell: React.FC = () => (
+  <div className={LOADING_ROOT}>
+    <LoadingShell
+      value={0}
+      percent={0}
+      lit={0}
+      lightsOut={false}
+      lightsLabel={tr("menu.loading.lights", { lit: "0", total: String(LIGHTS) })}
+      stage={tr("menu.loading.startingUp")}
+    />
+  </div>
+);
 
 /** Checked once per page load so React StrictMode's doubled mount effect sees the same crash-guard result */
 let crashedLoadChecked = false;
@@ -396,11 +414,11 @@ export const TrackGate: React.FC = () => {
       </NoCircuit>
     );
   }
-  if (!trackId) return null;
+  if (!trackId) return <WaitingShell />;
   return (
     <>
       <RenderProfiler id="sim">
-        <Suspense fallback={null}>
+        <Suspense fallback={<WaitingShell />}>
           <LibreCorsaSimulator key={`${trackId}:${mount}`} trackId={trackId} onSelectTrack={select} onRestart={restart} />
         </Suspense>
       </RenderProfiler>
