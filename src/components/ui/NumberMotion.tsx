@@ -23,23 +23,29 @@ interface Rolled {
   text: string;
   /** Per character, counted from the end, how many times it has changed (its key: a new one replays the roll) */
   turns: number[];
+  /**
+   * Per character, counted from the end, whether its last change rolled: decided when it changes and kept until it
+   * changes again, so a character that stands still never starts a roll
+   */
+  rolls: boolean[];
   dir: "up" | "down";
   /** False until the first change, so a mount never rolls */
   moved: boolean;
   /** When the text last changed (performance.now()) */
   at: number;
-  /** This change came sooner after the last than a roll lasts: it shows at once */
-  quick: boolean;
 }
 
 function roll(prev: Rolled, text: string, dir: "up" | "down", at: number): Rolled {
+  // A change sooner after the last than a roll lasts (a held stepper, a dragged slider) shows at once
+  const quick = at - prev.at < DURATION_MS.fast;
   const turns: number[] = [];
+  const rolls: boolean[] = [];
   for (let r = 0; r < text.length; r += 1) {
-    const now = text[text.length - 1 - r];
-    const was = prev.text[prev.text.length - 1 - r];
-    turns.push((prev.turns[r] ?? 0) + (now === was ? 0 : 1));
+    const changed = text[text.length - 1 - r] !== prev.text[prev.text.length - 1 - r];
+    turns.push((prev.turns[r] ?? 0) + (changed ? 1 : 0));
+    rolls.push(changed ? !quick : (prev.rolls[r] ?? false));
   }
-  return { text, turns, dir, moved: true, at, quick: at - prev.at < DURATION_MS.fast };
+  return { text, turns, rolls, dir, moved: true, at };
 }
 
 export interface RollingTextProps {
@@ -58,7 +64,14 @@ export interface RollingTextProps {
  * reads left to right in every language (digits, a time, a unit), so the characters keep that order right to left too.
  */
 export function RollingText({ text, value, dir, decorative, className }: RollingTextProps) {
-  const [state, setState] = useState<Rolled>({ text, turns: Array.from(text, () => 0), dir: "up", moved: false, at: -Infinity, quick: false });
+  const [state, setState] = useState<Rolled>({
+    text,
+    turns: Array.from(text, () => 0),
+    rolls: Array.from(text, () => false),
+    dir: "up",
+    moved: false,
+    at: -Infinity,
+  });
   const lastValue = useRef(value);
   if (state.text !== text) {
     const way = dir ?? (value !== undefined && lastValue.current !== undefined && value < lastValue.current ? "down" : "up");
@@ -77,7 +90,7 @@ export function RollingText({ text, value, dir, decorative, className }: Rolling
           const turn = state.turns[r] ?? 0;
           return (
             <span key={`${r}:${turn}`} className="lc-roll-slot whitespace-pre">
-              <span className={state.moved && !state.quick && turn > 0 ? "lc-roll-in" : "inline-block"} data-dir={state.dir}>
+              <span className={state.moved && state.rolls[r] ? "lc-roll-in" : "inline-block"} data-dir={state.dir}>
                 {c}
               </span>
             </span>
