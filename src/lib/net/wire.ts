@@ -173,6 +173,11 @@ export interface PeerRaceProgress {
    * a race over laps)
    */
   tu?: number;
+  /**
+   * The driver retired the car (car-recovery.ts): out of the race, classified as not finished. Sent with the car's last
+   * state packets, after which it is no longer sent (absent from older clients, whose retired cars only go silent)
+   */
+  ret?: 1;
 }
 
 /**
@@ -983,6 +988,7 @@ export function sanitizeRace(v: unknown): PeerRaceProgress | undefined {
     pen: finite(r.pen, 0, 600) ?? undefined,
     cmp: PEER_COMPOUNDS.includes(r.cmp as TireCompound) ? (r.cmp as TireCompound) : undefined,
     ...(typeof r.tu === 'number' && Number.isInteger(r.tu) && r.tu >= 0 && r.tu <= TIMED_RACE_MAX_LAPS ? { tu: r.tu } : {}),
+    ...(r.ret === 1 ? { ret: 1 as const } : {}),
   };
 }
 

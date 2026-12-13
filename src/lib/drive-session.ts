@@ -139,7 +139,7 @@ import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from
 import { CarDamage } from "@/lib/sim/car-damage";
 import { FrameGapGuard } from "@/lib/sim/frame-gap";
 import { ImmobileCarDetector, RECOVERY_EVENT, type ImmobileState, type RecoveryAction } from "@/lib/sim/immobile-car";
-import { TowToPit, towPlan } from "@/lib/sim/car-recovery";
+import { RetireConfirm, TowToPit, towPlan } from "@/lib/sim/car-recovery";
 import { followedCarOvertakingRules } from "@/lib/sim/replay-focus-rules";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
@@ -311,6 +311,7 @@ import {
   HUD_TOGGLE_EVENT,
   keyLabel,
   PAD_BRAKE_BUTTON,
+  PAD_PEDAL_LABELS,
   PAD_THROTTLE_BUTTON,
   pedalsOnTriggers,
   resolveActiveClutchBinding,
@@ -561,6 +562,9 @@ const DRIVER_KEYS: ReadonlySet<HeldKeyAction> = new Set(["throttle", "brake", "s
 
 /** One-shot driving actions: the same whether they come from a key, a pad button or a touch pad */
 export type DriveAction = Exclude<KeyAction, HeldKeyAction> | "mfd" | "hud";
+
+/** A car its driver retired is still sent this long, so every screen hears it is out before it goes (s) */
+const RETIRED_SAID_S = 3;
 
 /** How long a car put out by damage in practice stays put before it starts a flying lap, repaired (s of driving) */
 const PRACTICE_WRECK_HOLD_S = 1.5;
@@ -1433,6 +1437,8 @@ export class DriveSession {
      * the back of the grid at the end), and the move the car makes before its next step
      */
     const tow = new TowToPit();
+    /** Retiring from the race, asked twice (car-recovery.ts): the tow's control with the brake held */
+    const retireAsk = new RetireConfirm();
     const towKeysDown = new Set<string>();
     let recoveryAsked: RecoveryAction | null = null;
     let towOfferedLast = false;
@@ -5700,6 +5706,7 @@ export class DriveSession {
       immobile.reset();
       immobileNow = null;
       tow.cancel();
+      retireAsk.reset();
       towUnder = null;
       towMove = null;
       recoveryNow = undefined;
@@ -7766,7 +7773,8 @@ export class DriveSession {
       // from outside it): the car stays where it is, unseen and unsent, and the camera follows the others. So does a
       // car back in a race after a reload, until the host's record of it puts it in its pit box (below)
       const watchRace = mpRaceOf(raceNow());
-      const watching = watchRace ? watchRace.spectating || watchRace.rejoinWaiting : multiplayerSync.watching && multiplayerSync.lobby !== null && !multiplayerSync.inScheduledRace;
+      // ... and a driver who retired the car (the recovery prompt): out of the race, watching the rest of it
+      const watching = watchRace ? watchRace.spectating || watchRace.rejoinWaiting || watchRace.selfRetired : multiplayerSync.watching && multiplayerSync.lobby !== null && !multiplayerSync.inScheduledRace;
       const driving = !inMenu && !frozen && !replaying && !watching && !device.wheelLost;
       // The broadcast feed films a race it watches from the trackside TV cameras
       if (broadcastFeed && watchRace && watching && cameraOverride === null) this.setCameraOverride("tv_side");
@@ -8478,7 +8486,7 @@ export class DriveSession {
         return aheadMs < 0 || aheadMs > TAIL_STATE_AHEAD_MAX_MS;
       };
       // (a car back after a reload counts its laps from its pit box: none while it waits for the host's record)
-      if (mpRace && mpFrame && mpFrame.phase === "racing" && !frozen && !mpRace.spectating && !mpRace.rejoinWaiting) {
+      if (mpRace && mpFrame && mpFrame.phase === "racing" && !frozen && !mpRace.spectating && !mpRace.selfRetired && !mpRace.rejoinWaiting) {
         afterStep(() => {
           // (a car the worker ran on past the frame while the next was late, or one whose state of the frame is not here
           // yet: its lap clock at the time of its state, where a state already counted moves nothing)
@@ -8711,13 +8719,30 @@ export class DriveSession {
         const towOffered = immobileNow?.actions === true && immobileNow.cause !== "fuel";
         const padTowHeld =
           device.held?.has("towToPit") === true || (padRestartHeldSinceMs !== null && device.held?.has("restart") === true);
+        // The same control with the brake held asks to retire, so the two are never one slip apart
+        const controlHeld = driving && (towKeysDown.size > 0 || padTowHeld);
+        const brakeHeld = driverPedals.brake > 0.5;
         const towStep = tow.update({
           dtS: dtSeconds,
           offered: towOffered,
-          held: driving && (towKeysDown.size > 0 || padTowHeld),
+          held: controlHeld && !brakeHeld,
           asked: recoveryAsked === "tow",
           timeS: plan.timeS,
         });
+        // Retiring: from an online race (said to the room, then watching it), or an AI race whose field can retire the
+        // player. Not for a car that merely stands off the road, and not in practice, which has nothing to retire from
+        const retireOffered =
+          immobileNow?.actions === true &&
+          immobileNow.cause !== "off_road" &&
+          !tow.towing &&
+          (mpRace ? !mpRace.spectating && !mpRace.selfRetired && mpFrame?.phase === "racing" : typeof aiField?.retirePlayer === "function");
+        const retireStep = retireAsk.update({ dtS: dtSeconds, offered: retireOffered, held: controlHeld && brakeHeld, asked: recoveryAsked === "retire" });
+        if (retireStep.retire && immobileNow) {
+          console.info(`[race] retired (${immobileNow.cause})`);
+          padRestartHeldSinceMs = null;
+          if (mpRace) mpRace.retire(immobileNow.reason ?? "damage");
+          else aiField?.retirePlayer?.();
+        }
         recoveryAsked = null;
         if (towStep.started && immobileNow) {
           console.info(`[race] tow to the pits: ${plan.timeS} s (${immobileNow.cause})`);
@@ -8740,7 +8765,7 @@ export class DriveSession {
           recoveryNow = { cause: towUnder.cause, reason: towUnder.reason, towing: { leftS: towStep.towing.leftS, totalS: towStep.towing.totalS, pit: towUnder.pit } };
         } else if (immobileNow) {
           let control: StartClutchControl | undefined;
-          if (towOffered && activeClutchDevice !== "touch") {
+          if ((towOffered || retireOffered) && activeClutchDevice !== "touch") {
             const towKey = settingsNow.keys.towToPit?.[0];
             const padButton = settingsNow.padButtons.towToPit ?? settingsNow.padButtons.restart;
             const wheelButton = settingsNow.wheel.buttons.towToPit ?? settingsNow.wheel.buttons.restart;
@@ -8753,10 +8778,23 @@ export class DriveSession {
                     ? { key: keyLabel(towKey) }
                     : undefined;
           }
+          // The brake as the device has it: a key, a controller's trigger, a wheel's pedal
+          let plus: StartClutchControl | undefined;
+          if (retireOffered && control) {
+            const brakeKey = settingsNow.keys.brake?.[0];
+            const padBrake = settingsNow.padTuning.pedalSources.brake;
+            plus =
+              activeClutchDevice === "controller" && padBrake?.kind === "button"
+                ? { pad: padBrake.button }
+                : activeClutchDevice === "keyboard" && brakeKey
+                  ? { key: keyLabel(brakeKey) }
+                  : { name: PAD_PEDAL_LABELS.brake };
+          }
           recoveryNow = {
             cause: immobileNow.cause,
             reason: immobileNow.reason,
             tow: towOffered ? { control, hold: towStep.hold, timeS: plan.timeS } : undefined,
+            retire: retireOffered && !retireStep.retire ? { control, plus, hold: retireStep.hold, confirm: retireStep.confirm } : undefined,
           };
         } else recoveryNow = undefined;
       }
@@ -9097,10 +9135,13 @@ export class DriveSession {
           nearestPeerDistM,
         });
       });
+      const retiredAtS = mpRace?.retiredAtS ?? null;
+      const retiredSaying = retiredAtS !== null && mpFrame !== null && mpFrame.raceTimeS - retiredAtS < RETIRED_SAID_S;
       // With the GPU lost no state goes out: the others see this car go, not parked where it stopped
       const interpolatedPeers = multiplayerSync.update(
         nowMs,
-        gpuLost || watching ? null : {
+        // (a car its driver retired says so for a few seconds, as a ghost, then goes: `RETIRED_SAID_S`)
+        gpuLost || (watching && !retiredSaying) ? null : {
           driverCode: settingsNow.profile.code,
           teamColorHex: settingsNow.profile.color,
           liveryId: isModContentId(settingsNow.liveryId) ? null : settingsNow.liveryId,
@@ -9113,7 +9154,7 @@ export class DriveSession {
               : multiplayerSync.lobby
                 ? { id: "practice", dist: Math.round(physics.sMeters * 10) / 10, fin: null, best: mpPracticeBestMs, cmp: physics.tireCompound }
                 : undefined,
-          hz: guard?.self.flag || localSafety.ghost || undefined,
+          hz: guard?.self.flag || localSafety.ghost || retiredSaying || undefined,
           fl: playerFlashing || undefined,
           pit: localInPitlane || undefined,
           off: physics.telemetry.offTrack || undefined,
@@ -9189,7 +9230,7 @@ export class DriveSession {
         const away = tailStateAway();
         // A private room's host running race control: its own car's state, then race control's work for this frame
         if (mpRace?.stewardHost && mpFrame?.phase === "racing") {
-          if (!mpRace.spectating) mpRace.stewardIngest(
+          if (!mpRace.spectating && !mpRace.selfRetired) mpRace.stewardIngest(
             multiplayerSync.localPeerId,
             {
               timestampMs: hostMs,
@@ -9279,11 +9320,11 @@ export class DriveSession {
           if (mpRace.damage && driving && mpFrame.phase === "racing") damageFeed.update(mpRace.damage, physics);
           // polish:D yellow flags: a car stopped, off or going the wrong way on the road ahead (mp-flags.ts)
           // The race director's flag over the race: the car's own speed under it (race-flags.ts)
-          if (!mpRace.spectating && mpFrame.phase === "racing") {
+          if (!mpRace.spectating && !mpRace.selfRetired && mpFrame.phase === "racing") {
             const ownMs = vehicleOwnSpeedMs(track, physics.vehicleId, physics.sMeters);
             mpRace.flagTick(dtSeconds, Math.abs(physics.vxMs), (ownMs ?? Math.max(30, Math.abs(physics.vxMs))) * 3.6, !mpRace.rejoinWaiting);
           }
-          if (physics.telemetry.race && mpFrame.phase === "racing" && !mpRace.spectating) {
+          if (physics.telemetry.race && mpFrame.phase === "racing" && !mpRace.spectating && !mpRace.selfRetired) {
             flagMultiplayerRace(mpRace, physics.telemetry.race, track, tailPeers, dtSeconds, mpFrame.raceTimeS, physics.sMeters, (v, s) => vehicleOwnSpeedMs(track, v, s));
           }
         }

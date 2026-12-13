@@ -566,6 +566,8 @@ export class MultiplayerRace {
   /** The player's own track-limits judging disqualified it, and its strikes: both go with its finish */
   selfDisqualified = false;
   trackLimitStrikes = 0;
+  /** The driver retired the car (`retire`): when (race time, s) and why. It watches the race from then on */
+  private localRetired: { atS: number; reason: DnfReason } | null = null;
   /** Race control's calls as this car takes them: ghosts, cars out, the player's messages (steward-client.ts) */
   readonly stewards: StewardClient;
   /** A private room's host with race control on runs it (race-steward.ts), and sends its calls with `sendCall` */
@@ -1483,7 +1485,7 @@ export class MultiplayerRace {
   flagTick(dtS: number, speedMs: number, ownKmh: number, judged: boolean): void {
     const frame = this.latestFrame;
     if (!frame || frame.phase !== "racing") return;
-    const judging = judged && !this.spectating && this.lapClock.finishTimeS === null && this.stewards.selfOut === null;
+    const judging = judged && !this.watchingOnly && this.lapClock.finishTimeS === null && this.stewards.selfOut === null;
     const added = this.flagJudge.tick({ dtS, raceTimeS: frame.raceTimeS, speedMs, ownKmh, inPit: this.playerInPit, judged: judging });
     const view = this.flagJudge.view();
     const now = view.now;
@@ -1908,6 +1910,33 @@ export class MultiplayerRace {
     };
   }
 
+  /**
+   * The driver retires the car (the recovery prompt's Retire and watch): out of the race, not finished, for `reason`
+   * (what broke, or `damage`). It says so with its next state packets (`progress().ret`), a room's host books it as it
+   * books a wrecked AI car, and this player watches the rest. Nothing once the car has finished or is out already
+   */
+  retire(reason: DnfReason = "damage"): boolean {
+    if (this.spectating || this.localRetired || this.lapClock.finishTimeS !== null) return false;
+    this.localRetired = { atS: this.latestFrame?.raceTimeS ?? 0, reason };
+    this.retireCar(this.localPeerId);
+    return true;
+  }
+
+  /** The driver retired the car: it is no longer driven, and the player watches */
+  get selfRetired(): boolean {
+    return this.localRetired !== null;
+  }
+
+  /** Race time the car was retired at (s); null while it races */
+  get retiredAtS(): number | null {
+    return this.localRetired?.atS ?? null;
+  }
+
+  /** No car of this player's is racing: a spectator, or a driver who retired */
+  private get watchingOnly(): boolean {
+    return this.spectating || this.localRetired !== null;
+  }
+
   /** What this client reports with its state packets */
   progress(): PeerRaceProgress {
     return {
@@ -1920,6 +1949,7 @@ export class MultiplayerRace {
       pen: this.totalPenaltyS || undefined,
       cmp: this.compound,
       ...(this.timeLimitS !== null && (this.latestFrame?.raceTimeS ?? 0) >= this.timeLimitS ? { tu: this.lapClock.lapsDoneAt(this.timeLimitS) } : {}),
+      ...(this.localRetired ? { ret: 1 as const } : {}),
     };
   }
 
@@ -1950,10 +1980,12 @@ export class MultiplayerRace {
         lastLapMs: p.race.last ?? null,
         penaltyS: p.race.pen ?? 0,
         compound: p.race.cmp,
-        // Retired when the classification closed: that stands even if its packets come back
-        dnf: existing?.dnf,
-        dnfReason: existing?.dnfReason,
+        // Retired when the classification closed, or by its driver's own word: that stands even if its packets come back
+        dnf: existing?.dnf || (p.race.ret === 1 && p.race.fin === null) || undefined,
+        dnfReason: existing?.dnfReason ?? (p.race.ret === 1 && p.race.fin === null ? "damage" : undefined),
       });
+      // A room's host books a car its driver retired, as it books a wrecked AI car
+      if (p.race.ret === 1 && p.race.fin === null) this.retireCar(p.peerId);
       if (p.race.tu !== undefined) this.lapsAtTimeUpSaid.set(p.peerId, p.race.tu);
       this.flagState.set(p.peerId, {
         hazard: p.hazard === true,
@@ -2003,6 +2035,7 @@ export class MultiplayerRace {
       compound: this.compound,
       finishLaps: this.lapClock.finishLaps ?? undefined,
       grid: this.gridSlot,
+      ...(this.localRetired ? { dnf: true, dnfReason: this.localRetired.reason } : {}),
     };
     // A remote car gone from the lobby (its player left or dropped) is out unless it already finished; it comes back
     // if it is in the lobby again, until the classification closes
@@ -2075,7 +2108,7 @@ export class MultiplayerRace {
       };
     });
     const playerFinished = !this.spectating && me.finishTimeS !== null;
-    if (!this.spectating) this.judgeBlueFlags(frame, field, playerFinished);
+    if (!this.watchingOnly) this.judgeBlueFlags(frame, field, playerFinished);
     const codeOf = (id: string | null) => (id === null ? undefined : field.find((r) => r.id === id)?.code);
     const closeS = this.timeLimitS !== null ? timedCloseS(winner?.bestLapMs) : undefined;
     if (!this.finalResults && playerFinished && classificationClosed(ordered, frame.raceTimeS, closeS)) {
@@ -2094,7 +2127,7 @@ export class MultiplayerRace {
     if (this.book && !this.book.final && frame.phase === "racing" && resultDue(this.book, frame.raceTimeS * 1000)) this.publishResult(frame.raceTimeS);
     // The official result once there is one (the player's own classification until then, and if none ever comes)
     const official = this.official;
-    const officialResults = official && (playerFinished || official.final || this.spectating) ? this.officialResults(field, official) : null;
+    const officialResults = official && (playerFinished || official.final || this.watchingOnly) ? this.officialResults(field, official) : null;
     const officialPlace = officialResults?.findIndex((r) => r.isPlayer) ?? -1;
     const damageStatus = damageStatusOf(this.damage);
     let rollingStatus: RaceStatus["rollingFormation"] = undefined;
@@ -2152,9 +2185,10 @@ export class MultiplayerRace {
       blueFlag: codeOf(this.blueFlags.blueFlag),
       blueFlagWarn: (this.blueFlags.blueFlag !== null && this.blueFlags.warned) || undefined,
       lappedAhead: codeOf(this.blueFlags.lappedAhead),
-      splits: frame.phase === "racing" && !this.spectating ? this.playerSplits.compute(this.splitTimer, frame.raceTimeS, ordered) : undefined,
+      splits: frame.phase === "racing" && !this.watchingOnly ? this.playerSplits.compute(this.splitTimer, frame.raceTimeS, ordered) : undefined,
       ...(frame.phase === "racing" ? { ...this.flagFields(frame.raceTimeS), raceTimeS: frame.raceTimeS } : {}),
-      ...(this.spectating ? { spectating: true } : {}),
+      // (a driver who retired watches as a spectator does, with its own car in the standings as retired)
+      ...(this.watchingOnly ? { spectating: true } : {}),
     };
   }
 }

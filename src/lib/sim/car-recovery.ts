@@ -1,6 +1,6 @@
 /**
  * The ways out for a car that cannot move (immobile-car.ts names why; the HUD's RecoveryPrompt.tsx offers them): a
- * tow to the pits here, retiring from the race below. No free way back onto the road: a tow puts the car in its pit
+ * tow to the pits, and retiring from the race (`RetireConfirm`). No free way back onto the road: a tow puts the car in its pit
  * box, costs `TOW_S` plus the crew's repair time, and never gains distance.
  *
  * Pure state machines, fed once a frame by drive-session.ts, which moves the car and repairs it on their word.
@@ -55,6 +55,49 @@ export class HoldToConfirm {
     if (this.heldS < this.holdS) return false;
     this.fired = true;
     return true;
+  }
+}
+
+/** After the first ask to retire, the second must come within this (s) */
+export const RETIRE_CONFIRM_S = 6;
+
+export interface RetireStep {
+  /** Confirmed this frame: the car is retired */
+  retire: boolean;
+  /** How far the hold has got (0..1) */
+  hold: number;
+  /** Asked once: the next ask retires the car */
+  confirm: boolean;
+}
+
+/**
+ * Retiring from the race, behind a confirm: asked once (its control held for `TOW_HOLD_S`, or the prompt's button),
+ * the prompt asks back; asked again within `RETIRE_CONFIRM_S`, from a new press, the car is retired. There is no way
+ * back from it
+ */
+export class RetireConfirm {
+  private readonly hold = new HoldToConfirm(TOW_HOLD_S);
+  private confirmLeftS = 0;
+
+  reset(): void {
+    this.hold.reset();
+    this.confirmLeftS = 0;
+  }
+
+  update(f: { dtS: number; offered: boolean; held: boolean; asked?: boolean }): RetireStep {
+    if (!f.offered) {
+      this.reset();
+      return { retire: false, hold: 0, confirm: false };
+    }
+    const dt = Number.isFinite(f.dtS) && f.dtS > 0 ? f.dtS : 0;
+    const asked = this.hold.update(dt, true, f.held) || f.asked === true;
+    if (asked && this.confirmLeftS > 0) {
+      this.reset();
+      return { retire: true, hold: 1, confirm: false };
+    }
+    if (asked) this.confirmLeftS = RETIRE_CONFIRM_S;
+    else this.confirmLeftS = Math.max(0, this.confirmLeftS - dt);
+    return { retire: false, hold: this.hold.progress, confirm: this.confirmLeftS > 0 };
   }
 }
 
