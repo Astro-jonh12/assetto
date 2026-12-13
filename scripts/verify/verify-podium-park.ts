@@ -3,6 +3,10 @@
  * ground, so it runs in a clone without the hosted circuits (verify-podium-shot.ts, which needs RISE Motordrome's
  * model, checks the flow, the framing and the cars drawn).
  *
+ * Banking and gradient: on a banked start/finish straight (Daytona's tri-oval) the podium moves to the nearest flat
+ * stretch; with none, and on any slope, each car stands on the ground under it (roll and pitch from ground samples)
+ * and the camera stays over the road. On level ground nothing changes.
+ *
  * The player's car at rest: the drive poses the player's rig from the cool-down lap and the podium poses it again,
  * parked, in the same frame. The parked pose has to leave nothing of the first on the car: no speed, force or gear in
  * the telemetry the rig is given, and the tyres written at rest (on the LC26's own wheels, by the real `updateCorners`).
@@ -17,7 +21,8 @@ import type { SimCarRig } from "../../src/lib/car-builder-2026";
 import type { InterpolatedPeerState } from "../../src/lib/sim/multiplayer-sync";
 import type { TyreVisualState } from "../../src/lib/sim/simulator-car";
 import { updateCorners, type WheelSeating } from "../../src/lib/render/corner-rig";
-import { PodiumDirector, podiumStillTelemetry } from "../../src/lib/render/podium-shot";
+import type { GroundHit, GroundQuery } from "../../src/lib/sim/f12026-car/TrackColliderQuery";
+import { PODIUM_SHOT_S, PodiumDirector, liftOverGround, podiumCameraAt, podiumDistance, podiumSet, podiumStillTelemetry, podiumStretch, type PodiumSet } from "../../src/lib/render/podium-shot";
 import { LC26_GLB, buildLc26Rig } from "../lib/wheel-hub-seating";
 
 let passed = 0;
@@ -100,6 +105,141 @@ const live = (k: number): CarTelemetry =>
     brakeTempsC: [400, 410, 300, 310],
     fuelKg: 20,
   }) as unknown as CarTelemetry;
+
+/** Ground whose height is `h(x, z)` (the straight runs along +Z, the cars' left is +X); `hole`: no ground there */
+const groundOf = (h: (x: number, z: number) => number, hole?: (x: number, z: number) => boolean): GroundQuery => ({
+  query(x: number, z: number, probeY: number, out: GroundHit): boolean {
+    const y = h(x, z);
+    if (hole?.(x, z) || y > probeY) return false;
+    out.height = y;
+    return true;
+  },
+});
+const tan = (deg: number) => Math.tan(THREE.MathUtils.degToRad(deg));
+const Y = new THREE.Vector3(0, 1, 0);
+const upOf = (q: THREE.Quaternion) => new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+const tiltDeg = (q: THREE.Quaternion) => THREE.MathUtils.radToDeg(upOf(q).angleTo(Y));
+/** How far the car's wheels (its four corners in its own frame) are from the ground under them, at most (m) */
+const wheelGap = (set: PodiumSet, h: (x: number, z: number) => number) =>
+  Math.max(
+    ...set.slots.flatMap((s) =>
+      [-0.8, 0.8].flatMap((x) =>
+        [-1.4, 1.4].map((z) => {
+          const p = new THREE.Vector3(x, 0, z).applyQuaternion(s.quaternion).add(s.position);
+          return Math.abs(p.y - h(p.x, p.z));
+        })
+      )
+    )
+  );
+const level = podiumSet(straight, null)!;
+
+console.log("Parked on level ground: as before");
+{
+  const h = () => 0.3;
+  const set = podiumSet(straight, groundOf(h));
+  check("three places at the pole", !!set && set.slots.length === 3 && Math.abs(set.centre.z - 100) < 1e-9, `z ${set?.centre.z}`);
+  if (set) {
+    check("where they are without a collider, on the ground", set.slots.every((s, i) => Math.abs(s.position.x - level.slots[i].position.x) < 1e-9 && Math.abs(s.position.z - level.slots[i].position.z) < 1e-9 && Math.abs(s.position.y - 0.3) < 1e-9));
+    check("turned the same way, level", set.slots.every((s, i) => s.quaternion.angleTo(level.slots[i].quaternion) < 1e-9));
+    check("the shot's forward and left the level ones", set.forward.distanceTo(level.forward) < 1e-9 && set.left.distanceTo(level.left) < 1e-9);
+  }
+}
+
+console.log("A banked start/finish straight with no flat stretch near (18 degrees all the way)");
+{
+  const h = (x: number) => tan(18) * x;
+  const ground = groundOf(h);
+  const set = podiumSet(straight, ground);
+  check("the podium stays at the pole", !!set && Math.abs(set.centre.z - 100) < 1e-9, `z ${set?.centre.z}`);
+  if (set) {
+    const normal = new THREE.Vector3(-tan(18), 1, 0).normalize();
+    const off = Math.max(...set.slots.map((s) => THREE.MathUtils.radToDeg(upOf(s.quaternion).angleTo(normal))));
+    check("each car stands square on the banking (its up is the surface's normal)", off < 0.1, `${off.toFixed(3)} deg off; tilted ${tiltDeg(set.slots[0].quaternion).toFixed(1)} deg`);
+    check("its wheels on the surface, not over or under it", wheelGap(set, h) < 0.01, `${(wheelGap(set, h) * 1000).toFixed(1)} mm at most`);
+    check("P3 up the banking, P2 down it, side by side", set.slots[2].position.y > set.slots[0].position.y + 1 && set.slots[1].position.y < set.slots[0].position.y - 1 && Math.abs(set.slots[1].position.z - 100) < 1e-9);
+    check("still facing down the straight", set.slots.every((s) => new THREE.Vector3(0, 0, 1).applyQuaternion(s.quaternion).dot(set.forward) > 0.999));
+    const pos = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    let lowest = Infinity;
+    for (const aspect of [16 / 9, 9 / 19.5]) {
+      for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+        podiumCameraAt(set, u, aspect, pos, look);
+        lowest = Math.min(lowest, pos.y - h(pos.x));
+      }
+    }
+    check("the camera's drift across follows the banking: never at or under the road", lowest > 1, `${lowest.toFixed(2)} m over it at its lowest`);
+  }
+}
+
+console.log("A banked start/finish straight with a flat stretch after it");
+{
+  // 18 degrees up to 380 m and from 1500 m on, level between 400 m and 1500 m
+  const bank = (z: number) => (z < 380 || z > 1500 ? 18 : z < 400 ? 18 * ((400 - z) / 20) : 0);
+  const h = (x: number, z: number) => tan(bank(z)) * x;
+  const ground = groundOf(h);
+  const here = podiumStretch(straight, ground, 100);
+  check("the pole's place measures as banked", !!here && Math.abs(here.bankDeg - 18) < 0.1 && here.tiltDeg > 17.9, JSON.stringify(here));
+  const s = podiumDistance(straight, ground, 100);
+  check("the podium moves to the nearest flat stretch, cars and camera clear of the banking", s >= 403 && s <= 420, `to ${s} m`);
+  const set = podiumSet(straight, ground);
+  check("the cars park there", !!set && Math.abs(set.centre.z - s) < 1e-9, `z ${set?.centre.z}`);
+  if (set) {
+    check("level, on the ground", set.slots.every((sl) => tiltDeg(sl.quaternion) < 0.01) && wheelGap(set, h) < 0.001, `${tiltDeg(set.slots[0].quaternion).toFixed(3)} deg`);
+    check("side by side across the road, as on any straight", Math.abs(set.slots[1].position.x + 4.2) < 1e-9 && Math.abs(set.slots[2].position.x - 4.2) < 1e-9);
+  }
+  // The flat stretch before the line instead
+  const before = (x: number, z: number) => tan(z > 1700 && z < 1990 ? 0 : 18) * x;
+  const back = podiumDistance(straight, groundOf(before), 100);
+  check("a flat stretch before the line is found too (round the lap's end)", back < 0 && back >= -100, `to ${back} m`);
+  check("a search that finds nothing flat within reach leaves the pole", podiumDistance(straight, groundOf((x, z) => tan(z > 1000 && z < 1200 ? 0 : 18) * x), 100) === 100);
+}
+
+console.log("Nothing flat, but something flatter");
+{
+  const some = (deg: number) => groundOf((x, z) => tan(z > 300 && z < 400 ? deg : 18) * x);
+  const s5 = podiumDistance(straight, some(5), 100);
+  check("a 5 degree stretch beside an 18 degree pole: taken", s5 > 300 && s5 < 400, `to ${s5} m`);
+  const set = podiumSet(straight, some(5));
+  check("and the cars stand on its 5 degrees", !!set && Math.abs(tiltDeg(set.slots[0].quaternion) - 5) < 0.1, set ? `${tiltDeg(set.slots[0].quaternion).toFixed(2)} deg` : "");
+  check("a 12 degree stretch is not worth the move", podiumDistance(straight, some(12), 100) === 100);
+}
+
+console.log("A slight bank, a gradient, a hole");
+{
+  const slight = podiumSet(straight, groundOf((x) => tan(2) * x));
+  check("2 degrees of bank at the pole: the podium stays", !!slight && Math.abs(slight.centre.z - 100) < 1e-9);
+  check("the cars leaning with it", !!slight && Math.abs(tiltDeg(slight.slots[0].quaternion) - 2) < 0.05, slight ? `${tiltDeg(slight.slots[0].quaternion).toFixed(2)} deg` : "");
+  const hill = (_x: number, z: number) => 0.06 * (z - 100);
+  const up = podiumSet(straight, groundOf(hill));
+  const nose = up ? new THREE.Vector3(0, 0, 1).applyQuaternion(up.slots[0].quaternion) : null;
+  check("a 6 % climb with no bank: the podium stays, the cars' noses up the hill", !!up && !!nose && Math.abs(up.centre.z - 100) < 1e-9 && Math.abs(nose.y - Math.sin(Math.atan(0.06))) < 1e-3 && wheelGap(up, hill) < 0.005, nose ? `nose ${nose.y.toFixed(4)}` : "");
+  const holed = podiumSet(straight, groundOf(() => 0, (x) => x > 4.5));
+  check("no ground under one side of a car: it stays level where the road's sample puts it, the shot still set", !!holed && tiltDeg(holed.slots[2].quaternion) < 1e-6 && Math.abs(holed.slots[2].position.y) < 1e-9);
+  const cliff = podiumSet(straight, groundOf((x) => (x > 4.5 ? 3 : 0)));
+  check("a step under a car (a wall's top) does not tip it over", !!cliff && tiltDeg(cliff.slots[2].quaternion) < 1e-6);
+}
+
+console.log("The camera over rising ground");
+{
+  // Level at the cars, then a 30 % ramp from 8 m ahead of them
+  const h = (_x: number, z: number) => Math.max(0, 0.3 * (z - 108));
+  const ground = groundOf(h);
+  const p = new THREE.Vector3(1, 1.3, 116);
+  liftOverGround(p, ground);
+  check("a camera the road rises past is lifted clear of it", Math.abs(p.y - (h(1, 116) + 0.6)) < 1e-9, `y ${p.y.toFixed(2)}`);
+  const clear = new THREE.Vector3(1, 9, 116);
+  check("one already clear is left", liftOverGround(clear, ground).y === 9 && liftOverGround(new THREE.Vector3(0, 1.3, 0), null).y === 1.3);
+  const director = new PodiumDirector(straight, () => {});
+  director.update({ race, dt: 0.1, allowed: true, peers, ground });
+  const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
+  let lowest = Infinity;
+  for (let t = 0; t < PODIUM_SHOT_S - 0.3; t += 0.1) {
+    director.update({ race, dt: 0.1, allowed: true, peers, ground });
+    if (!director.placeCamera(cam)) break;
+    lowest = Math.min(lowest, cam.position.y - h(cam.position.x, cam.position.z));
+  }
+  check("through the shot the camera stays over the road", director.shot && lowest >= 0.6 - 1e-9, `${lowest.toFixed(2)} m over it at its lowest`);
+}
 
 console.log("The telemetry the parked car is posed with");
 {
