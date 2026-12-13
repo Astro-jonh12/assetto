@@ -99,7 +99,8 @@ export const CarThumb: React.FC<{
         : null;
   const desiredSrc = variantUrl ? withBasePath(variantUrl) : fallbackSrc;
 
-  const [loaded, setLoaded] = useState<{ carId: CarId; src: string } | null>(null);
+  // `fresh`: the picture came in over the skeleton (it fades in as it lands), not over another picture of the car
+  const [loaded, setLoaded] = useState<{ carId: CarId; src: string; fresh: boolean } | null>(null);
   const [fallbackFor, setFallbackFor] = useState<string | null>(null);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -108,11 +109,13 @@ export const CarThumb: React.FC<{
   const targetSrc = fallbackFor === desiredSrc ? fallbackSrc : desiredSrc;
   const targetFailed = failedFor === targetSrc;
   const ready = shownSrc === targetSrc;
+  const land = (src: string) => setLoaded((prev) => ({ carId: car.id, src, fresh: !prev || prev.carId !== car.id }));
 
   useEffect(() => {
     const el = imgRef.current;
+    // Already decoded (the browser's cache): there at once, nothing to fade
     if (el && el.complete && el.naturalWidth > 0 && shownSrc !== targetSrc) {
-      setLoaded({ carId: car.id, src: targetSrc });
+      setLoaded({ carId: car.id, src: targetSrc, fresh: false });
     }
   }, [car.id, shownSrc, targetSrc]);
 
@@ -148,12 +151,13 @@ export const CarThumb: React.FC<{
           loading={shownSrc ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
-          onLoad={() => setLoaded({ carId: car.id, src: targetSrc })}
+          onLoad={() => land(targetSrc)}
           onError={() => {
             if (targetSrc !== fallbackSrc) setFallbackFor(desiredSrc);
             else setFailedFor(targetSrc);
           }}
-          className={`pointer-events-none object-contain select-none ${ready ? "relative" : "absolute inset-0 opacity-0"} ${className}`}
+          // Landing over the skeleton it fades up in place (an animation: the tile's own transition is its lean-in)
+          className={`pointer-events-none object-contain select-none ${ready ? `relative ${loaded?.fresh ? "lc-arrive" : ""}` : "absolute inset-0 opacity-0"} ${className}`}
         />
       )}
     </>
@@ -262,6 +266,7 @@ export const CarBrowser: React.FC<{
       filterGroups={filterGroups}
       sorts={sorts}
       initialSelectedId={carId}
+      isInUse={(c) => c.id === carId}
       isFavorite={(c) => favs.includes(c.id)}
       onToggleFavorite={library ? (c) => library.onToggleFavorite("cars", [c.id]) : undefined}
       onClose={onClose}

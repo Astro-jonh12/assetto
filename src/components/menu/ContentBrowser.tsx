@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslations } from "use-intl/react";
 import { Button, EmptyState, IconButton, MediaTile, Select, TextField, type MediaTileProps } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { KeyCap, PadGlyph, PromptBar } from "@/components/ui/prompts";
-import { cx } from "@/components/ui/styles";
+import { cx, DURATION_MS, uiZoomOf } from "@/components/ui/styles";
 import { keyLabel } from "@/lib/input/bindings";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
 import { connectedPads } from "@/lib/input/device-input";
@@ -89,6 +89,11 @@ export interface ContentBrowserProps<T> {
   sorts: BrowserSort<T>[];
   /** Shown in the detail pane at first (the current car, the loaded circuit) */
   initialSelectedId?: string;
+  /**
+   * The one in use (the car driven, the loaded circuit's venue): its tile is chosen (the white edge and check), which
+   * stays put while the cursor (volt) moves. Without it, the one whose main action is `current`
+   */
+  isInUse?: (item: T) => boolean;
   isFavorite: (item: T) => boolean;
   onToggleFavorite?: (item: T) => void;
   /** The card's picture, title, line of facts and badges (drawn as the kit's `MediaTile`, the star in its corner) */
@@ -107,6 +112,32 @@ export interface ContentBrowserProps<T> {
 
 const ALL = "all";
 const ANY = "any";
+
+/**
+ * Where a browser was left, by what it lists: coming back to it (the Garage's Change car again, the Circuit panel
+ * reopened) finds the same search, categories, sort, the card it was on and the wall scrolled as it was. Kept outside
+ * React, which unmounts the browser with its panel; for a few minutes, and the card only while the one in use is the
+ * same (a car changed elsewhere starts on the new one).
+ */
+interface Left {
+  query: string;
+  picks: Record<string, string>;
+  sortId: string;
+  selectedId: string | undefined;
+  /** `initialSelectedId` when it was left */
+  from: string | undefined;
+  scrollTop: number;
+  at: number;
+}
+const leftAt = new Map<BrowserKind, Left>();
+const LEFT_FOR_MS = 10 * 60_000;
+const leftOf = (kind: BrowserKind): Left | null => {
+  const l = leftAt.get(kind);
+  return l && Date.now() - l.at < LEFT_FOR_MS ? l : null;
+};
+
+/** A wall arriving comes in tile after tile (`.lc-stagger`) this long, then lets go, so tiles a filter brings back just show */
+const ARRIVING_MS = DURATION_MS.base + DURATION_MS.fast + DURATION_MS.instant;
 
 /** Lower case without accents, so "osnabruck" finds "Osnabrück" */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -156,11 +187,21 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   const kind = props.kind;
   const pad = mode === "pad";
   const baseId = useId();
-  const [query, setQuery] = useState("");
+  // Where it was left, read once (a StrictMode re-run must see it too)
+  const [left] = useState(() => leftOf(kind));
+  const [query, setQuery] = useState(left?.query ?? "");
   /** The picked category of each group, by the group's id */
-  const [picks, setPicks] = useState<Record<string, string>>({});
-  const [sortId, setSortId] = useState(sorts[0]?.id ?? "");
-  const [selectedId, setSelectedId] = useState<string | undefined>(props.initialSelectedId);
+  const [picks, setPicks] = useState<Record<string, string>>(left?.picks ?? {});
+  const [sortId, setSortId] = useState(left && sorts.some((s) => s.id === left.sortId) ? left.sortId : (sorts[0]?.id ?? ""));
+  const [selectedId, setSelectedId] = useState<string | undefined>(
+    left && left.from === props.initialSelectedId ? left.selectedId : props.initialSelectedId,
+  );
+  // The wall's first arrival comes in tile after tile; after that tiles just show
+  const [arriving, setArriving] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setArriving(false), ARRIVING_MS);
+    return () => window.clearTimeout(t);
+  }, []);
   /** Phones and short screens fold the filters and sort behind one Filters button, so the cards start on screen */
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -171,6 +212,36 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   const filtersToggleRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLElement | null>(null);
+
+  // Left as it is: remembered for coming back. The wall's scroll is followed as it scrolls (a wall already taken out of
+  // the page reads 0)
+  const leaving = useRef<Omit<Left, "scrollTop" | "at">>({ query, picks, sortId, selectedId, from: props.initialSelectedId });
+  leaving.current = { query, picks, sortId, selectedId, from: props.initialSelectedId };
+  const scrolled = useRef(left?.scrollTop ?? 0);
+  useEffect(
+    () => () => {
+      leftAt.set(kind, { ...leaving.current, scrollTop: scrolled.current, at: Date.now() });
+    },
+    [kind],
+  );
+  // Back where it was left, before the first paint; else the wall scrolled to the card it shows (the car driven down
+  // in its class), where the wall scrolls by itself (from lg up)
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || grid.scrollHeight <= grid.clientHeight + 1) return;
+    if (left) {
+      grid.scrollTop = left.scrollTop;
+      return;
+    }
+    const card = selectedId ? grid.querySelector<HTMLElement>(`[data-browser-item="${CSS.escape(selectedId)}"]`) : null;
+    if (!card) return;
+    const g = grid.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    // Window pixels, in the menu's zoom; the card a heading's room under the top
+    if (c.bottom > g.bottom) grid.scrollTop += (c.top - g.top) / uiZoomOf(grid) - 48;
+    // Mount only: where the browser opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const words = useMemo(() => fold(query.trim()).split(/\s+/).filter(Boolean), [query]);
   const searched = useMemo(() => (words.length ? items.filter((i) => matches(searchText(i), words)) : items), [items, words, searchText]);
@@ -227,7 +298,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
 
   // The detail pane shows a card that is in the list: the chosen one, else the first. Nothing matches the search or
   // categories: it empties too, rather than offering a hidden card's action
-  const selected = visible.find((i) => idOf(i) === selectedId) ?? visible[0];
+  const selected = visible.find((i) => idOf(i) === selectedId) ?? groups[0]?.items[0];
   const selectedKey = selected ? idOf(selected) : undefined;
   const action = selected ? props.primaryAction(selected) : null;
   const selectedFav = selected ? props.isFavorite(selected) : false;
@@ -291,6 +362,30 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   });
 
   const focusGrid = () => focusEl(cardOf(selectedKey) ?? gridRef.current?.querySelector<HTMLElement>("[data-browser-item]"));
+
+  // The card the cursor was last on, and its place in the wall: when a change takes that card away (unstarred under
+  // Favourites) the cursor goes to the card now in its place, or the empty wall's Clear, never to the page
+  const lastCard = useRef<{ id: string; index: number } | null>(null);
+  const noteCard = (id: string) => {
+    const cards = Array.from(gridRef.current?.querySelectorAll<HTMLElement>("[data-browser-item]") ?? []);
+    lastCard.current = { id, index: Math.max(0, cards.findIndex((c) => c.dataset.browserItem === id)) };
+  };
+  useLayoutEffect(() => {
+    const was = lastCard.current;
+    const grid = gridRef.current;
+    if (!was || !grid) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    if (cardOf(was.id)) return;
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>("[data-browser-item]"));
+    const next = cards[Math.min(was.index, cards.length - 1)] ?? focusables(grid)[0];
+    if (next) {
+      focusEl(next);
+      if (next.dataset.browserItem) noteCard(next.dataset.browserItem);
+    }
+    // After each change of what the wall shows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups]);
 
   /**
    * The d-pad / arrows on a card walk the grid by rows and columns; off the grid's edge: right = detail, up = the
@@ -545,6 +640,9 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
           data-nav-scroll
           aria-label={tx("gridLabel", { label: props.label, shownOf: shownOf })}
           role="group"
+          onScroll={(e) => {
+            scrolled.current = e.currentTarget.scrollTop;
+          }}
           className="relative min-h-0 min-w-0 lg:-me-1 lg:overflow-y-auto lg:pe-1 lg:[scrollbar-width:thin]"
         >
           {groups.length ? (
@@ -553,49 +651,56 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
                 {g.label ? (
                   <h3 className="m-0 mb-2.5 flex items-baseline gap-2.5">
                     <span className="lc-h3">{g.label}</span>
-                    <span className="lc-mono text-[12px] text-lc-slate">{g.items.length}</span>
+                    <span className="lc-mono text-lc-caption text-lc-slate">{g.items.length}</span>
                   </h3>
                 ) : null}
                 {g.runs.map((run, ri) => (
                   <div key={`${run.key}#${ri}`} role={run.key ? "group" : undefined} aria-label={run.key || undefined} className="mb-3 last:mb-0">
-                    {run.key ? <p className="lc-mono m-0 mb-2 text-[12px] text-lc-fog">{run.key}</p> : null}
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,calc(50%-6px)),1fr))] gap-3">
+                    {run.key ? <p className="lc-mono m-0 mb-2 text-lc-caption text-lc-fog">{run.key}</p> : null}
+                    {/* The wall's first arrival: tile after tile (the one under the cursor at once); a filter or a
+                        sort later just shows its tiles where they are */}
+                    <div className={cx("grid grid-cols-[repeat(auto-fill,minmax(min(240px,calc(50%-6px)),1fr))] gap-3", arriving && "lc-stagger")}>
                       {run.items.map((it) => {
                         const id = idOf(it);
                         const isSel = id === selectedKey;
                         const fav = props.isFavorite(it);
                         const main = props.primaryAction(it);
+                        const inUse = props.isInUse ? props.isInUse(it) : main.current === true;
                         const card = props.renderCard(it, { selected: isSel });
                         return (
                           <MediaTile
                             key={id}
                             {...card}
                             // A long name ("Willow Springs International Raceway") takes a second line instead of
-                            // being cut after a few words, and wraps in full on phones; the grid's rows keep their
-                            // tiles one height. The kit's tile keeps one line, so the name brings its own box, and its
-                            // full text on hover
+                            // being cut after a few words, and wraps in full on phones, broken between syllables
+                            // rather than anywhere; the grid's rows keep their tiles one height. The kit's tile keeps
+                            // one line, so the name brings its own box (the detail pane has it whole)
                             title={
                               typeof card.title === "string" ? (
-                                <span
-                                  title={card.title}
-                                  className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] phone:line-clamp-none"
-                                >
+                                <span className="line-clamp-2 whitespace-normal hyphens-auto [overflow-wrap:anywhere] phone:line-clamp-none">
                                   {card.title}
                                 </span>
                               ) : (
                                 card.title
                               )
                             }
-                            // The card in the detail pane is lit white; the cursor is volt
-                            chosen={isSel}
+                            // The one in use is lit white and stays so; the cursor is volt, and the detail pane shows
+                            // the card it is on (pressed)
+                            chosen={inUse}
                             aria-pressed={isSel}
                             // Entering the browser starts on the card it shows (the loaded circuit, the current car)
                             navDefault={isSel}
                             onSelect={() => choose(id)}
-                            className="scroll-mt-12 scroll-mb-2"
+                            // The card the detail pane shows: a short chalk line under it, in the gap between rows
+                            // (the pointer browses with the cursor elsewhere; the keys and pad bring the line along)
+                            className={cx(
+                              "scroll-mt-12 scroll-mb-2",
+                              isSel && "after:pointer-events-none after:absolute after:inset-x-[30%] after:-bottom-2 after:h-0.5 after:rounded-full after:bg-lc-chalk/70",
+                            )}
                             controlProps={{
                               "data-browser-item": id,
                               onFocus: () => {
+                                noteCard(id);
                                 // The d-pad and arrows show what they land on; the mouse only by clicking
                                 if (currentInputMode() !== "pointer" && id !== selectedKey) setSelectedId(id);
                               },
@@ -626,24 +731,27 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
               </section>
             ))
           ) : (
-            <EmptyState
-              icon={<Icon name={filtered ? "search" : "browse"} />}
-              action={
-                filtered ? (
-                  <Button size="sm" variant="secondary" onClick={clearAll}>
-                    {tx("clear")}
-                  </Button>
-                ) : undefined
-              }
-            >
-              {words.length
-                ? narrowLabels.length
-                  ? tx("noMatchesIn", { query: query.trim(), filters: narrowLabels.join(", ") })
-                  : tx("noMatches", { query: query.trim() })
-                : narrowLabels.length
-                  ? tx("noItemsIn", { kind, filters: narrowLabels.join(", ") })
-                  : tx("noItems", { kind })}
-            </EmptyState>
+            // In the middle of the wall's space, which keeps its size (the detail pane beside it does not move)
+            <div className="flex min-h-full items-center justify-center py-8">
+              <EmptyState
+                icon={<Icon name={filtered ? "search" : "browse"} />}
+                action={
+                  filtered ? (
+                    <Button size="sm" variant="secondary" onClick={clearAll}>
+                      {tx("clear")}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {words.length
+                  ? narrowLabels.length
+                    ? tx("noMatchesIn", { query: query.trim(), filters: narrowLabels.join(", ") })
+                    : tx("noMatches", { query: query.trim() })
+                  : narrowLabels.length
+                    ? tx("noItemsIn", { kind, filters: narrowLabels.join(", ") })
+                    : tx("noItems", { kind })}
+              </EmptyState>
+            </div>
           )}
           {props.footnote}
         </div>
@@ -699,8 +807,16 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
                 ) : null}
               </div>
             </>
+          ) : visible.length ? (
+            <p className="lc-body m-0 p-4.5">{tx("pickCard")}</p>
           ) : (
-            <p className="lc-body m-0 p-4.5">{visible.length ? tx("pickCard") : tx("noCard")}</p>
+            // Nothing to show: the wall says why and offers Clear; the pane only keeps its place, its picture well empty
+            <div className="flex flex-col gap-4 p-4.5 phone:p-3.5">
+              <span aria-hidden className="flex aspect-video items-center justify-center rounded-lc-tile bg-lc-well text-lc-dim">
+                <Icon name="browse" size="lg" />
+              </span>
+              <span className="sr-only">{tx("noCard")}</span>
+            </div>
           )}
         </aside>
       </div>
