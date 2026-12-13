@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "use-intl/react";
 import { webHidFfb, wheelFfb } from "@/lib/input/wheel-ffb";
-import { useNotice } from "@/components/ShellNotifications";
+import { useNotice, wrapping } from "@/components/ShellNotifications";
 import { Icon } from "@/components/ui/icons/Icon";
 
 /** How long the notice stays when the player drives off with the wheel unpaired (ms) */
@@ -44,7 +44,8 @@ export function FfbPairPrompt({ wanted, driving = false }: { wanted: boolean; dr
     noticeNow && driving && unpaired,
     () => ({
       tone: "caution",
-      title: tx("driving"),
+      title: wrapping(tx("driving")),
+      announce: tx("driving"),
       duration: DRIVING_NOTICE_MS,
       driving: true,
       icon: <Icon name="wheel" size="md" />,
@@ -70,6 +71,10 @@ export function FfbPairPrompt({ wanted, driving = false }: { wanted: boolean; dr
         // Not offered again until the page is loaded again
         { label: tx("dismiss"), onPress: () => setDismissed(true) },
       ],
+      // Esc or a swipe is a dismissal too, until the page is loaded again
+      onDismiss: (reason) => {
+        if (reason === "user" || reason === "swipe") setDismissed(true);
+      },
     }),
     tx("text"),
   );

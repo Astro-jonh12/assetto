@@ -180,7 +180,7 @@ function readCrashedTrackLoadOnce(store: Store): TrackLoadGuard | null {
 }
 
 /** The page start's advice card, in the top corner: under the start-up lines while they show at the top centre */
-function StartAdvice({ advice, onDismiss }: { advice: PageStartAdvice; onDismiss: () => void }) {
+function StartAdvice({ advice, onDismiss }: { advice: PageStartAdvice | null; onDismiss: () => void }) {
   // Read here, not in TrackGate, so a message's every change never draws the simulator again
   const snap = useNotifications();
   const below = !snap.covered && snap.items.some((i) => i.status === "shown" && i.id.startsWith(START_ID));
@@ -432,7 +432,7 @@ export const TrackGate: React.FC = () => {
           <LibreCorsaSimulator key={`${trackId}:${mount}`} trackId={trackId} onSelectTrack={select} onRestart={restart} />
         </Suspense>
       </RenderProfiler>
-      {startAdvice ? <StartAdvice advice={startAdvice} onDismiss={closeStartAdvice} /> : null}
+      <StartAdvice advice={startAdvice} onDismiss={closeStartAdvice} />
     </>
   );
 };

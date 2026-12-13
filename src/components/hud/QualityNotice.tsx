@@ -47,22 +47,27 @@ export function useQualityNotice(notice: Notice | null, { fpsCap, onCapTo30, dri
   const tx = useTranslations("hud.qualityNotice");
   const cap = useRef(onCapTo30);
   cap.current = onCapTo30;
+  const onTrack = useRef(driving);
+  onTrack.current = driving;
   const capped = fpsCap !== 0 && fpsCap <= 30;
   useEffect(() => {
     if (!notice || seen.has(notice)) return;
     seen.add(notice);
     const icon = <Icon name="graphics" size="md" />;
-    const title = tx(notice.kind);
+    const words = tx(notice.kind);
+    // On track the compact line keeps to one line and cuts its end: these may run to two
+    const title = <span className="whitespace-normal">{words}</span>;
     if (notice.kind === "lowered") {
       // Already up: left as it is (a repeat would hold it up and count it)
       if (!notifications.get(LOWERED)) {
-        notify({ id: LOWERED, key: LOWERED, cooldownMs: LOWERED_COOLDOWN_MS, tone: "caution", icon, title, duration: SHOWN_MS });
+        notify({ id: LOWERED, key: LOWERED, cooldownMs: LOWERED_COOLDOWN_MS, tone: "caution", icon, title, announce: words, duration: SHOWN_MS });
       }
       return;
     }
     if (capped) return;
-    if (!notifications.get(FLOOR)) {
-      notify({ id: FLOOR, key: FLOOR, cooldownMs: FLOOR_COOLDOWN_MS, tone: "caution", icon, title, duration: SHOWN_MS, driving: true });
+    // Off the track the offer alone says it
+    if (onTrack.current && !notifications.get(FLOOR)) {
+      notify({ id: FLOOR, key: FLOOR, cooldownMs: FLOOR_COOLDOWN_MS, tone: "caution", icon, title, announce: words, duration: SHOWN_MS, driving: true });
     }
     if (!notifications.get(CAP)) {
       notify({
@@ -71,7 +76,7 @@ export function useQualityNotice(notice: Notice | null, { fpsCap, onCapTo30, dri
         cooldownMs: FLOOR_COOLDOWN_MS,
         tone: "caution",
         icon,
-        title,
+        title: words,
         actions: [{ label: tx("capTo30"), onPress: () => cap.current() }],
         dismissible: true,
         // A choice: never on track, where nothing is pressed

@@ -65,13 +65,24 @@ export function AccountDialog({
   dismissLatest.current = onDismiss;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  // A press on the scrim closes it, wherever the focus is; only Esc leaves the code field first
+  const pressAt = useRef(-Infinity);
+  useEffect(() => {
+    if (!open) return;
+    const onPress = () => {
+      pressAt.current = performance.now();
+    };
+    document.addEventListener("pointerdown", onPress, true);
+    return () => document.removeEventListener("pointerdown", onPress, true);
+  }, [open]);
   const dismiss = () => {
     if (busyRef.current) return;
     const active = document.activeElement;
     const panel = bodyRef.current?.closest(PANEL);
-    // In the code field, Esc (or B) only leaves the field, as everywhere in the menus: onto the next control here, never
-    // onto a screen below (Settings would take it to its own next row)
-    if (panel && isTextEntry(active) && panel.contains(active)) {
+    const pressed = performance.now() - pressAt.current < 100;
+    // In the code field, Esc only leaves the field, as everywhere in the menus: onto the next control here, never onto
+    // a screen below (Settings would take it to its own next row)
+    if (!pressed && panel && isTextEntry(active) && panel.contains(active)) {
       const list = focusables(panel);
       const next = list.slice(list.indexOf(active as HTMLElement) + 1).find((x) => !isTextEntry(x)) ?? list.find((x) => !isTextEntry(x));
       (active as HTMLElement).blur();

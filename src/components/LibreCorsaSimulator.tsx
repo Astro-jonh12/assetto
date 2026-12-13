@@ -159,7 +159,7 @@ import { noteUsageRecovery } from "@/lib/net/usage-render";
 import { mobileClassGpu } from "@/lib/vr/headset";
 import { notifications, notify } from "@/components/ui/notifications";
 import type { NotificationOver } from "@/components/ui/NotificationCentre";
-import { ShellNotificationCentre, SoundOnInputPrompt } from "@/components/ShellNotifications";
+import { ShellNotificationCentre, SoundOnInputPrompt, wrapping } from "@/components/ShellNotifications";
 import { UiSound } from "@/components/ui/sound/UiSound";
 import { GpuLostNotice } from "@/components/menu/GpuLostNotice";
 import { BrowserAdviceNotice } from "@/components/menu/BrowserAdviceNotice";
@@ -644,11 +644,11 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const [peerStats, setPeerStats] = useState<PeerNetStats[]>([]);
   /**
    * The toast shown when joining a class-locked lobby auto-switches the player's car or blocks a mismatched pick (and
-   * the session's other notes on the race's rules): one at a time, the newest in its place. Under the loading screen it
-   * waits (the centre is covered there), its 4.5 s starting once the screen has gone
+   * the session's other notes on the race's rules): one at a time, the newest in its place (its time starting again).
+   * Under the loading screen it waits (the centre is covered there), its 4.5 s starting once the screen has gone
    */
   const showMpCarNotice = useCallback((text: string) => {
-    notify({ key: "mp-car", tone: "caution", title: text, duration: 4500 });
+    notify({ id: "mp-car", tone: "caution", title: wrapping(text), announce: text, duration: 4500 });
   }, []);
   /** A scheduled race's rules, in a banner from the grid until its lights (playtest #7) */
   const [gridRules, setGridRules] = useState<{ seq: number; rules: RaceRulesSummary; untilMs: number } | null>(null);
@@ -2605,7 +2605,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
 
   // Ultra fell back to WebGL (WebGPU wouldn't start, or its device was lost): told once per failure, once the circuit
   // is on screen so the loading screen doesn't hide it
-  const showGpuToast = useCallback((text: string) => notify({ key: "webgpu-fallback", tone: "caution", title: text, duration: 8000 }), []);
+  const showGpuToast = useCallback(
+    (text: string) => notify({ key: "webgpu-fallback", tone: "caution", title: wrapping(text), announce: text, duration: 8000 }),
+    [],
+  );
   /**
    * The browser is why it runs slowly (browser-advice.ts): said once per device, in the title menu or the pause menu,
    * never while driving. Drawing on the CPU is said over the loading screen already: that load alone can take many
@@ -4610,7 +4613,8 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         </div>
       ) : null}
 
-      {adviceShown && !gpuNoticeKind && !broadcast ? <BrowserAdviceNotice advice={adviceShown} onDismiss={closeAdvice} /> : null}
+      {/* Mounted for good, so it leaves with its motion */}
+      <BrowserAdviceNotice advice={adviceShown && !gpuNoticeKind && !broadcast ? adviceShown : null} onDismiss={closeAdvice} />
 
       {/* Mounted for good, so it leaves with its motion once the picture is back */}
       <GpuLostNotice
