@@ -9,8 +9,8 @@ import { notify } from "@/components/ui/notifications";
 const SHOW_MS = 4000;
 /** How long a track waits for a place (a full stack, the drive) before it goes unannounced (ms) */
 const WAIT_MS = 2000;
-/** One message for the music: a newer track takes the place of the last */
-const KEY = "now-playing";
+/** One message for the music: a newer track takes the place of the last (in place, not counted as a repeat) */
+const ID = "now-playing";
 
 /**
  * The music's new track for four seconds: the title, and the composer under it. Each track once (a track picked up
@@ -26,7 +26,7 @@ export function NowPlayingToast({ nowPlaying }: { nowPlaying: NowPlaying | null 
     // Career has its own music screen
     if (document.documentElement.hasAttribute("data-career-open")) return;
     notify({
-      key: KEY,
+      id: ID,
       priority: "low",
       tone: "neutral",
       icon: <Icon name="music" size="md" />,
