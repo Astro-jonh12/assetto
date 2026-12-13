@@ -157,7 +157,7 @@ import { prepareWebGPURenderer, rendererFor, rendererOverride, wantsHdrOutput, w
 import { probeWebGPU } from "@/lib/render/webgpu-support";
 import { noteUsageRecovery } from "@/lib/net/usage-render";
 import { mobileClassGpu } from "@/lib/vr/headset";
-import { notifications, notify } from "@/components/ui/notifications";
+import { notify } from "@/components/ui/notifications";
 import type { NotificationOver } from "@/components/ui/NotificationCentre";
 import { ShellNotificationCentre, SoundOnInputPrompt, wrapping } from "@/components/ShellNotifications";
 import { UiSound } from "@/components/ui/sound/UiSound";
@@ -355,15 +355,6 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const [session, setSession] = useState<DriveSession | null>(null);
   const sessionRef = useRef<DriveSession | null>(null);
   sessionRef.current = session;
-  // Development builds only: the end-to-end checks reach the drive and the notifications from the page
-  useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
-    const w = window as unknown as { __lcShell?: unknown };
-    w.__lcShell = { session: () => sessionRef.current, notifications };
-    return () => {
-      delete w.__lcShell;
-    };
-  }, []);
   /** The browser gave this page no WebGL context: only a page reload (or a browser restart) can bring it back */
   const [webglRefused, setWebglRefused] = useState(false);
 
