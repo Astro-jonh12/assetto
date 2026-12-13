@@ -1501,11 +1501,34 @@ export function parsePlayerSettings(raw: unknown): PlayerSettings {
   };
 }
 
+/** Where the kit kept the interface sound before Settings > Audio had its rows (development builds only) */
+const OLD_UI_SOUND_KEY = "bugesera.uiSound.v1";
+
+/**
+ * Carries the kit's old interface sound into a save that has none of its own (in place, before it is parsed): true when
+ * it did. A save that has one keeps it, so the sound never comes on for a player who turned it off
+ */
+function carryOldUiSound(json: unknown, old: string | null): boolean {
+  if (old === null || !isObj(json) || !isObj(json.audio) || json.audio.uiSound !== undefined) return false;
+  let o: unknown;
+  try {
+    o = JSON.parse(old);
+  } catch {
+    return false;
+  }
+  if (!isObj(o)) return false;
+  json.audio.uiSound = bool(o.enabled, false);
+  json.audio.uiSoundSet = oneOf(o.set, UI_SOUND_SET_CHOICES, DEFAULT_AUDIO_SETTINGS.uiSoundSet);
+  json.audio.uiSoundVolume = num(o.volume, 0, 1, DEFAULT_AUDIO_SETTINGS.uiSoundVolume);
+  return true;
+}
+
 export function loadPlayerSettings(): PlayerSettings {
   let settings = defaultPlayerSettings();
   let rawProfile: unknown = undefined;
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const oldUiSound = localStorage.getItem(OLD_UI_SOUND_KEY);
     const polarityV2 = localStorage.getItem(FFB_POLARITY_V2_KEY) === "1";
     const spotterOffV2 = localStorage.getItem(SPOTTER_DEFAULT_OFF_V2_KEY) === "1";
     const autoQualityV2 = localStorage.getItem(AUTO_QUALITY_ON_V2_KEY) === "1";
@@ -1515,8 +1538,9 @@ export function loadPlayerSettings(): PlayerSettings {
     if (raw) {
       const json: unknown = JSON.parse(raw);
       rawProfile = isObj(json) ? json.profile : undefined;
+      const carried = carryOldUiSound(json, oldUiSound);
       settings = parsePlayerSettings(json);
-      let migrated = false;
+      let migrated = carried;
       if (!polarityV2 && settings.wheel.ffbInvert) {
         settings = { ...settings, wheel: { ...settings.wheel, ffbInvert: false } };
         if (isObj(json) && isObj(json.wheel)) {
@@ -1562,6 +1586,8 @@ export function loadPlayerSettings(): PlayerSettings {
       if (migrated) {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(json));
       }
+      // The kit's old key goes only once its value is stored above (a failed write skips this); otherwise it stays, unread
+      if (carried) localStorage.removeItem(OLD_UI_SOUND_KEY);
     }
     // Only after the migrated settings are stored (a failed write above skips it); nothing to migrate otherwise
     if (!polarityV2) localStorage.setItem(FFB_POLARITY_V2_KEY, "1");
