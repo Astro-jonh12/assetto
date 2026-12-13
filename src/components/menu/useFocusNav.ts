@@ -6,7 +6,8 @@ import { isMenuNavSuspended, padKey } from "./useMenuNav";
 import { notePadInput } from "./input-mode";
 import { focusOnHover, isTextEntry } from "./focus-hover";
 // The one selector of what can hold the focus, shared with the kit's dialogs and popovers (their Tab trap)
-import { FOCUSABLE } from "@/components/ui/focusable";
+import { FOCUSABLE } from "@/components/ui/focusable";
+import { queueUiSound } from "@/components/ui/sound/useUiSound";
 export { focusOnHover };
 
 /**
@@ -645,6 +646,8 @@ export function useFocusNav(rootRef: React.RefObject<HTMLElement | null>, option
               leaveTextField(a as HTMLElement);
               return;
             }
+            // B has no event of its own for the interface sound: said here, where it steps back (docs/DESIGN.md §12)
+            if (o.onBack || backHandlers.length) queueUiSound("back");
             goBack();
           },
           () => o.onStart?.(),
