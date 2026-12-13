@@ -47,6 +47,8 @@ export interface PitFrame {
   punctures: number;
   /** The crew may start work: the race is on and the car is the player's */
   canService: boolean;
+  /** A long frame or the grace after one (frame-gap.ts `speedHeld`): the speeding call's timer stands still */
+  guarded?: boolean;
 }
 
 export interface PitStepResult {
@@ -198,7 +200,9 @@ export class PitStopManager {
     // In the zone the limiter is its own: one switched on by hand before the entry line goes off with it at the exit line
     if (spot.inLimitZone) this.manualLimiter = false;
     // Speeding in the zone
-    if (spot.inLimitZone && speedKmh > this.limitKmh + SPEEDING_MARGIN_KMH) this.overS += f.dtS;
+    if (f.guarded) {
+      // (neither counted nor cleared: the driver is given the time to take the car back)
+    } else if (spot.inLimitZone && speedKmh > this.limitKmh + SPEEDING_MARGIN_KMH) this.overS += f.dtS;
     else this.overS = 0;
     if (this.overS >= SPEEDING_S && !this.calledThisVisit) {
       this.calledThisVisit = true;

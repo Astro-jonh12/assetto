@@ -111,6 +111,8 @@ export class JumpStartWatch {
   private bigJump = false;
   private startPosition: number | null = null;
   private judged = false;
+  /** The lap distance last seen while held (m), for the frames a long frame keeps out of the count (frame-gap.ts) */
+  private lastDistM: number | null = null;
 
   get jumped(): boolean {
     return this.jumpedNow;
@@ -133,18 +135,29 @@ export class JumpStartWatch {
     this.bigJump = false;
     this.startPosition = null;
     this.judged = false;
+    this.lastDistM = null;
   }
 
   /**
    * One frame, with the car's speed (m/s, forwards +) and, in a race, its place (1 = leading) and lap distance (m) on
    * a lap `lapLengthM` long. Returns "jump" on the frame the start becomes a jump start, "verdict" on the first frame
-   * after the lights with one to call, null otherwise
+   * after the lights with one to call, null otherwise. `guarded`: a long frame or the grace after one
+   * (`FrameGapState.speedHeld`): what the car moves in it is not counted, and nothing is called in it
    */
-  update(dtS: number, held: boolean, speedMs: number, position?: number, distM?: number, lapLengthM?: number): "jump" | "verdict" | null {
+  update(
+    dtS: number,
+    held: boolean,
+    speedMs: number,
+    position?: number,
+    distM?: number,
+    lapLengthM?: number,
+    guarded = false
+  ): "jump" | "verdict" | null {
     if (!held) {
       this.movedM = 0;
       this.spotM = null;
       this.startPosition = null;
+      this.lastDistM = null;
       if (this.jumpedNow && !this.judged) {
         this.judged = true;
         return "verdict";
@@ -152,8 +165,23 @@ export class JumpStartWatch {
       return null;
     }
     if (this.startPosition === null && position !== undefined) this.startPosition = position;
+    const hasDist = distM !== undefined && Number.isFinite(distM);
+    if (guarded) {
+      // The spot moves with the car: what it covered in these frames is taken out of the count (the speed path adds
+      // nothing). A jump start already called stands
+      if (hasDist) {
+        if (this.spotM !== null && this.lastDistM !== null) {
+          const L = lapLengthM && lapLengthM > 0 ? lapLengthM : Infinity;
+          const d = (distM as number) - this.lastDistM;
+          this.spotM += Number.isFinite(L) ? ((((d + L / 2) % L) + L) % L) - L / 2 : d;
+        } else this.spotM ??= distM as number;
+        this.lastDistM = distM as number;
+      }
+      return null;
+    }
     if (distM !== undefined && Number.isFinite(distM)) {
       this.spotM ??= distM;
+      this.lastDistM = distM;
       const L = lapLengthM && lapLengthM > 0 ? lapLengthM : Infinity;
       const d = distM - this.spotM;
       this.movedM = Number.isFinite(L) ? ((((d + L / 2) % L) + L) % L) - L / 2 : d;
@@ -330,14 +358,16 @@ export class RollingStartSpeedWatch {
    * One frame. Enforces the rolling-start speed limit continuously during formation (`active === true`) and again on
    * the green-flag transition (`active` flipping `true -> false` with `greenCheck === true`). Returns `'penalty'` when
    * a penalty is first issued or escalated from +5 s to +10 s; read `lastAddedS` for the incremental seconds added.
+   * `guarded`: a long frame or the grace after one (`FrameGapState.speedHeld`): the timers stand still, and a green
+   * flag that falls in it is not checked.
    */
-  update(dtS: number, active: boolean, speedKmh: number, paceMs: number, greenCheck = true): 'penalty' | null {
+  update(dtS: number, active: boolean, speedKmh: number, paceMs: number, greenCheck = true, guarded = false): 'penalty' | null {
     const dt = Number.isFinite(dtS) && dtS > 0 ? dtS : 0;
     const v = Number.isFinite(speedKmh) ? speedKmh : 0;
     if (active) {
       this.wasActive = true;
       if (Number.isFinite(paceMs) && paceMs > 0) this.lastPaceKmh = paceMs * 3.6;
-      if (dt <= 0) return null;
+      if (dt <= 0 || guarded) return null;
       const overKmh = v - this.lastPaceKmh;
       if (overKmh > ROLLING_OVERSPEED_TOLERANCE_KMH) this.overS += dt;
       else this.overS = Math.max(0, this.overS - dt * 0.5);
@@ -363,7 +393,7 @@ export class RollingStartSpeedWatch {
     this.wasActive = false;
     this.overS = 0;
     this.bigOverS = 0;
-    if (!greenCheck || !(dtS >= 0)) return null;
+    if (!greenCheck || guarded || !(dtS >= 0)) return null;
     const overKmh = v - this.lastPaceKmh;
     if (!this.bigNow && overKmh > ROLLING_JUMP_SPEED_KMH) {
       const prev = this.penaltyS;

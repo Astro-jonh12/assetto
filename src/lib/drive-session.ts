@@ -137,6 +137,7 @@ import { flagMultiplayerRace } from "@/lib/sim/mp-flags"; // polish:D
 import { vehicleOwnSpeedMs } from "@/lib/sim/own-pace";
 import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from "@/lib/sim/race-session";
 import { CarDamage } from "@/lib/sim/car-damage";
+import { FrameGapGuard } from "@/lib/sim/frame-gap";
 import { followedCarOvertakingRules } from "@/lib/sim/replay-focus-rules";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
@@ -1418,6 +1419,10 @@ export class DriveSession {
     const kbInput = { throttle: 0, brake: 0, clutch: 0, padClutch: 0 };
     /** A manual start: the clutch watched through the lights, and Gear up held as the clutch when none is bound */
     const jumpWatch = new JumpStartWatch();
+    /** Long frames, for the start's, the pit lane's and the limits' watches (frame-gap.ts) */
+    const frameGapGuard = new FrameGapGuard();
+    /** The page was hidden or lost the focus since the last frame: a gap in the frames then earns no grace */
+    let pageAwaySinceFrame = false;
     /** The assisted launch's limiter holds the car to a rolling start's formation pace this frame (`rollingAutoLimiterMs`) */
     let rollingAutoLimiterOn = false;
     const rollingSpeedWatch = new RollingStartSpeedWatch();
@@ -4988,6 +4993,8 @@ export class DriveSession {
 
     // A hidden tab stops the frame loop: zero the wheel rather than leave it holding the last force
     const onVisibilityChange = () => {
+      // (the gap in the frames is the player's own doing: no grace for the start's and the limits' watches)
+      pageAwaySinceFrame = true;
       if (!document.hidden) {
         shownAtMs = performance.now();
         return;
@@ -5023,6 +5030,8 @@ export class DriveSession {
       physicalKeys.clear();
       // Their keyups go to another window: the keys would stay swallowed, and a held camera key would open the panel
       clearCameraKeyState();
+      // (a gap in the frames now is the player's own doing: frame-gap.ts)
+      pageAwaySinceFrame = true;
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
@@ -7532,7 +7541,12 @@ export class DriveSession {
       }
       // A hitch (GC, shader compile, a slow commit) is caught up in full, up to a quarter second, so the car never
       // drops into slow motion; a longer stall (hidden tab, debugger) is not
-      const dtSeconds = Math.min((nowMs - lastTimeMs) / 1000, MAX_FRAME_CATCH_UP_S);
+      const rawDtSeconds = (nowMs - lastTimeMs) / 1000;
+      const dtSeconds = Math.min(rawDtSeconds, MAX_FRAME_CATCH_UP_S);
+      // The frame's raw time for the watches that time the driving (frame-gap.ts): a long frame is not the driver's.
+      // Kept per frame: online, a frame's judging runs in the next (`afterStep`)
+      const frameGap = frameGapGuard.update(rawDtSeconds, pageAwaySinceFrame);
+      pageAwaySinceFrame = false;
       displayRate.add(nowMs - lastTimeMs);
       lastTimeMs = nowMs;
       // Pull the latest zero-copy SAB snapshot before `onlineTail` runs so high-Hz displays don't wait for `onmessage`
@@ -8192,7 +8206,8 @@ export class DriveSession {
           physics.telemetry.speedMs,
           physics.telemetry.race?.position,
           physics.sMeters,
-          track.totalLengthM
+          track.totalLengthM,
+          frameGap.speedHeld
         );
         if (startCall === "jump") console.info(`[race] jump start`);
         if (startCall === "verdict") {
@@ -8230,6 +8245,7 @@ export class DriveSession {
             damage: dmg?.overall ?? physics.telemetry.practiceDamage?.overall ?? 0,
             punctures: dmg?.punctured?.filter(Boolean).length ?? 0,
             canService: !coolDown.active && !aiField?.playerFrozen && physics.telemetry.race?.phase !== "finished",
+            guarded: frameGap.speedHeld,
           });
           if (step.speeding) {
             const detail = tx("game.pit.speeding", { limit: pitStop.limitKmh });
@@ -8438,7 +8454,8 @@ export class DriveSession {
                 Boolean(rfNow),
                 physics.telemetry.speedKmh,
                 rfNow?.paceMs ?? 0,
-                status?.phase === "racing"
+                status?.phase === "racing",
+                frameGap.speedHeld
               )
             : null;
         if (rollingCall === "penalty") {
@@ -8640,6 +8657,8 @@ export class DriveSession {
                 : physics.sMeters > track.pointToPoint.finishS && physics.sMeters <= track.pointToPoint.endS
                   ? undefined
                   : "run",
+              longFrame: frameGap.long,
+              freezeGrace: frameGap.freezeGrace,
             });
             // In an AI race, the verdict on the race's lap count (the car's own counts from its first crossing of the line,
             // the race's from the lights: the two move together, so the difference now carries the excursion's lap over)
