@@ -616,6 +616,22 @@
       "label": "Race event cards",
       "hint": "Shows driver cards in AI races for wins, lead changes, fastest laps, pit stops and retirements, plus battle forecast banners."
     },
+    "noticeSize": {
+      "label": "Race notices",
+      "hint": "Compact shows track-limit, flag and penalty notices as one slim line, without the detail line.",
+      "options": {
+        "full": "Full",
+        "compact": "Compact"
+      }
+    },
+    "raceMessages": {
+      "label": "Race messages",
+      "hint": "Penalties only hides yellow and green flag notices, \"Track clear\" and the off-track notice. Penalties, warnings, blue flags and disqualifications always show.",
+      "options": {
+        "all": "All",
+        "penalties": "Penalties only"
+      }
+    },
     "boardWidget": {
       "label": "Lap board",
       "options": {

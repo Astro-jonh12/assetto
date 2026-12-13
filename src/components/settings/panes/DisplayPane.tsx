@@ -41,6 +41,8 @@ import {
   playerNames,
   preRaceShow,
   raceEventCards,
+  noticeSize,
+  raceMessages,
   gtLikeRows,
   pressureUnit,
   quality,
@@ -219,7 +221,7 @@ export function HudTab() {
       <GtSimCard />
       {/* TinyPedal's modular widget switches, while it is the one chosen */}
       <TinyPedalCard />
-      <SettingsCard title={tx("title")} rows={[deltaBar, lapSummary, mirror, radar, playerNames, preRaceShow, fullPodium, raceEventCards, boardWidget, engineeringTelemetry, fpsCounter, ...hudAdvanced]} />
+      <SettingsCard title={tx("title")} rows={[deltaBar, lapSummary, mirror, radar, playerNames, preRaceShow, fullPodium, raceEventCards, noticeSize, raceMessages, boardWidget, engineeringTelemetry, fpsCounter, ...hudAdvanced]} />
     </>
   );
 }

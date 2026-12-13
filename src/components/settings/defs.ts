@@ -1364,6 +1364,27 @@ export const raceEventCards = toggle({
   hint: () => rt("raceEventCards.hint"),
   ...hud("raceEventCards"),
 });
+/** Race control's notices at the top centre: their size, and which of them show (components/hud/race-messages.ts) */
+export const noticeSize = choice("segmented", {
+  id: "noticeSize",
+  get label() { return rt("noticeSize.label"); },
+  hint: () => rt("noticeSize.hint"),
+  options: () => [
+    { id: "full", label: rt("noticeSize.options.full") },
+    { id: "compact", label: rt("noticeSize.options.compact") },
+  ],
+  ...hud("noticeSize"),
+});
+export const raceMessages = choice("segmented", {
+  id: "raceMessages",
+  get label() { return rt("raceMessages.label"); },
+  hint: () => rt("raceMessages.hint"),
+  options: () => [
+    { id: "all", label: rt("raceMessages.options.all") },
+    { id: "penalties", label: rt("raceMessages.options.penalties") },
+  ],
+  ...hud("raceMessages"),
+});
 export const boardWidget = choice("segmented", {
   id: "boardWidget",
   get label() { return rt("boardWidget.label"); },

@@ -72,6 +72,7 @@ import { PitStopOverlay } from "./hud/PitStopOverlay";
 import { TyreCallChip } from "./hud/TyreCallChip";
 import { QualityNotice } from "./hud/QualityNotice";
 import { RaceIncidentFeed } from "./hud/RaceIncidentFeed";
+import { noticesCompact } from "./hud/race-messages";
 import { DamageWidget } from "./hud/DamageWidget";
 import { carClassCode } from "./hud/styles/game-style-parts";
 import { DamageAlert, useDamageAlert } from "./hud/DamageAlert";
@@ -654,6 +655,9 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
   // A layout that shows race control's calls or the pit stop itself (now, with the player's switches): the shared
   // notices step aside for those
   const ownCalls = ownsNotices(style?.ownRaceControl, hud);
+  // The player's say over the shared notices (Settings > Display > HUD): one slim line each, and which of them show
+  const compactNotices = noticesCompact(hud, phone);
+  const raceMessages = hud?.raceMessages ?? "all";
   // GT-Like's own pit-lane panel counts as the layout showing the pit stop itself
   const ownPitStop = ownsNotices(style?.ownPit, hud) || gtPitPanel;
   const thirdPartySkin = thirdPartySkinOf(preset, phone);
@@ -983,6 +987,8 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
                 race={Boolean(t.race)}
                 yellow={Boolean(t.race?.yellow || t.race?.vsc)}
                 yellowGiveBack={t.race?.giveBack}
+                compact={compactNotices}
+                show={raceMessages}
               />
             ),
           )
@@ -1006,6 +1012,8 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
             blueFlagWarn={race.blueFlagWarn}
             lappedAhead={race.lappedAhead}
             vsc={race.vsc}
+            compact={compactNotices}
+            show={raceMessages}
           />
         ) : null}
         {!lightsPhase ? <DamageAlert event={damageAlert} carClass={carClass} /> : null}
