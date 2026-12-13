@@ -160,5 +160,16 @@
     "tyres": "{title} (ban)",
     "engineSound": "{title} (suara mesin)",
     "sound": "{title} (suara)"
+  },
+  "notifications": {
+    "region": "Notifikasi",
+    "dismiss": "Tutup",
+    "notNow": "Nanti saja",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, other {# kali}}"
+  },
+  "hold": {
+    "again": "Tekan lagi untuk konfirmasi",
+    "spoken": "Tahan untuk konfirmasi, atau tekan dua kali."
   }
 }

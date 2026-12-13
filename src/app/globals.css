@@ -2045,3 +2045,332 @@ html[data-bmc-code] #bmc-iframe {
 }
 
 /* ---- end of kit polish ---- */
+
+/* ---- notifications (src/components/ui: NotificationCentre, PromptPill, Progress, HoldToConfirm) ---- */
+
+/* The classes sit in the components layer, so a caller's utilities win; keyframes stay outside it */
+@layer components {
+  /*
+   * A message in a stack sits where its transform says (NotificationCentre.tsx works out --lc-n-y, --lc-n-sx and
+   * --lc-n-sy from the measured sizes): compressed, the older ones fold behind the newest; laid out, one under another.
+   * It comes in from its slot's edge (a short rise, base) and leaves quicker (fast), and the stack moves round it on the
+   * same curve. Transform and opacity only. A swipe moves it with the finger (no transition), then it carries on the
+   * way it was thrown. Reduced motion fades; iOS swaps at once.
+   */
+  .lc-n-item {
+    --lc-n-from: -12px;
+    translate: 0 var(--lc-n-y, 0px);
+    scale: var(--lc-n-sx, 1) var(--lc-n-sy, 1);
+    transform-origin: 50% 0;
+    transition-property: translate, scale, opacity;
+    transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+    transition-timing-function: var(--ease-lc);
+  }
+
+  .lc-n-item[data-edge="bottom"] {
+    --lc-n-from: 12px;
+    transform-origin: 50% 100%;
+  }
+
+  .lc-n-item[data-state="exit"] {
+    opacity: 0;
+    translate: 0 calc(var(--lc-n-y, 0px) + var(--lc-n-from) * 0.6 * var(--lc-motion-travel));
+    scale: calc(var(--lc-n-sx, 1) * (1 - 0.02 * var(--lc-motion-travel))) calc(var(--lc-n-sy, 1) * (1 - 0.02 * var(--lc-motion-travel)));
+    transition-duration: calc(var(--transition-duration-lc-fast) * var(--lc-motion-time));
+    transition-timing-function: var(--ease-lc-exit);
+  }
+
+  /* Thrown sideways: it carries on past its own width the way the finger went */
+  .lc-n-item[data-state="exit"][data-swiped="x"] {
+    translate: calc(var(--lc-n-out) * 70% * var(--lc-motion-travel)) var(--lc-n-y, 0px);
+    scale: var(--lc-n-sx, 1) var(--lc-n-sy, 1);
+  }
+
+  .lc-n-item[data-state="exit"][data-swiped="y"] {
+    translate: 0 calc(var(--lc-n-y, 0px) + var(--lc-n-out) * 2.5rem * var(--lc-motion-travel));
+  }
+
+  .lc-n-item[data-swiping] {
+    translate: var(--lc-n-dx, 0px) calc(var(--lc-n-y, 0px) + var(--lc-n-dy, 0px));
+    opacity: var(--lc-n-fade, 1);
+    transition-property: none;
+    touch-action: none;
+  }
+
+  .lc-n-item {
+    touch-action: pan-y;
+  }
+
+  @starting-style {
+    .lc-n-item[data-state="open"] {
+      opacity: 0;
+      translate: 0 calc(var(--lc-n-y, 0px) + var(--lc-n-from) * var(--lc-motion-travel));
+      scale: calc(var(--lc-n-sx, 1) * (1 - 0.02 * var(--lc-motion-travel))) calc(var(--lc-n-sy, 1) * (1 - 0.02 * var(--lc-motion-travel)));
+    }
+  }
+
+  /*
+   * Behind the newest, a message shows only as an edge, drawn to the front one's width: its words fade out (they would
+   * be stretched) and its surface takes a little light, so the fold reads against a dark screen. As the stack opens the
+   * words come back a moment after it has mostly moved.
+   */
+  .lc-n-body {
+    transition: opacity calc(var(--transition-duration-lc-fast) * var(--lc-motion-time)) var(--ease-lc);
+  }
+
+  .lc-n-item[data-expanded] .lc-n-body {
+    transition-delay: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+  }
+
+  .lc-n-item[data-behind] .lc-n-body,
+  .lc-n-item[data-behind] .lc-n-timer {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+
+  .lc-n-item .lc-n-surface::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--color-lc-chalk) 7%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-lc-chalk) 9%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity calc(var(--transition-duration-lc-fast) * var(--lc-motion-time)) var(--ease-lc);
+  }
+
+  .lc-n-item[data-behind] .lc-n-surface::after {
+    opacity: 1;
+  }
+
+  /* Laid out, the gap under each message still holds the pointer, so passing between them does not fold the stack */
+  .lc-n-item[data-expanded]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: var(--lc-n-gap, 8px);
+  }
+
+  .lc-n-item[data-expanded][data-edge="bottom"]::after {
+    top: auto;
+    bottom: 100%;
+  }
+
+  /* The time a message has left: a hairline along its foot that drains while its timer runs and stands while held */
+  .lc-n-timer {
+    opacity: 0.45;
+    scale: var(--lc-n-frac, 1) 1;
+    transform-origin: 0 50%;
+  }
+
+  .lc-n-timer:dir(rtl) {
+    transform-origin: 100% 50%;
+  }
+
+  .lc-n-timer[data-running] {
+    animation: lc-n-timer var(--lc-n-left, 0ms) linear forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lc-n-timer {
+      display: none;
+    }
+  }
+
+  :root[data-motion="reduce"] .lc-n-timer,
+  :root[data-motion="off"] .lc-n-timer {
+    display: none;
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    .lc-n-timer {
+      display: none;
+    }
+  }
+
+  /*
+   * A progress bar's fill (Progress.tsx) slides to its value by translate. A new value runs from where the fill is drawn
+   * to the value on the house curve (the first 4 % of the run, about 320 ms), then creeps on a little, slower and
+   * slower, so a long gap never looks stuck; it never runs back. Two names take turns, so each new value restarts it. No
+   * run as it mounts; reduced motion and iOS jump to each value.
+   */
+  .lc-progress-fill {
+    translate: calc((var(--lc-p-to, 0) - 1) * 100%) 0;
+  }
+
+  .lc-progress-fill[data-run="a"] {
+    /* ui-allow: off-token-duration the creep between two updates is a long run, not a step */
+    animation: lc-progress-a 8s linear forwards;
+  }
+
+  .lc-progress-fill[data-run="b"] {
+    /* ui-allow: off-token-duration the creep between two updates is a long run, not a step */
+    animation: lc-progress-b 8s linear forwards;
+  }
+
+  /* Work with no measure yet: a short band sweeps across the track */
+  .lc-progress-band {
+    width: 40%;
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-progress-band 1.4s var(--ease-lc) infinite;
+  }
+
+  /*
+   * A progress ring: a faint track and two half rings, each clipped to its side and turned by rotate (Progress.tsx plans
+   * the turn so the right half fills first and the left half after it, at one even pace). Indeterminate, a quarter arc
+   * spins. Reduced motion and iOS: still.
+   */
+  .lc-ring-track,
+  .lc-ring-arc,
+  .lc-ring-spin {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: var(--lc-ring-w, 2px) solid transparent;
+  }
+
+  .lc-ring-track {
+    border-color: currentColor;
+    opacity: 0.2;
+  }
+
+  .lc-ring-half {
+    position: absolute;
+    inset: 0;
+  }
+
+  .lc-ring-right {
+    clip-path: inset(0 0 0 50%);
+  }
+
+  .lc-ring-left {
+    clip-path: inset(0 50% 0 0);
+  }
+
+  .lc-ring-arc {
+    border-left-color: currentColor;
+    border-bottom-color: currentColor;
+    transition-property: rotate;
+    transition-timing-function: linear;
+  }
+
+  .lc-ring-spin {
+    border-top-color: currentColor;
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-ring-spin 0.9s linear infinite;
+  }
+
+  /*
+   * A hold's fill (HoldToConfirm.tsx) grows across the button from its start at an even pace while it is held, and
+   * drains back the same way when it is let go early. It is the hold's only sign of how long is left, so it runs under
+   * reduced motion too (it fills in place; nothing travels).
+   */
+  .lc-hold-fill {
+    scale: var(--lc-hold, 0) 1;
+    transform-origin: 0 50%;
+    transition-property: scale;
+    transition-timing-function: linear;
+  }
+
+  .lc-hold-fill:dir(rtl) {
+    transform-origin: 100% 50%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lc-progress-fill[data-run],
+    .lc-ring-spin {
+      animation: none;
+    }
+    .lc-progress-band {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+  }
+
+  :root[data-motion="reduce"] :is(.lc-progress-fill[data-run], .lc-ring-spin),
+  :root[data-motion="off"] :is(.lc-progress-fill[data-run], .lc-ring-spin) {
+    animation: none;
+  }
+
+  :root[data-motion="reduce"] .lc-progress-band,
+  :root[data-motion="off"] .lc-progress-band {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+
+  :root[data-motion="off"] .lc-ring-arc {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    .lc-progress-fill[data-run],
+    .lc-ring-spin {
+      animation: none;
+    }
+    .lc-progress-band {
+      animation: none;
+      width: 100%;
+      opacity: 0.4;
+    }
+    .lc-ring-arc {
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
+    }
+  }
+}
+
+@keyframes lc-n-timer {
+  to {
+    scale: 0 1;
+  }
+}
+
+@keyframes lc-progress-a {
+  0% {
+    translate: calc((var(--lc-p-from) - 1) * 100%) 0;
+    animation-timing-function: var(--ease-lc);
+  }
+  4% {
+    translate: calc((var(--lc-p-to) - 1) * 100%) 0;
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.3, 1);
+  }
+  100% {
+    translate: calc((var(--lc-p-creep) - 1) * 100%) 0;
+  }
+}
+
+@keyframes lc-progress-b {
+  0% {
+    translate: calc((var(--lc-p-from) - 1) * 100%) 0;
+    animation-timing-function: var(--ease-lc);
+  }
+  4% {
+    translate: calc((var(--lc-p-to) - 1) * 100%) 0;
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.3, 1);
+  }
+  100% {
+    translate: calc((var(--lc-p-creep) - 1) * 100%) 0;
+  }
+}
+
+@keyframes lc-progress-band {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+
+@keyframes lc-ring-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---- end of notifications ---- */

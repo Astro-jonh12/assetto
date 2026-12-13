@@ -160,5 +160,16 @@
     "tyres": "{title} (pneumatici)",
     "engineSound": "{title} (suono del motore)",
     "sound": "{title} (suono)"
+  },
+  "notifications": {
+    "region": "Notifiche",
+    "dismiss": "Chiudi",
+    "notNow": "Non ora",
+    "countShort": "×{count}",
+    "countSpoken": "{count, plural, one {una volta} other {# volte}}"
+  },
+  "hold": {
+    "again": "Premi di nuovo per confermare",
+    "spoken": "Tieni premuto per confermare o premi due volte."
   }
 }
