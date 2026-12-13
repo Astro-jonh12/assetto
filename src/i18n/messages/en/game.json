@@ -1138,6 +1138,7 @@
     "restartMulligan": "{count, plural, one {Uses a mulligan: # left} other {Uses a mulligan: # left}}",
     "carAutoSwitched": "Switched to {car}: lobby locked to {rule}",
     "carBlockedByLobby": "Car locked to {rule} while in this lobby",
+    "carChangedTo": "Car changed to {name}",
     "racingLineHeld": "Racing line is controlled by the room host",
     "webgpuFallback": "WebGPU couldn't start for Ultra quality: using High instead",
     "webgpuFirefox": "WebGPU for Ultra quality isn't supported on Firefox yet: using High instead",

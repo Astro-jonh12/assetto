@@ -34,6 +34,7 @@ import { carModelSource, carPermissionBy } from "@/lib/model-source";
 import { supportOf } from "@/lib/modder-support";
 import { useStoreBuild } from "@/lib/use-store-build";
 import { popularRank, usePopularRanks } from "@/lib/net/use-popular";
+import { carAppliedOnLeave } from "./browser-leave";
 
 const byName = (a: CarDefinition, b: CarDefinition) => a.title.localeCompare(b.title);
 const QUALITIES: readonly CarQuality[] = ["own", "shared", "era"];
@@ -183,12 +184,21 @@ export const CarBrowser: React.FC<{
   raceEntered?: boolean;
   /** Leaves the scheduled race entered: a car it refuses is then offered with "Leave race", which also picks it */
   onLeaveRace?: () => void;
-}> = ({ carId, onChangeCar, selectedLivery, onChangeLivery, library, onClose, toolbar, lockedReason, lobbyRestriction, raceEntered, onLeaveRace }) => {
+  /**
+   * The browser was left (another panel, Close, the menu itself) with another car picked and "Choose car" never
+   * pressed: that car, where Choose car was on offer for it (browser-leave.ts). The caller changes the car and says
+   * so; it must not navigate, as `onChangeCar` may (the browser is already going). Absent, the pick is dropped
+   */
+  onLeaveWithCar?: (car: CarId) => void;
+}> = ({ carId, onChangeCar, selectedLivery, onChangeLivery, library, onClose, toolbar, lockedReason, lobbyRestriction, raceEntered, onLeaveRace, onLeaveWithCar }) => {
   const storeBuild = useStoreBuild();
   const tx = useTranslations("menu.carBrowser");
   const classes = carClassesInUse();
   const [hoveredLivery, setHoveredLivery] = useState<{ carId: CarId; id: string } | null>(null);
   const [hoveredSkin, setHoveredSkin] = useState<{ carId: CarId; id: string } | null>(null);
+  // As they are when the browser is left (it tells `onLeave` while unmounting, after its last render)
+  const liveRef = useRef({ carId, lockedReason, lobbyRestriction, onLeaveWithCar });
+  liveRef.current = { carId, lockedReason, lobbyRestriction, onLeaveWithCar };
   const qualities = QUALITIES.filter((q) => CARS.some((c) => c.quality === q));
   const favs = library?.library.favorites.cars ?? [];
   const recent = library?.library.recent.cars ?? [];
@@ -265,6 +275,21 @@ export const CarBrowser: React.FC<{
       isFavorite={(c) => favs.includes(c.id)}
       onToggleFavorite={library ? (c) => library.onToggleFavorite("cars", [c.id]) : undefined}
       onClose={onClose}
+      onLeave={
+        onLeaveWithCar
+          ? (c) => {
+              const live = liveRef.current;
+              const take = carAppliedOnLeave({
+                pickedId: c.id,
+                currentId: live.carId,
+                locked: Boolean(live.lockedReason),
+                allowed: !live.lobbyRestriction || live.lobbyRestriction.allowedVehicles.includes(c.physics),
+                known: CARS.some((k) => k.id === c.id),
+              });
+              if (take) live.onLeaveWithCar?.(c.id);
+            }
+          : undefined
+      }
       toolbar={toolbar}
       renderCard={(c) => ({
         media: <CarThumb car={c} liveryId={carTakesLivery(c.id) ? selectedLivery.id : undefined} className="p-2.5 pt-9" />,

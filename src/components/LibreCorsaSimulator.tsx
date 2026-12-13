@@ -2597,6 +2597,21 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   // is on screen so the loading screen doesn't hide it
   const { toasts: gpuToasts, show: showGpuToast } = useToasts(8000);
   /**
+   * The title's car browser left with another car picked and Choose car never pressed (menu/browser-leave.ts): the car
+   * is changed as the button would have, and a toast says so. Said only when it did change (an online race or a
+   * scheduled race's question can refuse it)
+   */
+  const handleLeaveWithCar = useCallback(
+    (next: CarId) => {
+      // (a career round's car is the round's: the menus' own car change is off there too)
+      if (career.driving) return;
+      handleChangeCar(next);
+      if (carIdRef.current !== next) return;
+      showGpuToast(tr("game.simulator.carChangedTo", { name: carById(next).title }), { tone: "good" });
+    },
+    [handleChangeCar, showGpuToast, career.driving]
+  );
+  /**
    * The browser is why it runs slowly (browser-advice.ts): said once per device, in the title menu or the pause menu,
    * never while driving. Drawing on the CPU is said over the loading screen already: that load alone can take many
    * minutes. Marked as said when it shows
@@ -4325,6 +4340,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           showroomPanels={carPanels}
           onShowroomPanels={handleShowroomPanels}
           initialRoomCode={inviteRoom ?? ""}
+          onLeaveWithCar={handleLeaveWithCar}
           // The scheduled race's car rule: its lobby is not passed as a room's, but its car browser refuses the same cars
           carRule={inScheduledRace ? (lobby?.settings ?? null) : null}
           // Back where the player was when a race entry or a room moved the game to another circuit (the scene reloads)

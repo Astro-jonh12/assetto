@@ -14,6 +14,7 @@ import type { ContentLibrary, LibraryKind } from "@/lib/settings/player-settings
 import { currentInputMode, useInputMode } from "./input-mode";
 import { focusables, useBackHandler, useMoveHandler, type Dir } from "./useFocusNav";
 import { isMenuNavSuspended, padKey } from "./useMenuNav";
+import { pendingPick } from "./browser-leave";
 
 /** Favourites and recents handed down from the saved settings (absent: the browsers work without them) */
 export interface LibraryProps {
@@ -99,6 +100,12 @@ export interface ContentBrowserProps<T> {
   primaryAction: (item: T) => BrowserAction;
   /** Ⓑ / Esc from the grid or the filters closes the browser; without it the screen's own Back runs */
   onClose?: () => void;
+  /**
+   * The browser went away (another panel, Close, the menu itself) with a card the player picked on purpose and never
+   * pressed the main action for (browser-leave.ts): called once with that card, as the browser unmounts. Absent, a
+   * pick left behind is dropped
+   */
+  onLeave?: (item: T) => void;
   /** Extra line under the grid */
   footnote?: React.ReactNode;
   /** Before the search field (a Back button) */
@@ -171,6 +178,20 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   const filtersToggleRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLElement | null>(null);
+  /** The card picked on purpose (a click, Enter / Ⓐ) whose main action has not run: what `onLeave` is told */
+  const pendingRef = useRef<string | null>(null);
+  const leaveRef = useRef({ items, idOf, onLeave: props.onLeave });
+  leaveRef.current = { items, idOf, onLeave: props.onLeave };
+  useEffect(
+    () => () => {
+      const { items: all, idOf: id } = leaveRef.current;
+      const picked = pendingRef.current;
+      pendingRef.current = null;
+      const item = picked === null ? undefined : all.find((i) => id(i) === picked);
+      if (item !== undefined) leaveRef.current.onLeave?.(item);
+    },
+    [],
+  );
 
   const words = useMemo(() => fold(query.trim()).split(/\s+/).filter(Boolean), [query]);
   const searched = useMemo(() => (words.length ? items.filter((i) => matches(searchText(i), words)) : items), [items, words, searchText]);
@@ -245,6 +266,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   };
 
   const choose = (id: string) => {
+    pendingRef.current = pendingPick(pendingRef.current, { kind: "pick", id });
     flushSync(() => setSelectedId(id));
     // A pointer clicks the button itself; a pad or the keyboard is taken to it
     if (currentInputMode() !== "pointer") return focusDetail();
@@ -253,6 +275,13 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
     const g = gridRef.current;
     if (d && g && d.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 1) d.scrollIntoView({ block: "nearest" }); // instant: a touch gesture would cancel a smooth scroll
   };
+
+  /** The main action, by its button or a double click on the card: the pick is acted on, nothing is left pending */
+  const runMain = (main: BrowserAction) => {
+    pendingRef.current = pendingPick(pendingRef.current, { kind: "acted" });
+    main.run();
+  };
+  const runAction = () => (action ? runMain(action) : undefined);
 
   const clearAll = () => {
     setQuery("");
@@ -274,6 +303,8 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
     const active = document.activeElement;
     if (!root || !active || !root.contains(active)) return false;
     if (detailRef.current?.contains(active)) {
+      // Stepped back from the card's main action: that pick is not taken when the browser is left
+      pendingRef.current = pendingPick(pendingRef.current, { kind: "steppedBack" });
       if (!focusEl(cardOf(selectedKey))) focusEl(gridRef.current ? focusables(gridRef.current)[0] : null);
       return true;
     }
@@ -599,7 +630,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
                                 // The d-pad and arrows show what they land on; the mouse only by clicking
                                 if (currentInputMode() !== "pointer" && id !== selectedKey) setSelectedId(id);
                               },
-                              onDoubleClick: () => (main.disabled ? undefined : main.run()),
+                              onDoubleClick: () => (main.disabled ? undefined : runMain(main)),
                             }}
                             action={
                               // A pointer shortcut: the d-pad stars with Ⓧ, so the focus skips it
@@ -678,7 +709,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
                       variant="primary"
                       size="lg"
                       block
-                      onClick={action.run}
+                      onClick={runAction}
                       disabled={action.disabled}
                       prompt={action.disabled ? undefined : pad ? <PadGlyph button="a" family={family} /> : <KeyCap tone="ink">Enter</KeyCap>}
                     >

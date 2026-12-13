@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import type { PauseMenuProps } from "@/components/hud/PauseMenu";
 import type { VehicleModelId } from "@/types/f1";
-import { carById, carClass, carSkinSwatchBackground } from "@/lib/cars/car-registry";
+import { carById, carClass, carSkinSwatchBackground, type CarId } from "@/lib/cars/car-registry";
 import { carSkinFor } from "@/lib/cars/car-skins";
 import { vehicleModelSpec, vehicleModelsFor } from "@/lib/cars/vehicle-models";
 import { isVehicleRestricted } from "@/lib/sim/multiplayer-sync";
@@ -141,6 +141,8 @@ export function resumeTitleOnRace(trackId: string): void {
 }
 
 export interface TitleMenuProps extends PauseMenuProps {
+  /** The car browser was left with another car picked and Choose car never pressed (CarBrowser `onLeaveWithCar`) */
+  onLeaveWithCar?: (car: CarId) => void;
   firstRun: boolean;
   onDrive: () => void;
   /** Starts the AI race (from the race setup panel's Start race) */
@@ -1571,6 +1573,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
                       lobbyRestriction={lobbyCarRestriction}
                       raceEntered={props.races?.entry.state === "joined" || props.races?.entry.state === "joining"}
                       onLeaveRace={props.races?.onLeave}
+                      onLeaveWithCar={props.onLeaveWithCar}
                     />
                   ) : null}
                   {panel === "garage" ? (
