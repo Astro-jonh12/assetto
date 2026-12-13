@@ -280,7 +280,9 @@ All of them run on the two dials, so reduced motion keeps the fades and drops th
 
 ## 12. Sound
 
-The menus have an interface sound: short tones made in the browser with Web Audio (`src/lib/audio/ui-sound.ts`), with no audio files. The aim is soft, clean and slightly glassy: very short, well under the music, and every pitch on one scale (D major pentatonic), so any two cues in a row sound consonant. No arcade bleeps, whooshes or bass drops, and no sound copied or imitated from another game.
+The menus have an interface sound, made in the browser with Web Audio (`src/lib/audio/ui-sound.ts`), with no audio files. The aim is a calm, premium sound, like a showroom at night: each cue is an instrument played in a room, not a beep. It sits in the mid register with a warm body under a soft glassy top, with rounded attacks, a breath of air, and a smooth, dark room that carries most of the feel. Every set keeps to one chord, so any run of cues makes harmony. No arcade bleeps, whooshes or bass drops, nothing sharp or cartoonish, and no sound copied or imitated from another game.
+
+A first version was rejected by ear as "too corporate": pure sine and FM pings two octaves higher (D5 to D7), 60 to 110 ms long with no room, on bare fifths, every repeat identical. Measured with the same tools, its confirm fell 20 dB in 68 ms and was gone (-40 dB) by 112 ms, with its energy centred near 960 Hz. The rules below come from that: a lower register, a body that rings, a room, colour chords, and no two taps alike.
 
 ### Cues
 
@@ -292,7 +294,7 @@ The menus have an interface sound: short tones made in the browser with Web Audi
 | `refuse` | A press on something that cannot be used now | A click on `aria-disabled` or `aria-busy`; a press on a disabled control (a stepper at its end) |
 | `toggleOn`, `toggleOff` | A switch or check box changes | `aria-checked` on `role="switch"` or `checkbox`; a native check box's click |
 | `tab` | Another tab or category is chosen | `aria-selected` becoming true on `role="tab"` |
-| `tick` | A slider or stepper moves a notch; the pitch follows the value up the scale | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
+| `tick` | A slider or stepper moves a notch; the note walks up the set's chord with the value | `aria-valuetext` on a range input or `role="slider"`; `input` on a plain range |
 | `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
 | `notify` | A toast comes in | The toast's entrance animation (`lc-toast-in`) |
 | `start` | The screen's main action (Drive, Start race) | A click on `data-sound="start"` |
@@ -302,15 +304,41 @@ State changes only sound when the player brought them about (an input in the las
 
 ### Loudness
 
-The order that holds in every set, by peak and by energy: `move` under `tick`, under the switches, under `confirm` and `back`, under `start`. In Glass, from quietest: `move`, `tick`, `holdProgress`, then the switches, `tab` and `refuse`, then `open` and `close`, then `notify`, `back` and `confirm`, then `holdDone`, then `start` (peaks at full interface volume: move -22 dBFS, tick -20.6, toggle -16.7, confirm -12.1, back -12.8, start -9.7). Carbon's clicks sit a little differently around the switches (its `tab` and `close` are a touch under them). The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
+Loudness is judged as heard, not by peak: the most a 400 ms window reaches after K-weighting (momentary loudness, as in broadcast metering), with the room included. Every set is levelled to the same ladder, so switching sets does not change the loudness. At full interface volume, with Space and Warmth at their defaults:
 
-Rate limits keep a held key pleasant: a move at most every 45 ms, a tick every 30 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A cue that arrives within 80 ms of a stronger one gives way to it.
+| Cue | Loudness |
+|---|---|
+| `move` | -39 |
+| `tick` | -36 |
+| `holdProgress` | -35 |
+| `toggleOn`, `toggleOff` | -33, -33.5 |
+| `tab` | -32 |
+| `refuse` | -31.5 |
+| `close`, `open` | -30, -29.5 |
+| `back`, `notify` | -29 |
+| `confirm` | -27.5 |
+| `holdDone` | -25 |
+| `start` | -22.5 |
 
-What is heard (to -20 dB) lasts 10 to 110 ms for most cues, up to about 210 ms for `notify` and `start`. To -40 dB most cues last 60 to 170 ms (Carbon's are the shortest); `open`, `holdDone`, `notify` and `start` ring up to 300 ms, and nothing passes 400 ms to -60 dB.
+No cue peaks above -11 dBFS, under the limiter's knee at -6 dBFS. The interface volume defaults to 60 % and sits under the game's master volume and mute. A run of quick repeats (a held arrow, a dragged slider) sinks by up to 4 dB, and a move that follows the mouse is 6 dB quieter.
+
+Rate limits keep a held key pleasant: a move at most every 80 ms (a pad's 110 ms repeat plays every step; a key's 30 ms repeat plays about every third), a tick every 35 ms, two of one cue ringing at once and ten in all; past that the oldest fades out in a few ms. A new move, tick or hold step cuts the tail of the one before over some 30 to 45 ms, so a run never smears. A cue that arrives within 80 ms of a stronger one gives way to it.
+
+Lengths, measured: a tap (`move`, `tick`) falls 20 dB in 40 to 90 ms and lives on only as a faint room tail. In Showroom and Lounge the answers (`confirm`, `back`, the switches, `open`, `close`) fall 20 dB in 0.4 to 0.8 s and 40 dB in 1 to 1.5 s, room included; Paddock's are shorter (its switches 20 dB in 80 to 120 ms, its other answers in 0.25 to 0.5 s). `start` and `holdDone` fall 20 dB in 0.6 to 0.8 s and 40 dB in 1.2 to 1.5 s. After 20 moves at the pad's repeat, the room's tail is no louder than after one move, and each tap stands 13 to 25 dB over the gap before it.
 
 ### Sets
 
-Three sets share the cue names and are chosen at run time: **Glass** (soft FM tones: a light tick to move, a rising pair to confirm, an airy sweep to open), **Carbon** (dry, short clicks like a car's switchgear, each with a faint pitched ping so it stays in key) and **Hybrid** (Carbon for the cursor, values and switches; Glass for confirming, going back, tabs and panels). Each cue is data (`GLASS` and `CARBON` in `ui-sound.ts`): tone layers (a note in semitones from D4, light FM, a few partials, an optional glide) and noise layers (a filtered band, an optional sweep), a level in dB, a room send and a little random variation. Tune them there and check them with the kit's Sound section.
+Three sets share the cue names and are chosen at run time. Each is one instrument in one harmonic world:
+
+- **Showroom** (the default), E maj9 (E G# B D# F#), E3 to B5. Soft glass bells over a warm sine body: a fast-fading glassy top at bell-like ratios (2.76, 5.4, 8.9 times the note), a light FM shimmer on the strike, a twin a few cents off on the other side, a breath of band-passed noise on each attack, the deepest room. The cursor is a muted, breathy tap with a hint of B or G#; confirm is a strummed G#, B and F# over a low E (an add9 colour) that rises; back falls from D# to E; start climbs the whole chord and rings.
+- **Lounge**, D maj9 (D F# A C# E), D3 to A5. A tine piano crossed with a vibraphone: an FM bark that dies in 40 ms, a strong partial two octaves up (as a vibraphone bar is tuned), a slow tremolo (about 5 Hz, 3 dB) on the long notes, the same airy room. Warmer and rounder than Showroom.
+- **Paddock**, G 6/9 (G A B D E), G3 to E5. The most tactile: felted taps on a wooden bar, its modes at 3.93 and 9.2 times the note dying within 50 ms (a marimba's shape) over a low felt thock, with light glass for the answers (confirm, back, open, start) and the smallest room.
+
+A sound is built from notes of the set's instrument, and each note from layers: (a) a soft body (sine or triangle) with a twin a few cents off for warmth and width, (b) a top that decays fast (inharmonic partials, a tine's FM bark, or a bar's modes), (c) a breath of band-passed noise and a felt thock on the attack, and (d) the shared room. Velocity sets both level and brightness, so a soft note is also a darker one. Phrases are strummed, not struck as blocks: each later note comes a few ms late and a little louder or softer, a few cents off. The cursor's move cycles through four variants (a chord tone apart, softer, brighter, a few cents off), so no two moves in a row are the same. `tick` and `holdProgress` walk the chord with their value.
+
+The shared chain: the notes pass a gentle saturation (an odd tanh, so no offset), then a high-pass at 25 Hz, the Warmth low-pass (about 7 kHz by default) and a soft limiter. The room is a convolution with an impulse generated in code (no file): 20 ms of pre-delay, a few early reflections, then a diffuse, decorrelated stereo tail whose lows ring about 2 s and highs about 0.6 s, cut again above 5 kHz, so it is long, smooth and dark. Taps send little to it, phrases more, `start` the most. Two settings shape it: **Space** (dry to roomy; default 60 %, a touch roomier than a plain utility would be) and **Warmth** (clear to dark and a little saturated; default 50 %).
+
+Each cue is data (`SHOWROOM`, `LOUNGE` and `PADDOCK` in `ui-sound.ts`, on their instruments): notes in semitones from D4, with a time, a velocity and a length, plus optional noise swells, a level in dB, a room send, a width, a humanising range and, for the cursor, its variants. Tune them there, listen in the kit's Sound section, and measure them (the measurement renders each set offline through the same code).
 
 ### The `data-sound` contract
 
@@ -330,7 +358,7 @@ With the sound off, nothing is attached and nothing is made. Turned on, no Audio
 
 ### To do
 
-- **Settings row**: in Settings > Audio, an "Interface sound" switch and an "Interface volume" slider (and the set, if it stays a choice), reading `getUiSoundSettings()` and writing `setUiSoundSettings()`. They are saved under `bugesera.uiSound.v1` until they move into the player's settings.
+- **Settings row**: in Settings > Audio, an "Interface sound" switch and an "Interface volume" slider (and the set, Space and Warmth, if they stay a choice), reading `getUiSoundSettings()` and writing `setUiSoundSettings()`. They are saved under `bugesera.uiSound.v1` until they move into the player's settings.
 - **Game mount**: one line beside the menus in the game shell, `<UiSound enabled={!driving} />`, and `setUiSoundMaster(volume, muted)` when the audio settings change (until then the master volume is read from the saved settings at most once a second).
 - **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast is heard through its entrance animation, which reduced motion turns off; `useToasts().show` could call `playUiSound("notify")`.
 
