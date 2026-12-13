@@ -792,7 +792,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "saveFile": "Save file",
-    "saved": "Saved"
+    "saved": "Saved",
+    "copyLoad": "Copy load report"
   },
   "qualityNotice": {
     "lowered": "Graphics scaled down",

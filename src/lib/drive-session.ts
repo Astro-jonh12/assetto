@@ -262,6 +262,7 @@ import { checkShaderErrorsWanted, countContext } from "@/lib/render/gpu-counters
 import { retainWebGLPrograms } from "@/lib/render/program-retention";
 import { SessionPerfMonitor, type PerfPhase } from "@/lib/render/session-perf";
 import { markLoad, resetLoadTimeline } from "@/lib/render/load-timeline";
+import { noteLoadStep } from "@/lib/render/load-profiler";
 import { cpuPressure, msSinceHotPressure, startCpuPressure } from "@/lib/render/cpu-pressure";
 import { FramePacer } from "@/lib/render/frame-pacer";
 import {
@@ -3080,6 +3081,7 @@ export class DriveSession {
     // Track_Collider_Road / surface colliders and Track_Collider_Wall_* barriers for the f12026-car
     void builtCircuit.trackRoot.then((root) => {
       if (disposed) return;
+      noteLoadStep("circuit in: the session takes it on");
       trackRoot = root;
       depthPrepass?.setRoot(root);
       // A circuit baked with occlusion (scripts/tracks/bake-ao.mjs) draws it; one without draws as before
@@ -6104,6 +6106,7 @@ export class DriveSession {
     let menuWarmupSettled = false;
     const startMenuWarmup = () => {
       menuWarmupStarted = true;
+      noteLoadStep("menus: car and garage warm-up");
       // One frame later the car model has been swapped in by its own (earlier) listener
       requestAnimationFrame(() => {
         if (disposed || gpuLost) return;
@@ -6212,6 +6215,7 @@ export class DriveSession {
     const startBackgroundCircuitWarmup = () => {
       if (bgWarmupStarted || warmupStarted || warmupSettled || disposed || gpuLost) return;
       bgWarmupStarted = true;
+      noteLoadStep("title: circuit warm-up in the background");
       const bgStop = () => disposed || gpuLost || warmupStarted || warmupSettled || appPhaseNow !== "title";
       void (async () => {
         await afterPaint();
