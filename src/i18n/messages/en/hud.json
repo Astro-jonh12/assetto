@@ -1917,6 +1917,32 @@
     "adjust": "Adjust seat",
     "dismiss": "Not now"
   },
+  "recoveryPrompt": {
+    "title": {
+      "damage": "Car out",
+      "fuel": "Out of fuel",
+      "stalled": "Engine stalled",
+      "stuck": "Car stuck",
+      "offRoad": "Off the road"
+    },
+    "detail": {
+      "collision": "Too damaged to drive after the collision",
+      "wallImpact": "Too damaged to drive after hitting the barrier",
+      "suspension": "Suspension broken: the car cannot drive",
+      "damage": "Too damaged to drive",
+      "fuel": "The tank is empty",
+      "stuck": "The car is not moving",
+      "offRoad": "Stopped off the road"
+    },
+    "hold": "Hold",
+    "tow": "Tow to pit · {seconds} s",
+    "retire": "Retire and watch",
+    "retireConfirm": "Confirm: retire",
+    "retireAsk": "Retire from the race? Do it again to confirm",
+    "towTitle": "Tow",
+    "towing": "In the pits, crew at work · {seconds} s",
+    "recovering": "Marshals recovering the car · {seconds} s"
+  },
   "stallPrompt": {
     "text": "Stalling? <b>Auto clutch</b> handles the clutch for you so the engine won't stall.",
     "turnOn": "Turn on Auto clutch",

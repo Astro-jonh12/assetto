@@ -75,6 +75,7 @@ import { QualityNotice } from "./hud/QualityNotice";
 import { RaceIncidentFeed } from "./hud/RaceIncidentFeed";
 import { noticesCompact } from "./hud/race-messages";
 import { WrongWayNotice } from "./hud/WrongWayNotice";
+import { RecoveryPrompt } from "./hud/RecoveryPrompt";
 import { LowFuelNotice } from "./hud/LowFuelNotice";
 import { DamageWidget } from "./hud/DamageWidget";
 import { carClassCode } from "./hud/styles/game-style-parts";
@@ -1035,6 +1036,7 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
           : null}
         {/* Low fuel, in every layout: once under 1.5 laps of the measured use, once under half a lap */}
         {!lightsPhase ? live(LIVE_KEYS, (t) => <LowFuelNotice t={t} active={!props.replay && !props.watch} compact={compactNotices} />) : null}
+        {live(LIVE_KEYS, (t) => <RecoveryPrompt t={t} active={!props.replay && !props.watch} compact={compactNotices} />)}
         {props.careerChip ?? null}
         {!lightsPhase && race && !ownCalls ? (
           <RaceIncidentFeed

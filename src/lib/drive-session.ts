@@ -138,6 +138,7 @@ import { vehicleOwnSpeedMs } from "@/lib/sim/own-pace";
 import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from "@/lib/sim/race-session";
 import { CarDamage } from "@/lib/sim/car-damage";
 import { FrameGapGuard } from "@/lib/sim/frame-gap";
+import { ImmobileCarDetector, type ImmobileState } from "@/lib/sim/immobile-car";
 import { followedCarOvertakingRules } from "@/lib/sim/replay-focus-rules";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
@@ -1421,6 +1422,10 @@ export class DriveSession {
     const jumpWatch = new JumpStartWatch();
     /** Long frames, for the start's, the pit lane's and the limits' watches (frame-gap.ts) */
     const frameGapGuard = new FrameGapGuard();
+    /** Why the car cannot move (immobile-car.ts), and the driver's own pedals of the frame it is judged on */
+    const immobile = new ImmobileCarDetector();
+    let immobileNow: ImmobileState | null = null;
+    const driverPedals = { throttle: 0, brake: 0, clutch: 0, handbrake: 0 };
     /** The page was hidden or lost the focus since the last frame: a gap in the frames then earns no grace */
     let pageAwaySinceFrame = false;
     /** The assisted launch's limiter holds the car to a rolling start's formation pace this frame (`rollingAutoLimiterMs`) */
@@ -8220,6 +8225,11 @@ export class DriveSession {
         }
         gridHeldLastFrame = gridHeld;
         startClutchIn = inputs.clutch ?? 0;
+        // The driver's own pedals, before the pit limiter and the crew take them (the recovery prompt's detector)
+        driverPedals.throttle = inputs.throttle;
+        driverPedals.brake = inputs.brake;
+        driverPedals.clutch = inputs.clutch ?? 0;
+        driverPedals.handbrake = inputs.handbrake ?? 0;
         // The pit lane: limiter, speeding calls and the crew, in every session. Online a private room's host judges its
         // mandatory stops (mandatory-stops.ts); a scheduled race's stops are free, in the hourly long race and, since
         // Dec 2026, in the 15-minute ones (they had no crew: no repair, no box to stop in, no limiter in the lane).
@@ -8565,6 +8575,40 @@ export class DriveSession {
       physics.telemetry.runId = runId;
       playerAids.tick(physics, getTrackEnv().weather.lineWaterMm, nowMs);
       physics.telemetry.clutchControl = boundClutchControl;
+      // Why the car cannot move, for the HUD's recovery prompt (immobile-car.ts): only while the car is the driver's
+      // to drive in a session under way. A pause keeps what was found
+      if (!pauseHold) {
+        const raceSt = physics.telemetry.runId === runId ? physics.telemetry.race : undefined;
+        const limiterMs = physics.speedLimiterMs;
+        immobileNow = immobile.update({
+          dtS: dtSeconds,
+          eligible:
+            driving &&
+            !physics.aiAutopilot &&
+            !coolDown.active &&
+            !mpFrozen &&
+            !gridHeldLastFrame &&
+            !aiField?.playerFrozen &&
+            !podium.playing &&
+            physics.telemetry.pitLane == null &&
+            !pitStop.controlsLocked &&
+            (raceSt ? raceSt.phase === "racing" : raceNow().kind === "practice"),
+          speedKmh: physics.telemetry.speedKmh,
+          throttle: driverPedals.throttle,
+          brake: driverPedals.brake,
+          clutch: driverPedals.clutch,
+          handbrake: driverPedals.handbrake,
+          gear: physics.telemetry.gear,
+          engineStalled: physics.telemetry.engineStalled === true,
+          // An online race's damage: an AI race ends on the player's, practice repairs its own (`practiceWreckS`)
+          terminal: mpRace?.damage?.terminal === true,
+          terminalReason: mpRace?.damage?.terminalReason,
+          fuelEmpty: aiField?.fuelUse === true && physics.telemetry.fuelKg <= 0,
+          offTrack: physics.telemetry.offTrack,
+          limiterHolds: limiterMs !== undefined && limiterMs !== null && limiterMs < 2,
+        });
+      }
+      physics.telemetry.recovery = immobileNow ? { cause: immobileNow.cause, reason: immobileNow.reason } : undefined;
       // The stall banner names the device's real way to neutral (`neutral-control.ts`)
       physics.telemetry.neutralControl = physics.telemetry.engineStalled
         ? neutralControl(
