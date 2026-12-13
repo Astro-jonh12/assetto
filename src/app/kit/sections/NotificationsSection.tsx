@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   Button,
   HoldToConfirm,
@@ -11,6 +12,7 @@ import {
   PromptPill,
   Segmented,
   Toggle,
+  Z,
   clearOnceSeen,
   cx,
   notifications,
@@ -369,6 +371,10 @@ function HostSlotDemo() {
 function HoldDemo() {
   const [log, setLog] = useState<string>("Nothing yet");
   const feedback = (name: string) => (e: HoldFeedback) => setLog(`${name}: ${e}`);
+  // The lobby closes when the race starts: a hold on Leave under way then drains, it never fires late
+  const [lobby, setLobby] = useState<"open" | "starting" | "racing">("open");
+  const startTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(startTimer.current), []);
   return (
     <div className={`${CARD} flex flex-col gap-4`}>
       <CardHead title="HoldToConfirm">
@@ -394,6 +400,36 @@ function HoldDemo() {
           Unavailable
         </HoldToConfirm>
       </Row>
+      <Row>
+        <HoldToConfirm
+          size="sm"
+          variant="secondary"
+          holdMs={2400}
+          disabled={lobby === "racing"}
+          onConfirm={() => notify({ title: "You left the lobby" })}
+          onFeedback={feedback("Lobby")}
+        >
+          Leave the lobby
+        </HoldToConfirm>
+        {lobby === "racing" ? (
+          <Button size="sm" variant="ghost" onClick={() => setLobby("open")}>
+            Back to the lobby
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={lobby === "starting"}
+            onClick={() => {
+              setLobby("starting");
+              startTimer.current = window.setTimeout(() => setLobby("racing"), 1500);
+            }}
+          >
+            {lobby === "starting" ? "Race starting" : "Start the race in 1.5 s"}
+          </Button>
+        )}
+        <span className="lc-hint">Start the race, then hold Leave: it drains when the race starts.</span>
+      </Row>
       <p className="lc-hint">Last feedback: {log}</p>
     </div>
   );
@@ -403,6 +439,17 @@ function ProgressDemo() {
   const [value, setValue] = useState(0.2);
   const [task, setTask] = useState(1);
   const step = (d: number) => setValue((v) => Math.max(0, Math.min(1, v + d)));
+  // A slow download: a fifth of a percent every half second, for half a minute (the bar creeps between reports, never far)
+  const streaming = useRef(0);
+  useEffect(() => () => window.clearInterval(streaming.current), []);
+  const stream = () => {
+    window.clearInterval(streaming.current);
+    let n = 0;
+    streaming.current = window.setInterval(() => {
+      setValue((v) => Math.min(1, v + 0.002));
+      if (++n >= 60) window.clearInterval(streaming.current);
+    }, 500);
+  };
   return (
     <div className={`${CARD} flex flex-col gap-4`}>
       <CardHead title="Progress">
@@ -415,6 +462,9 @@ function ProgressDemo() {
         </Button>
         <Button size="sm" onClick={() => step(0.35)}>
           +35 %
+        </Button>
+        <Button size="sm" variant="ghost" onClick={stream}>
+          Slow download
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setValue(1)}>
           Done
@@ -477,6 +527,60 @@ function PillDemo() {
   );
 }
 
+/** A screen open over the game: the centre is told its tier (`over`), so messages rise above it */
+function ScreenOverDemo({ onOpen }: { onOpen: () => void }) {
+  return (
+    <div className={`${CARD} flex flex-col gap-4`}>
+      <CardHead title="Over an open screen">
+        Messages sit one step over the screen the player is looking at (the host passes its tier as `over`) and under
+        dialogs. Open a stand-in for Settings and fire from inside it; turn the tier off to see what goes wrong without
+        it: the message is drawn under the screen while its time runs.
+      </CardHead>
+      <Row>
+        <Button size="sm" onClick={onOpen}>
+          Open a menu
+        </Button>
+      </Row>
+    </div>
+  );
+}
+
+/** The stand-in screen: on the menu tier, like Settings */
+function FakeMenu({ tell, onTell, onClose }: { tell: boolean; onTell: (v: boolean) => void; onClose: () => void }) {
+  useEffect(() => {
+    // Esc closes it, after a message holding the cursor has taken its own Esc
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return createPortal(
+    <div className={cx("lc-scrim-menu fixed inset-0 flex items-center justify-center p-6", Z.menu)}>
+      <div role="dialog" aria-label="Settings (a stand-in)" className="flex w-full max-w-xl flex-col gap-4 rounded-lc-sheet border border-white/10 bg-lc-carbon p-6 shadow-lc-pop">
+        <h3 className="lc-h2 text-lc-chalk">Settings</h3>
+        <p className="lc-hint">A stand-in for a screen on the menu tier. Fire a message from here.</p>
+        <div className="flex items-center gap-3">
+          <span className="lc-row-label">Tell the centre (over)</span>
+          <Toggle checked={tell} onChange={onTell} aria-label="Tell the centre the screen's tier" />
+        </div>
+        <Row>
+          <Button size="sm" onClick={() => notify({ tone: "success", title: "Setup saved" })}>
+            Toast
+          </Button>
+          <Button size="sm" onClick={() => notify({ ...PROMPTS[0], id: "kit-over-prompt" })}>
+            Prompt
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </Row>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function NotificationsSection() {
@@ -486,6 +590,8 @@ export function NotificationsSection() {
   const [motion, setMotion] = useHtmlAttr("data-motion");
   const [dir, setDir] = useHtmlAttr("dir");
   const [scale, setScale] = useState("1");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tellCentre, setTellCentre] = useState(true);
   // The top slot sits under the kit's sticky header, as a screen with a header passes its height
   const [headerPx, setHeaderPx] = useState(76);
   useEffect(() => {
@@ -584,10 +690,19 @@ export function NotificationsSection() {
         <PromptsDemo />
         <HostSlotDemo />
         <PillDemo />
+        <ScreenOverDemo onOpen={() => setMenuOpen(true)} />
         <HoldDemo />
         <ProgressDemo />
       </div>
-      <NotificationCentre quiet={driving} covered={covered} topOffset={`${headerPx + 12}px`} />
+      {menuOpen ? <FakeMenu tell={tellCentre} onTell={setTellCentre} onClose={() => setMenuOpen(false)} /> : null}
+      {/* The kit's menus own the pad unless it plays at driving, so View may jump to a message */}
+      <NotificationCentre
+        quiet={driving}
+        covered={covered}
+        over={menuOpen && tellCentre ? "menu" : null}
+        padJump={!driving}
+        topOffset={`${menuOpen ? 16 : headerPx + 12}px`}
+      />
     </section>
   );
 }
