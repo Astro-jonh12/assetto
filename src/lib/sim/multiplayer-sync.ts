@@ -93,6 +93,7 @@ import { parseScheduledRace, type ScheduledRaceInfo } from '@/lib/net/race-resul
 import { StateRelay } from '@/lib/net/state-relay';
 import { CUSTOM_ROOM_CODE_RE, normalizeRoomCode, roomKeyFor } from '@/lib/net/room-key';
 import { maxCarsOn } from '@/lib/net/grid-slots';
+import { loadRoomConfig, saveRoomConfig } from '@/lib/net/room-config';
 import { timedRaceLapEstimate } from './race-length';
 
 // What goes over the wire, and the checks on it, live in a module of their own (the race server reads them too)
@@ -2247,6 +2248,7 @@ export class MultiplayerSyncManager {
       // A new room: its start follows the class picked until the host picks a start themselves
       this.startTypePicked = false;
       this.raceAi = null;
+      this.restoreRoomConfig();
     }
     this.isHost = true;
     this.hostId = this.localPeerId;
@@ -2256,6 +2258,21 @@ export class MultiplayerSyncManager {
     this.broadcastLobby();
     if (droppedQuali) this.onQualifyingEnd?.(droppedQuali.id);
     if (dropped) this.onRaceAbort?.(dropped.id);
+  }
+
+  /**
+   * Host, opening a new room: the settings of the last room this player hosted (room-config.ts) are its defaults. The
+   * class rule is kept only while the host's own car is in it (never locked out of their own room), and the AI
+   * drivers are held to what this device runs
+   */
+  private restoreRoomConfig(): void {
+    const saved = loadRoomConfig();
+    if (!saved) return;
+    const next = sanitizeLobbySettings({ ...this.lobbySettings, ...saved.settings, raceMinutes: saved.settings.raceMinutes }, 'private');
+    if (!isVehicleAllowed(this.localVehicle, next, { allowUnspecified: true })) next.carClass = 'any';
+    if ((next.aiDrivers ?? 0) > this.roomAiCap) next.aiDrivers = this.roomAiCap;
+    this.lobbySettings = withLobbyDefaults(next);
+    this.startTypePicked = saved.startPicked;
   }
 
   private becomeGuest(): void {
@@ -2357,6 +2374,8 @@ export class MultiplayerSyncManager {
       }
     }
     this.sendRoomServer({ t: 'settings', settings: this.lobbySettings });
+    // Kept for the next room this player hosts (room-config.ts); a scheduled race has no host
+    if (!this.inScheduledRace) saveRoomConfig(this.lobbySettings, this.startTypePicked);
     this.broadcastLobby();
   }
 

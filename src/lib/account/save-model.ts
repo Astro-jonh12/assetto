@@ -60,6 +60,8 @@ export const KEY_CLASSES: Readonly<Record<string, KeyClass>> = {
   "bugesera.driverKey": "device",
   "bugesera.turn": "device",
   "lc.roomHostToken": "device",
+  // The host's last room settings (net/room-config.ts): the defaults of the next room hosted from this browser
+  "bugesera.mp-room-config": "device",
   // A room guest's token, kept per tab in sessionStorage (multiplayer-sync.ts): never synced
   "lc.roomGuestToken": "device",
   // Hardware
