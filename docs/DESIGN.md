@@ -294,7 +294,7 @@ Every message the game gives the player outside a dialog goes through one store 
 ### Timing
 
 - By tone: success 3 s, info and neutral 4 s, caution 6 s, danger 8 s. Long words add reading time (1.5 s plus 65 ms a character, 12 s at most). A message with an action stays at least 8 s. A prompt stays until it is answered, and `duration: null` makes any message stay until dismissed.
-- A timer runs only while its message shows and can be read: it holds while the pointer is on the stack or the cursor is in it, while the page is hidden, and while the centre is `covered` (a loading screen over it). A timer that starts again has at least 1.2 s left, so nothing vanishes the moment the pointer leaves.
+- A timer runs only while its message shows and can be read: it holds while the pointer is on the stack or the cursor is in it, while the page is hidden, while the centre is `covered` (a loading screen over it), and until something draws its slot (a centre, a `NotificationSlot`, a `ToastRegion`). Nothing is spent unseen: a message fired before any of these mounts, or from a background tab, waits with its whole time, and a `once` marked on showing is marked only once it has been in view. A timer that starts again has at least 1.2 s left, so nothing vanishes the moment the pointer leaves.
 - A timed toast draws a thin line along its foot that shrinks with its time and stops while held. It is not drawn under reduced motion or on iOS.
 - Nothing runs while nothing shows: one timeout serves the soonest deadline, and the store listens for the page's visibility only while it holds a message.
 
@@ -304,19 +304,26 @@ Every message the game gives the player outside a dialog goes through one store 
 - Bottom slot: one prompt at a time. The rest queue: urgent first, then one an urgent prompt displaced, then the oldest.
 - `urgent` takes a place at once: it retires the oldest toast, or sends the current prompt back to the front of the queue. Keep it for what the player must know now. It is read out assertively; everything else politely.
 - `low` never displaces anything and is dropped after 10 s in the queue (`ttl` sets any message's limit).
-- Repeats: `key` makes a second firing refresh the one already up and count it (×2) instead of stacking. `cooldownMs` drops a firing that comes within that long of the last one going (a low frame rate reported every few seconds). `id` updates in place.
-- Shown once: `once: "key"` remembers on this device that the player has answered it (`when: "shown"`: as soon as it shows) and returns `null` from `notify` from then on. `onceSeen`, `markOnceSeen` and `clearOnceSeen` read and write the same record for a screen that decides earlier or offers "Show tips again".
+- Repeats: `key` makes a second firing refresh the one already up or waiting and count it (×2) instead of stacking; it takes what changed, so a repeat at `urgent` moves a waiting one up the queue. `cooldownMs` drops a firing that comes within that long of the last one going (a low frame rate reported every few seconds), however long the cooldown. `id` updates in place, priority, slot and limits included.
+- Shown once: `once: "key"` remembers on this device that the player has answered it (`when: "shown"`: once it has been in view) and returns `null` from `notify` from then on. The key also dedupes, so an effect that runs twice queues one prompt, and a queued copy whose key gets answered meanwhile is dropped. Where storage is unavailable (private browsing) it holds for the session. `onceSeen`, `markOnceSeen` and `clearOnceSeen` read and write the same record for a screen that decides earlier or offers "Show tips again".
 
 ### Driving
 
-The game sets `<NotificationCentre quiet>` while on track. Then only the top slot shows, two at most, compact on the HUD's glass with no buttons and no time line, high on the screen and clear of the racing line. A message with actions, and any prompt, waits until the drive pauses or ends. `driving: true` lets one show meanwhile, compact and without its actions (a hint that points to the pause menu). Low-priority messages are dropped. By default a top-slot message with no actions that is not low priority may show while driving.
+The game sets `<NotificationCentre quiet>` while on track. Then only the top slot shows, two at most (entering it trims a fuller stack at once: a timed message already read goes, the rest wait), compact on the HUD's glass with no buttons and no time line, high on the screen and clear of the racing line. A message with actions, and any prompt, waits until the drive pauses or ends. `driving: true` lets one show meanwhile, compact and without its actions (a hint that points to the pause menu). Low-priority messages are dropped. By default a top-slot message with no actions that is not low priority may show while driving.
 
 ### Reaching a message
 
 - A message never takes the focus.
-- Alt + N, or the pad's View button, moves the cursor to the newest message with a choice, on its first action. The key is drawn on the message as a cap or a glyph for the input in use. It does nothing while the player types in a field, while a dialog or another layer is open, or while menu navigation is suspended. Driving keys are unmodified letters and menus ignore keys held with Alt, so Alt + N collides with neither; View has no other use in the menus.
-- Inside a message, left and right move between its actions, and up and down between messages. An arrow past the last one gives the cursor back to the control it came from. Esc or B dismisses the message and gives the focus back the same way; it is taken as a layer, ahead of the pause key. Enter or A presses.
-- The pointer opens the stack and holds its timers; a tap does the same on a touch screen. A swipe sideways (either way, so right to left needs nothing) or toward the slot's edge dismisses a message, by distance or by speed; a short drag springs back.
+- Alt + N moves the cursor to the newest message with a choice, on its first action. The key is drawn on the message as a cap. It does nothing while the player types in a field, while a dialog or another layer is open, or while menu navigation is suspended. Driving keys are unmodified letters and menus ignore keys held with Alt, so Alt + N collides with neither.
+- The pad's View button does the same only where the host says its menus own the pad (`padJump`, off by default), and then its glyph is drawn beside the cap. The game binds View to restart while driving, so the host turns it on while paused or in a menu and never on track. It acts on the press, never on a View already held.
+- Inside a message, left and right move between its actions, and up and down between messages. An arrow past the last one gives the cursor back to the control it came from. Esc, Backspace or B dismisses the message and gives the focus back the same way; Esc is taken as a layer, ahead of the pause key. Enter or A presses. An action that throws still dismisses its message.
+- The pointer opens the stack and holds its timers; a tap does the same on a touch screen. A swipe sideways (either way, so right to left needs nothing) dismisses a message, by distance or by speed; a short drag springs back. A top-slot toast also goes with a swipe toward the screen's edge, so a finger on it is wholly its own; a prompt and a screen's own slot swipe only sideways, so the page under them still scrolls. A message that cannot be swiped (driving, a `ToastRegion` given a copied list) leaves every gesture to the page. A mouse drag ends when its button is up, even released outside the window.
+
+### Over a screen
+
+The slots rest on the `toast` (top) and `prompt` (bottom) tiers, under the title and pause menus (`shell`) and Settings (`menu`). A message drawn under a screen is not seen, so the host tells the centre the tier of the screen open now: `<NotificationCentre over="menu">` while Settings is up, `"shell"` for the title or pause menu. Both slots then sit one step over it (`max(own tier, over + 1)`), and always under the dialogs on `notice`, whose scrim does not hold timers: a dialog is brief and answered. A screen that has its own place for messages (Settings' sticky foot) mounts a `NotificationSlot` and sends its messages there instead. The loading screen sets `covered`. Either way a message is never drawn where the player cannot see it while its time runs. On `/kit`, Over an open screen shows it with a stand-in menu.
+
+There is one `NotificationCentre` per store. A second one mounted on the same store draws nothing and says nothing (with a warning in development), so a message is never shown or read out twice. `quiet` and `covered` are claims: each centre or caller sets its own, and the store is quiet while any claim stands, so one unmounting never clears another's.
 
 ### Motion
 
@@ -334,12 +341,12 @@ Under reduced motion messages only fade; on iOS and with `data-motion="off"` the
 | Piece | What it is |
 |---|---|
 | `notify(input)`, `notifications` | The default store: `notify`, `update(id, patch)`, `dismiss(id)`, `dismissAll(slot?)`, `hold(slot)`, `setQuiet`, `setCovered`, `configureSlot`, `get`, `subscribe`, `reset`. Plain functions, so the drive session can call them without React. `createNotificationStore()` makes a private one |
-| `<NotificationCentre>` | Mounted once by the game's root: portals the top and bottom slots into the UI frame (the centre screen of three), safe-area aware, on the `toast` and `prompt` tiers (`tiers` lifts them over menus). Takes `quiet`, `covered`, `topOffset`, `bottomOffset`, `shortcut` |
-| `<NotificationSlot slot>` | A slot drawn inside a host's own container (Settings' sticky foot): no portal, the host's zoom |
+| `<NotificationCentre>` | Mounted once per store by the game's root: portals the top and bottom slots into the UI frame (the centre screen of three), safe-area aware, on the `toast` and `prompt` tiers. Takes `quiet`, `covered`, `over`, `tiers`, `topOffset`, `bottomOffset`, `shortcut`, `padJump` |
+| `<NotificationSlot slot>` | A slot drawn inside a host's own container (Settings' sticky foot): no portal, the host's zoom. `max` sets how many show; it is undone on unmount. `label` names its region ("Messages on this screen") |
 | `PromptPill` | The bottom slot's card, also usable on its own: icon, message, `hint` (`{ keys, pad, label }`, a key cap or pad glyph for the input in use), primary action and Not now. A pill while it fits on one line, a tile's radius once its actions wrap |
 | `HoldToConfirm` | A button confirmed by holding it (pointer, touch, Enter or Space, pad A) for `holdMs` (1.2 s): a fill or a ring grows over the hold and drains back if let go. A tap arms it and a second press within 4 s confirms, so it never needs a hold. `onFeedback` is the hook for a sound or a rumble |
-| `ProgressBar`, `ProgressRing` | Determinate or indeterminate, transform only, eased toward the target, never backwards |
-| `Toast`, `ToastRegion`, `useToasts` | Unchanged props, now drawn by the same stack: existing callers gain the motion, the fold and the timer holds |
+| `ProgressBar`, `ProgressRing` | Determinate or indeterminate, transform only, eased toward the target, never backwards; between updates it creeps at most 8 % past the real value. Named by `label` or by `labelledBy` (a message's bar is named by its title) |
+| `Toast`, `ToastRegion`, `useToasts` | Unchanged props, now drawn by the same stack: existing callers gain the motion, the fold and the timer holds. Three show at once and a fourth waits until the oldest has been seen for 1.5 s (before, the oldest went at once). Timers run only while the screen with `useToasts` is mounted, and stop with it. Pass `toasts` to `ToastRegion` as it is: a copied or filtered list still draws, but cannot hold the timers under the pointer |
 
 ### Moving the existing notices
 
@@ -356,14 +363,14 @@ None of these move in this pass; this is how each maps when its screen is next t
 | `SeatPrompt`, `StallPrompt` | Prompt with `hint` (the seat key or pad button), `once`, `driving: true` | Gap: both show while driving today with a button. While quiet the centre holds actions back, so the note shows without its button until the pause, or waits for it |
 | `GpuLostNotice` | Stays a dialog | Nothing works until the player chooses |
 | `BrowserAdviceNotice` | Prompt, `once` per device, with its one button | Gap: it is drawn over the loading screen too; the centre would need `tiers.bottom` above loading |
-| The simulator's GPU toasts (`ToastRegion`) | Already on the stack through `useToasts` | Motion, fold and holds come with no change at the call site |
+| The simulator's GPU toasts (`ToastRegion`) | Already on the stack through `useToasts` | Motion, fold and holds come with no change at the call site. A fourth GPU toast in a burst now waits up to 1.5 s for its place |
 | The sound-on-first-input hint | Prompt, `priority: "low"`, dismissed by the first input | |
 | The preparing cover | Stays a cover; passes `covered` to the centre | |
 | `mpCarNotice` (multiplayer car swap) | Top toast, caution, `key: "mp-car"` | Drops its hand-written `lc-toast-in` and fixed position |
-| Settings' sticky region | `<NotificationSlot slot="settings">` in place of the map over `toasts` | Today it maps `useToasts` into standalone `Toast`s: they gain the entrance but no exit and no fold |
+| Settings' sticky region | `<NotificationSlot slot="settings">` in place of the map over `toasts` | Today it maps `useToasts(2600)` into standalone `Toast`s: they gain the entrance but no exit and no fold. Its timers now run only while Settings is mounted, as before, and a fourth waits up to 1.5 s |
 | `TrackGate`'s error and start lines | Top toasts while the gate shows (danger for the error) | Its `BrowserAdviceNotice` placement next to them goes with it |
 
-Other gaps: a top-slot toast sits on the `toast` tier, under menus; a screen that wants it over a menu passes `tiers`. Skins (the HUD's banner styles) have no notification look yet, so a message while driving uses the HUD glass in every layout.
+Other gaps: the game's root has to pass `over` as its screens open and close (see Over a screen), and `padJump` while its menus own the pad. Skins (the HUD's banner styles) have no notification look yet, so a message while driving uses the HUD glass in every layout.
 
 ## 12. Don't
 
