@@ -137,7 +137,7 @@ import { flagMultiplayerRace } from "@/lib/sim/mp-flags"; // polish:D
 import { vehicleOwnSpeedMs } from "@/lib/sim/own-pace";
 import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from "@/lib/sim/race-session";
 import { CarDamage } from "@/lib/sim/car-damage";
-import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M } from "@/lib/sim/player-damage";
+import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
 import { racingLineShown } from "@/lib/render/racing-line-shown";
@@ -4244,10 +4244,12 @@ export class DriveSession {
       physics.rechargeInPits?.();
       if (raceNow().kind === "ai") preStopCompound = own;
       if (!repair) return;
-      physics.setDamageEffects?.(null);
+      repairCar();
+    };
+    /** The car as new: an AI race's damage (its field's), practice damage and an online race's (the room's rule) */
+    const repairCar = () => {
       aiFieldOf(raceNow())?.repairPlayerDamage?.();
-      damageFeed.restart(physics.telemetry);
-      practiceDamage.reset();
+      repairPlayerDamage(physics, damageFeed, [practiceDamage, mpRaceOf(raceNow())?.damage]);
       practiceWreckS = 0;
     };
     this.setTyreSetup = (setup) => {
