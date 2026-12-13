@@ -815,6 +815,8 @@ const lastAt = new Map<UiSoundEvent, number>();
 const runs = new Map<UiSoundEvent, number>();
 let deferred: { event: UiSoundEvent; opts: PlayOptions; at: number } | null = null;
 const stats = { played: 0, limited: 0, dropped: 0, stolen: 0, peakVoices: 0, contexts: 0 };
+/** The last cues scheduled, newest last (the kit shows them; the checks read them) */
+const recent: UiSoundEvent[] = [];
 
 const hasActivation = (): boolean => {
   if (sawGesture) return true;
@@ -1008,10 +1010,12 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
     chain = buildChain(c, s.volume * masterLevel());
   } else applyLevel();
   const t = c.currentTime + LEAD_S + Math.max(0, opts.delay ?? 0);
-  // Room for this one: the oldest of the same cue past its limit, then the oldest of all past the total
-  const same = voices.filter((v) => v.event === event && !v.done && v.end > c.currentTime);
+  // Room for this one: the oldest of the same cue past its limit, then the oldest of all past the total. Only voices
+  // sounding now and still sounding when this one starts count: a sequence's later steps wait their turn untouched
+  const sounding = (v: Voice) => !v.done && v.start <= c.currentTime + LEAD_S && v.end > t;
+  const same = voices.filter((v) => v.event === event && sounding(v));
   for (let i = 0; i <= same.length - policy.maxSame; i++) steal(same[i], c);
-  const live = voices.filter((v) => !v.done && v.end > c.currentTime);
+  const live = voices.filter(sounding);
   for (let i = 0; i <= live.length - MAX_VOICES; i++) steal(live[i], c);
   const dip = event === "move" || event === "tick" ? -Math.min(REPEAT_DIP_MAX_DB, run * REPEAT_DIP_DB) : 0;
   const built = buildVoice(c, chain, UI_SOUND_SETS[s.set].sounds[event], t, { value: opts.value, pan: opts.pan, db: (opts.db ?? 0) + dip });
@@ -1023,6 +1027,8 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
   }
   voices.push(voice);
   stats.played++;
+  recent.push(event);
+  if (recent.length > 12) recent.shift();
   stats.peakVoices = Math.max(stats.peakVoices, voices.length);
   if (idleTimer !== null) {
     clearTimeout(idleTimer);
@@ -1122,6 +1128,7 @@ export function uiSoundDebug() {
     voices: live.length,
     nodes: live.reduce((n, v) => n + v.built.nodes.length, 0) + (chain ? chain.nodes.length : 0),
     chainBuilt: chain !== null,
+    recent: [...recent],
     ...stats,
   };
 }
