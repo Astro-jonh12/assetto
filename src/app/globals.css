@@ -1946,11 +1946,11 @@ html[data-bmc-code] #bmc-iframe {
     translate: var(--lc-n-dx, 0px) calc(var(--lc-n-y, 0px) + var(--lc-n-dy, 0px));
     opacity: var(--lc-n-fade, 1);
     transition-property: none;
-    touch-action: none;
   }
 
+  /* A finger on a message is the message's: a sideways or edgeward swipe dismisses it, so the browser pans nothing */
   .lc-n-item {
-    touch-action: pan-y;
+    touch-action: none;
   }
 
   @starting-style {
