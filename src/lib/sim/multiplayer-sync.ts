@@ -3196,6 +3196,8 @@ export class MultiplayerSyncManager {
           } else this.leaveForVersion();
           break;
         }
+        // Heard from the host again: a connection said to be lost is back
+        if (this.status.left?.why === 'lost_host') this.dismissLeft();
         this.lastHostLobbyMs = nowMs;
         if (via) via.gamePeerId = from;
         let dropped: RaceStartInfo | null = null;
@@ -3567,6 +3569,8 @@ export class MultiplayerSyncManager {
             this.onRoomCarRule?.({ carClass: s.carClass, vehicle: s.vehicle }, this.lobby?.settings.trackId);
           } else if (data.t !== 'welcome') {
             this.failRace(raceRefusal(String(data.t)));
+            // Turned away for its version: said with what to do about it
+            if (data.t === 'update') this.noteLeft({ why: 'version' });
           }
           return;
         }

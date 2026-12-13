@@ -126,6 +126,24 @@ console.log('\n-- The connection to the host lost');
   inner.emitPeersStatus(false);
   check('lost: told so', leftOf(m)?.why === 'lost_host' && m.status.state === 'error', JSON.stringify(leftOf(m)));
 }
+{
+  const { m, inner, lobby } = guest();
+  inner.emitPeersStatus(false);
+  inner.handleEnvelope({ ctl: { type: 'lobby', lobby }, from: HOST }, null);
+  check('the host heard again: no longer said to be lost', leftOf(m) === undefined, JSON.stringify(leftOf(m)));
+}
+{
+  const { m, inner, fromHost, lobby } = guest();
+  fromHost({ type: 'steward', id: 'r1', call: call(m.localPeerId, {}) });
+  inner.handleEnvelope({ ctl: { type: 'lobby', lobby }, from: HOST }, null);
+  check('…but another reason stays through the host\'s next lobby', leftOf(m)?.why === 'race_control', JSON.stringify(leftOf(m)));
+}
+{
+  // Leaving on purpose closes the connections with their handlers off: nothing is "lost"
+  const { m } = guest();
+  m.hostLocal();
+  check('a room left for another: no reason shown', leftOf(m) === undefined, JSON.stringify(leftOf(m)));
+}
 
 console.log('\n-- The graphics context lost');
 {
