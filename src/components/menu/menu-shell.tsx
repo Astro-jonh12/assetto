@@ -227,6 +227,7 @@ export const HeroAction: React.FC<{
       type="button"
       data-rail-id={id}
       data-nav-default=""
+      data-sound="start"
       data-cursor={forceCursor ? "" : undefined}
       onPointerEnter={focusOnHover}
       onClick={onClick}

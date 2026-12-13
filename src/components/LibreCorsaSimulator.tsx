@@ -159,6 +159,7 @@ import { probeWebGPU } from "@/lib/render/webgpu-support";
 import { noteUsageRecovery } from "@/lib/net/usage-render";
 import { mobileClassGpu } from "@/lib/vr/headset";
 import { ToastRegion, useToasts } from "@/components/ui/Toast";
+import { UiSound } from "@/components/ui/sound/UiSound";
 import { GpuLostNotice } from "@/components/menu/GpuLostNotice";
 import { BrowserAdviceNotice } from "@/components/menu/BrowserAdviceNotice";
 import { markAdviceSaid } from "@/lib/render/browser-advice";
@@ -4469,6 +4470,9 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           />
         </Suspense>
       ) : null}
+
+      {/* The menus' interface sound (docs/DESIGN.md §12): on in Settings > Audio, it sounds in every menu, never on track */}
+      <UiSound enabled={phase !== "driving" || Boolean(settingsOpen) || (paused && !replayUi.active)} audio={settings.audio} />
 
       {/* Wheel force feedback over WebHID waits for one pairing click: offered on the title and the pause menu (not over
           Settings, which offers it itself), never mid-lap; driving off unpaired gets a short notice pointing there */}
