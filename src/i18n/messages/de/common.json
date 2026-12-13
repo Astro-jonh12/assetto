@@ -56,6 +56,10 @@
     "placesHeld": "Unverändert",
     "medal": "{place, select, 1 {Goldmedaille} 2 {Silbermedaille} other {Bronzemedaille}}",
     "locked": "Gesperrt",
+    "medalLocked": "{place, select, 1 {Goldmedaille, gesperrt} 2 {Silbermedaille, gesperrt} other {Bronzemedaille, gesperrt}}",
+    "achievementLocked": "<title></title><sr>, gesperrt</sr>",
+    "fastestLap": "Schnellste Runde",
+    "streakHistory": "{kept} der letzten {total} gehalten",
     "progress": "{done} von {total}"
   },
   "delta": {

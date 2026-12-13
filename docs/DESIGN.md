@@ -103,15 +103,9 @@ Size floors: nothing below 11 px in menus or pages, and nothing below 9 px in th
 | `rounded-lc-knob` | round | Switches and their knobs, round step buttons, the play disc, medals |
 | `rounded-full` | round | Dots, avatars and physical pad buttons only |
 
-The last five are roles rather than sizes: in the default they are all pills, and a shape direction (below) gives each its own corner. A part takes the role that says what it is, never `rounded-full`, so a direction reaches it.
+The last five are roles rather than sizes: they are all pills, and each names what a part is rather than how round it is. A part takes its role, never `rounded-full`.
 
-**Shape directions (under review).** Three languages for the same parts, chosen on `<html data-shape>` (`?shape=a|b|c` on any page keeps one for the session, `src/components/ui/shape.ts`; the `/kit` header has the switch). They remap the radius tokens, so screens that write `rounded-lc-*` follow with no change.
-
-- **A, refined rounded** (the default, today's radii): finish only, a lit 1 px top edge on raised parts (`inset-shadow-lc-edge`, `-volt-edge` on volt), a soft groove along the top of recessed ones (`inset-shadow-lc-groove`: wells, tracks, fields), a lower lip on key caps (`inset-shadow-lc-key`).
-- **B, motorsport chamfer**: corners of 2 to 6 px with 45° cuts. A surface (sheet, card, tile, row) has one cut at its top end, as the hard HUD plates do; an action, pill, groove or tag has a forward-leaning pair (top start, bottom end); a cap or knob has all four (an octagon). Setting rows are ruled by a hairline, as on a timing screen.
-- **C, hybrid**: A's rounded surfaces, B's pair of cuts on actions and pills, and on a tile, row or card-sized action only while it is chosen or under the cursor.
-
-The cuts are `corner-shape: bevel` on logical corners (so they mirror right to left), sized by `--lc-cut` per role (a part may set its own). corner-shape shapes the border, the fill, inset hairlines, the outline and the halo together, so the volt cursor ring and halo always follow the cut and are never clipped; never draw a shape with `clip-path`, which cuts the ring off. A browser without corner-shape (Safari and Firefox today) keeps the direction's radii and draws no cut; `data-corner="fallback"` shows that in Chrome. The HUD (`.lc-safe-frame`) keeps A in every direction. If B or C is chosen, §11's line on small-radius sheets changes with it.
+The finish is light and shade on the inside of a part, so nothing moves and no ring is clipped: a lit 1 px top edge on raised parts (`inset-shadow-lc-edge` on cards and tiles, `-volt-edge` on volt), a soft groove along the top of recessed ones (`inset-shadow-lc-groove`: wells, tracks, fields), and a lower lip on key caps (`inset-shadow-lc-key`). Chamfered corners (45° cuts drawn with `corner-shape: bevel`) and a hybrid of cuts and rounds were prototyped on `/kit` and rejected in favour of these rounds: the shape language is round. Never draw a shape with `clip-path`, which cuts off the volt cursor's ring and halo.
 
 Standard heights: buttons 52 / 44 / 36 px (`lg` / `md` / `sm`), setting rows 52 px, tabs and segments 40 px (36 px small), badges 28 / 24 / 20 px (16 px in the HUD), key caps 22 px, switches 30 px. Every touch target must be at least 44 px regardless of its visual size.
 
@@ -161,7 +155,7 @@ One component per job: screens never draw bespoke buttons, chips, toggles, tabs,
 - **Badge** family (`src/components/ui/badges/`): `FlagBadge`, `CompoundBadge`, `ClassTag`, `PositionBadge`, `PlayerTag`, `PenaltyBadge`, `QualityBadge`, `SessionBadge`, `DeltaBadge`, `StateBadge`, `SurfaceBadge`, `StatusDot`. Tones are semantic (`good`, `bad`, `best`, `warn`, `info`, `neutral`, `player`) and follow the active palette; fixed data colours pass through `{ color }`. Default variant is `soft`.
 - **Icon** (`<Icon name>`): one glyph per concept, using Lucide where available and custom SVGs for racing concepts (`icons/custom/`). Never import `lucide-react` directly in screens, and never use Unicode glyphs or emoji as icons. Use `Trend` for gain and loss arrows.
 - **Prompts** (`src/components/ui/prompts/`): `KeyCap` (drawn directional arrows), `PadGlyph` (monochrome Xbox, PlayStation, and generic sets; system buttons render as text), and `PromptBar` at the screen footer, displaying glyphs for the active input device with a reduced set on phones.
-- **Standings** (`Standings.tsx`): `LeaderboardRow` (a timing tower line: the podium's metal at the leading edge, `PositionChange`, the player's line volt, the fastest time purple), `MedalBadge`, `AchievementTile`, `StreakTile`, and `Stagger` for a list that comes in one entry after another. Numbers that change take `RollingText` (a value stepped a notch at a time: steppers, slider read-outs, places) or `CountingNumber` (a total that jumps: credits, points).
+- **Standings** (`Standings.tsx`): `LeaderboardRow` (a timing tower line: the podium's metal at the leading edge, `PositionChange`, the player's line volt and tagged You, the fastest time purple behind a named stopwatch: never colour alone), `MedalBadge`, `AchievementTile`, `StreakTile`, and `Stagger` for a list that comes in one entry after another. Numbers that change take `RollingText` (a value stepped a notch at a time: steppers, slider read-outs, places) or `CountingNumber` (a total that jumps: credits, points).
 - **Meter** (8 px track; `stacked` for long names), **Skeleton**, **EmptyState** (one sentence plus the action that fills the list), **Toast** (`ToastRegion` mounted inside its owning menu root), **ConfirmDialog** (guards every destructive or session-restarting action, focusing the safe choice by default; its `info` tone explains instead, as in the Install app flow, with an info icon, the acknowledgement as the focused primary button, a ghost secondary choice, and `onDismiss` handling Esc, B, and backdrop clicks when the secondary choice does more than close).
 - **Logo** (`LibreCorsaLogo`, `public/branding/`): generated from shared geometry via `npm run brand`. On light backgrounds, the wordmark is monochrome and the emblem carries the colour.
 - **Layers**: the parts that come and go, each built once. A screen never hand-rolls its own portal, focus trap, Esc handler or positioning. All of them are shown on `/kit` (Motion and layers).
@@ -261,18 +255,18 @@ Controls (the kit polish pass):
 |---|---|
 | Tint, edge, halo of a control | `MOTION` (`.lc-ctl`): `fast`, enter curve; off under keyboard and pad |
 | Press | a detent in at `instant` (2.5 % on a button, 3.5 % on the main action, 6 % on an icon button, 1.2 % on a tile or hero, 1.5 % on a pill), let go on the spring at `base` |
-| Chosen marker | glides on the spring at `base` (its size on the enter curve) for a click or a change from outside; lands at once for a key or pad move, under reduced motion and on iOS; placed again without a glide when anything resizes |
+| Chosen marker | glides on the spring at `base` (its size on the enter curve) for a click or a change from outside; lands at once for a key or pad move, under reduced motion and on iOS; placed again without a glide when anything resizes or the page turns right to left; measured in the group's own px with fractions, so it sits exactly at any interface size |
 | Switch knob | travels on the spring; stretches 25 % toward its way while held |
 | Slider thumb | grows 15 % while held; the value rides above it while dragged |
-| Rolling digits | each changed character rolls in 0.7 line, `fast`, up when the value rose (`.lc-roll-in`) |
-| Counting number | counts to the new value over `slow` (`scene` for a results total), easing out; nothing runs while it stands |
+| Rolling digits | each changed character rolls in 0.7 line, `fast`, up when the value rose (`.lc-roll-in`); a change sooner than `fast` after the last (a held stepper, a dragged slider) just shows |
+| Counting number | counts to the new value over `slow` (`scene` for a results total), easing out; nothing runs while it stands. Its first paint, the server's too, is the value itself: a count from `from` runs only on a client mount with full motion |
 | Meter fill | `slow`, enter curve, never the spring: a reading must not overshoot |
-| Arrivals | `.lc-rise-in` (4 px and a fade, `base`) for a message or an empty list; `.lc-pop-spring` for a mark a choice makes (a check, the changed dot, a medal earned), never on a screen that opens with it |
+| Arrivals | `.lc-arrive` (4 px and a fade, `base`) for a status message; `.lc-pop-spring` for a mark a choice makes (a check, the changed dot, a medal earned), never on a screen that opens with it |
 | A list mounting | `.lc-stagger`: each entry rises 6 px and fades at `base`, 25 ms after the one before, capped at the seventh; the entry holding the focus shows at once |
-| Skeleton | `.lc-sheen`: a faint band crossing on transform, 1.6 s; still under reduced motion and on iOS |
+| Skeleton | `.lc-sheen`: a faint band crossing on transform, 1.6 s; still under reduced motion, on iOS, and where the caller stills the block (`animate-none`) |
 | Disclosure | the layout snaps open (no height animation) and the revealed rows stagger in |
 
-All of them run on the two dials, so reduced motion keeps the fades and drops the travel, and iOS shows the end state at once.
+All of them run on the two dials, so reduced motion keeps the fades and drops the travel, and iOS shows the end state at once. Their classes sit in the components layer, so a caller's utility (`absolute`, a size, `animate-none`) always wins over them.
 
 ## 11. Don't
 
@@ -289,7 +283,7 @@ All of them run on the two dials, so reduced motion keeps the fades and drops th
 Patterns studied for this pass, taken as ideas only (no code, no dependency). What we kept, and where it came from:
 
 - **One sliding highlight for a group** (Animate UI, Highlight and Tabs primitives, animate-ui.com/docs/primitives): one surface moves between items on a stiff spring (they use about 500 stiffness, 40 damping for the highlight, 300 / 30 for a tab indicator), retargets mid-move from where it is, copies the active item's look, and jumps under reduced motion. Kept: one marker, retarget from the drawn position, the active item's look. Changed: it marks the choice only, never the hover or the cursor, and never glides for a key or pad move.
-- **Indicator geometry as variables** (Base UI Tabs, base-ui.com): the indicator is placed from the active tab's offsets (`--active-tab-left / top / width / height`) and carries the direction it moved in. Kept: layout offsets rather than window rectangles, which hold under CSS zoom and right to left.
+- **Indicator geometry as variables** (Base UI Tabs, base-ui.com): the indicator is placed from the active tab's offsets (`--active-tab-left / top / width / height`) and carries the direction it moved in. Kept: a box in the group's own px, which holds under CSS zoom and right to left. Changed: measured from window rectangles divided by the group's zoom rather than from the rounded `offset*` values, so the marker sits on a fractional width exactly.
 - **Press feedback** (Animate UI toggle group: pressed 0.97 on a 550 / 30 spring): kept as a short detent and a spring release, scaled to the part's size.
 - **Switch** (Animate UI Switch: a 300 / 25 thumb spring; while pressed the thumb widens toward the track's middle with its far edge fixed; toggling mid-glide reverses): kept, as a 25 % stretch with the far edge as origin.
 - **Slider states** (Base UI and React Aria Slider: `data-dragging`, a large step, an end-of-change callback): kept the dragging state (the value bubble shows only then) and the big step on Shift or a held key, which the slider had.

@@ -43,7 +43,7 @@ export function Meter({ label, value, tone = "good", detail, labelClassName = "w
     <span
       aria-hidden
       className={cx(
-        "relative block h-2 min-w-0 overflow-hidden rounded-lc-nub bg-lc-titanium inset-shadow-lc-groove [--lc-cut:4px] [&:dir(rtl)]:-scale-x-100",
+        "relative block h-2 min-w-0 overflow-hidden rounded-lc-nub bg-lc-titanium inset-shadow-lc-groove [&:dir(rtl)]:-scale-x-100",
         stacked ? "w-full" : "flex-1",
       )}
     >

@@ -18,7 +18,7 @@ const TONE = {
 } as const;
 
 /**
- * A keyboard key (UI standard §7): a 22 px pill (a bevelled cap in the chamfer direction) with a darker lower lip, the
+ * A keyboard key (UI standard §7): a 22 px pill with a darker lower lip, the
  * key's name in 11 px chip text. Arrow keys are drawn, never typed as characters. One cap per key.
  */
 export const KeyCap: React.FC<{

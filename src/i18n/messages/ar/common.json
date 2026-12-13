@@ -56,6 +56,10 @@
     "placesHeld": "دون تغيير",
     "medal": "{place, select, 1 {ميدالية ذهبية} 2 {ميدالية فضية} other {ميدالية برونزية}}",
     "locked": "مقفل",
+    "medalLocked": "{place, select, 1 {ميدالية ذهبية، مقفلة} 2 {ميدالية فضية، مقفلة} other {ميدالية برونزية، مقفلة}}",
+    "achievementLocked": "<title></title><sr>، مقفل</sr>",
+    "fastestLap": "أسرع لفة",
+    "streakHistory": "{kept} من آخر {total} دون انقطاع",
     "progress": "{done} من {total}"
   },
   "delta": {

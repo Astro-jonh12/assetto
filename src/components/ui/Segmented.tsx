@@ -115,8 +115,7 @@ export function Segmented<T extends string>({
         if (step((e.key === "ArrowRight") !== rtl ? 1 : -1)) e.preventDefault();
       }}
       className={cx(
-        "relative flex rounded-lc-track bg-lc-void p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove [--lc-cut:11px]",
-        size === "sm" ? "[--lc-cut:10px]" : undefined,
+        "relative flex rounded-lc-track bg-lc-void p-1 inset-ring inset-ring-lc-line inset-shadow-lc-groove",
         stretch ? undefined : cx("max-w-full min-w-0", fill ? "w-full" : "w-fit"),
         className,
       )}

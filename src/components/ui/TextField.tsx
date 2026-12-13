@@ -62,7 +62,11 @@ export function TextField({
         className={
           hideLabel
             ? "sr-only"
-            : "lc-field-label transition-colors duration-lc-fast ease-lc group-focus-within/field:text-lc-chalk group-has-[[data-cursor]]/field:text-lc-chalk"
+            : cx(
+                "lc-field-label transition-colors duration-lc-fast ease-lc group-focus-within/field:text-lc-chalk group-has-[[data-cursor]]/field:text-lc-chalk",
+                // The label lights with the cursor, so under the keys or a pad it lights at once
+                "in-data-[input=keyboard]:transition-none in-data-[input=pad]:transition-none",
+              )
         }
       >
         {label}

@@ -56,6 +56,10 @@
     "placesHeld": "Invariato",
     "medal": "{place, select, 1 {Medaglia d’oro} 2 {Medaglia d’argento} other {Medaglia di bronzo}}",
     "locked": "Bloccato",
+    "medalLocked": "{place, select, 1 {Medaglia d’oro, bloccata} 2 {Medaglia d’argento, bloccata} other {Medaglia di bronzo, bloccata}}",
+    "achievementLocked": "<title></title><sr>, bloccato</sr>",
+    "fastestLap": "Giro più veloce",
+    "streakHistory": "{kept} degli ultimi {total} senza interrompere la serie",
     "progress": "{done} di {total}"
   },
   "delta": {

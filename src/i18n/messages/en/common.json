@@ -56,6 +56,10 @@
     "placesHeld": "No change",
     "medal": "{place, select, 1 {Gold medal} 2 {Silver medal} other {Bronze medal}}",
     "locked": "Locked",
+    "medalLocked": "{place, select, 1 {Gold medal, locked} 2 {Silver medal, locked} other {Bronze medal, locked}}",
+    "achievementLocked": "<title></title><sr>, locked</sr>",
+    "fastestLap": "Fastest lap",
+    "streakHistory": "Kept {kept} of the last {total}",
     "progress": "{done} of {total}"
   },
   "delta": {

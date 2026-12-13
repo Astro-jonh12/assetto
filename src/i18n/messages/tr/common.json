@@ -56,6 +56,10 @@
     "placesHeld": "Değişmedi",
     "medal": "{place, select, 1 {Altın madalya} 2 {Gümüş madalya} other {Bronz madalya}}",
     "locked": "Kilitli",
+    "medalLocked": "{place, select, 1 {Altın madalya, kilitli} 2 {Gümüş madalya, kilitli} other {Bronz madalya, kilitli}}",
+    "achievementLocked": "<title></title><sr>, kilitli</sr>",
+    "fastestLap": "En hızlı tur",
+    "streakHistory": "Son {total} içinde {kept} kez seri sürdü",
     "progress": "{done}/{total}"
   },
   "delta": {

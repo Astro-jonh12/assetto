@@ -56,6 +56,10 @@
     "placesHeld": "Không đổi",
     "medal": "{place, select, 1 {Huy chương vàng} 2 {Huy chương bạc} other {Huy chương đồng}}",
     "locked": "Đã khóa",
+    "medalLocked": "{place, select, 1 {Huy chương vàng, đã khóa} 2 {Huy chương bạc, đã khóa} other {Huy chương đồng, đã khóa}}",
+    "achievementLocked": "<title></title><sr>, đã khóa</sr>",
+    "fastestLap": "Vòng nhanh nhất",
+    "streakHistory": "Giữ chuỗi {kept} trong {total} lần gần nhất",
     "progress": "{done}/{total}"
   },
   "delta": {
