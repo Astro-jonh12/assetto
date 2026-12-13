@@ -1016,6 +1016,12 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
     if (from) focusRail(from);
   };
 
+  /** The phone's "Main menu" button above an open panel: the menu itself, wherever the panel was opened from */
+  const toMainMenu = () => {
+    returnToRef.current = null;
+    closePanel();
+  };
+
   const pads = useGamepads();
   const pad = usePlayerPad(pads);
   const lobbyPlayers = props.lobby?.players.length ?? 0;
@@ -1507,6 +1513,11 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
             </nav>
 
             <section ref={panelRef} className="min-h-0 min-w-0 scroll-mt-4" data-nav-zone="panel" aria-label={panelTitle}>
+              {/* Below lg (phones) the side menu is hidden while a panel is open: the way back to it, and to its
+                  other entries (playtest: Multiplayer was not found from an open panel), is said plainly above the panel */}
+              <Button variant="secondary" size="md" data-nav-skip="" icon={<Icon name="back" className="rtl:-scale-x-100" />} onClick={toMainMenu} className="mb-3 lg:hidden">
+                {t("mainMenu")}
+              </Button>
               <div key={panel}>
                 <PanelFrame subtitle={panelSubtitle[panel]} title={panelTitle} onClose={closePanel}>
                   {panel === "race" && props.onChangeRaceSetup ? (

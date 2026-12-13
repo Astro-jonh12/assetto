@@ -19,7 +19,7 @@
   "title.press": "Main menu link to the press page.",
   "title.stats": "Short link to the public stats page.",
   "title.support": "Link to the developer's tip page (Buy Me a Coffee). Translate the meaning ('support the developer') if the phrase doesn't work in your language.",
-  "title.mainMenu": "Screen-reader name of the menu.",
+  "title.mainMenu": "Screen-reader name of the menu. Also the label of the button above an open panel on phones and narrow windows, which goes back to that menu.",
   "prompts.move": "Button prompt at the bottom of the screen: the stick or arrow keys move the cursor.",
   "prompts.select": "Button prompt: confirm the highlighted item.",
   "prompts.closePanel": "Button prompt. {panel}: the open panel's title, already translated.",
