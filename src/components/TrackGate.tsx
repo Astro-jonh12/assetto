@@ -2,6 +2,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { t as tr } from "@/i18n/runtime";
+import { CATALOGS, resolveLocale } from "@/i18n/catalogs";
 import { RenderProfiler } from "@/components/dev/RenderProfiler";
 import { HOSTED_ORIGIN } from "@/lib/hosted-content";
 import { registerAssetCache } from "@/lib/service-worker";
@@ -175,7 +176,7 @@ function pageStartAdvice(store: Store, gpu: GpuClass, touch: boolean): PageStart
  */
 const WaitingShell: React.FC = () => {
   const shell = (
-    <div className={LOADING_ROOT}>
+    <div className={LOADING_ROOT} {...waitingLanguage()}>
       <LoadingShell
         value={0}
         percent={0}
@@ -195,6 +196,20 @@ const WaitingShell: React.FC = () => {
     shell
   );
 };
+
+/**
+ * The language and direction the page is about to take (the i18n runtime sets them on <html> once the language's
+ * messages are in, as applyLanguage chooses it): the shell lays itself out and picks its fonts that way from its first
+ * frame, so a right-to-left language does not flip it under the player
+ */
+function waitingLanguage(): { lang?: string; dir?: "rtl" } {
+  if (typeof window === "undefined") return {};
+  const link = new URLSearchParams(window.location.search).get("lang");
+  const browser = navigator.languages?.length ? navigator.languages : [navigator.language];
+  const target = link && link in CATALOGS ? link : resolveLocale(loadPlayerSettings().ui.language, browser);
+  const catalog = CATALOGS[target];
+  return catalog ? { lang: target, dir: catalog.dir === "rtl" ? "rtl" : undefined } : {};
+}
 
 /** The simulator's UI frame as it will start: the centre screen of three (the saved screens setting), or 32:9's */
 function waitingFrame(): UiFrame | null {
