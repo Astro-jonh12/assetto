@@ -824,10 +824,14 @@ const stats = { played: 0, limited: 0, dropped: 0, stolen: 0, peakVoices: 0, con
 /** The last cues scheduled, newest last (the kit shows them; the checks read them) */
 const recent: UiSoundEvent[] = [];
 
+/**
+ * Whether the page may start audio. Where the browser reports it, the browser decides: Escape and a bare mouse move are
+ * no gesture, and a context made after them would only stay suspended and log a warning. Elsewhere, a key or press that
+ * reached primeUiSound.
+ */
 const hasActivation = (): boolean => {
-  if (sawGesture) return true;
   const ua = typeof navigator !== "undefined" ? (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation : undefined;
-  return ua?.hasBeenActive === true;
+  return ua ? ua.hasBeenActive : sawGesture;
 };
 
 function warnOnce(message: string, err: unknown): void {
