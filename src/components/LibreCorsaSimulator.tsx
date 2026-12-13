@@ -136,6 +136,7 @@ import type { SettingsCategory } from "@/components/settings/SettingsScreen";
 import type { RendererStatus, SettingsEnv } from "@/components/settings/env";
 import { applyInterfaceSettings } from "@/lib/settings/ui-prefs";
 import { keyLabel, padButtonLabel, pressPedalText } from "@/lib/input/bindings";
+import { neutralWords } from "@/lib/input/neutral-control";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
 import {
   autoConfigureWheel,
@@ -3391,6 +3392,15 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       pitLimiter: first(k.pitLimiter),
     };
   }, [settings.keys]);
+  /** The free camera's button on the controller and on the wheel, for the HUD's notice while it is on (none by default) */
+  const freeCameraButtons = useMemo(() => {
+    const pad = settings.padButtons.freeCamera;
+    const wheel = settings.wheel.buttons.freeCamera;
+    return {
+      controller: pad === null || pad === undefined ? null : padButtonLabel(pad),
+      wheel: wheel ? neutralWords().wheelButton(wheel) : null,
+    };
+  }, [settings.padButtons.freeCamera, settings.wheel.buttons.freeCamera]);
   /** The replay bar's HUD switch: the followed car's readout, kept with the HUD settings */
   const handleToggleReplayHud = useCallback(
     () => handleChangeSettings((prev) => ({ ...prev, hud: { ...prev.hud, replayHud: !prev.hud.replayHud } })),
@@ -4116,6 +4126,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           showLaunchHint={launchHint}
           launchHintText={launchHintText}
           hudToggleButton={settings.padButtons.hud === null ? undefined : padButtonLabel(settings.padButtons.hud)}
+          freeCameraButtons={freeCameraButtons}
           wheelUncalibrated={
             // Whatever the input set up says (#276: steering bound by itself, the input left on Keyboard): the HUD shows
             // it only while the wheel is what drives

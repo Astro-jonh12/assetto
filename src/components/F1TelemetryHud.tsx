@@ -77,6 +77,8 @@ import { noticesCompact } from "./hud/race-messages";
 import { WrongWayNotice } from "./hud/WrongWayNotice";
 import { RecoveryPrompt } from "./hud/RecoveryPrompt";
 import { LowFuelNotice } from "./hud/LowFuelNotice";
+import { InputOffNotice } from "./hud/InputOffNotice";
+import { inputOffNotice } from "@/lib/input/input-off-notice";
 import { DamageWidget } from "./hud/DamageWidget";
 import { carClassCode } from "./hud/styles/game-style-parts";
 import { DamageAlert, useDamageAlert } from "./hud/DamageAlert";
@@ -297,6 +299,8 @@ interface F1TelemetryHudProps extends MultiplayerPanelProps {
   nowPlaying?: NowPlaying | null;
   onSkipTrack?: () => void;
   keyNames?: Partial<Record<"camera" | "freeCamera" | "tvCamera" | "racingLine" | "mute" | "mouseSteer" | "autopilot" | "restart" | "shiftUp" | "shiftDown" | "board" | "headlights" | "pitLimiter", string>>;
+  /** The free camera's button on the controller and on the wheel, as printed (null: none bound), for the notice while it is on */
+  freeCameraButtons?: Partial<Record<"controller" | "wheel", string | null>>;
   /** The lap board's gear: when it opens (the HUD setting), changed from the board itself; without it, no lap board */
   onChangeBoardWidget?: (mode: BoardWidgetMode) => void;
   /** HUD layout preset, size and optional widgets */
@@ -1025,6 +1029,25 @@ export const F1TelemetryHud: React.FC<F1TelemetryHudProps> = (props) => {
               />
             ))
           : null}
+        {/* The car is not taking the steering and pedals (the free camera, the autopilot): what gives it back (#432) */}
+        {live(
+          (t) => [t.aiAutopilot, t.drivingInput, t.race ? playerDriving(t.race) : true],
+          (t) => (
+            <InputOffNotice
+              notice={inputOffNotice({
+                cameraMode,
+                autopilot: t.aiAutopilot,
+                own: !props.replay && !props.watch && !paused && !props.seatPanel,
+                flagged: t.race ? !playerDriving(t.race) : false,
+                device: t.drivingInput,
+                freeCameraKey: props.keyNames?.freeCamera,
+                autopilotKey: props.keyNames?.autopilot,
+                freeCameraButton: props.freeCameraButtons,
+              })}
+              compact={compactNotices}
+            />
+          ),
+        )}
         {/* A room's race director's flag over the race, and a drive-through or stop-go to serve (its speed moves) */}
         {!lightsPhase && race ? live(LIVE_KEYS, (t) => (t.race ? <RaceFlagBanner race={t.race} speedKmh={t.speedKmh} /> : null)) : null}
         {!lightsPhase && telemetry.pit && !ownPitStop

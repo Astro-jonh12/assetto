@@ -1154,6 +1154,16 @@
     "critical": "Fuel critical",
     "lapsLeft": "{laps} laps left"
   },
+  "inputOffNotice": {
+    "freeCamera": "Free camera",
+    "freeCameraDetail": "Steering and pedals are off · {how}",
+    "freeCameraPress": "{control} to return",
+    "freeCameraMenu": "Leave it from the pause menu",
+    "autopilot": "Autopilot",
+    "autopilotDetail": "The car drives itself · {how}",
+    "autopilotPress": "{control} to take over",
+    "autopilotPedal": "Press a pedal to take over"
+  },
   "startCountdown": {
     "clock": "Race start countdown",
     "badge": "Race start",
