@@ -675,16 +675,11 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
                             // being cut after a few words, and wraps in full on phones, broken between syllables
                             // rather than anywhere; the grid's rows keep their tiles one height. The kit's tile keeps
                             // one line, so the name brings its own box (the detail pane has it whole). On a phone's
-                            // half-width tile, a name with a long word ("Motordrome", "International") steps down a
-                            // size so the word stays whole where the browser has no hyphenation for the language
+                            // half-width tiles the names step down a size, all alike, so a long word ("Motordrome",
+                            // "International") stays whole where the browser has no hyphenation for the language
                             title={
                               typeof card.title === "string" ? (
-                                <span
-                                  className={cx(
-                                    "line-clamp-2 whitespace-normal hyphens-auto [overflow-wrap:anywhere] phone:line-clamp-none",
-                                    card.title.split(/\s+/).some((w) => w.length >= 10) && "phone:text-lc-ui",
-                                  )}
-                                >
+                                <span className="line-clamp-2 whitespace-normal hyphens-auto [overflow-wrap:anywhere] phone:line-clamp-none phone:text-lc-ui">
                                   {card.title}
                                 </span>
                               ) : (
