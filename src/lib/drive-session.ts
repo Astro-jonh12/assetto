@@ -141,6 +141,8 @@ import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WID
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
 import { racingLineShown } from "@/lib/render/racing-line-shown";
+import { keepsOutgoingCar, outgoingCarReleased, showroomCarCoverEnds, showroomCarCoverOn, showroomCarCoverShows, switchDisposes } from "@/lib/render/car-swap-hold";
+import { lightCarMemory } from "@/lib/render/car-memory";
 import { graphicsLadderRestarts, serialized } from "@/lib/render/graphics-change";
 import { CURSOR_KEEP_SELECTOR, cursorHidesNow, cursorRestartsOnResume } from "@/lib/input/cursor-hide";
 import { PreRaceShowDirector, type ShowGridRow } from "@/lib/render/pre-race-show";
@@ -3419,6 +3421,34 @@ export class DriveSession {
       if ((next?.modelUrl ?? null) !== carRigBody) swapCarRig(carRigCar, true);
       else void carRig.setSkin?.(next);
     });
+    /**
+     * The car that was on screen when another was picked on the title screen: kept in the scene as it stood, the new
+     * one hidden, until the new model is in (car-swap-hold.ts). Never more than this one beside the session's own
+     */
+    let outgoingRig: { rig: SimCarRig; untilMs: number } | null = null;
+    /**
+     * The page's "Preparing car" cover over the showroom, where the old car could not be kept (light car memory,
+     * WebGPU): wanted from the switch, `shown` once it has taken long enough to be worth a cover
+     */
+    let showroomCarCover: { fromMs: number; untilMs: number; shown: boolean } | null = null;
+    /**
+     * The kept car goes and the new one takes its place, once its model is in (or the title was left, or it never came;
+     * `force`: the session ends). Called before a frame's draw is decided: the new car is watched from here, its first
+     * look queues its compile and holds the picture, which is still the old car's
+     */
+    const releaseOutgoingCar = (nowMs: number, force = false) => {
+      const out = outgoingRig;
+      if (!out) return;
+      if (!force && !outgoingCarReleased({ modelIn: carRig.getCameraAnchors() !== null, phase: appPhaseNow, nowMs, untilMs: out.untilMs })) return;
+      outgoingRig = null;
+      out.rig.dispose();
+      disposeTree(out.rig.root);
+      out.rig.root.removeFromParent();
+      if (force) return;
+      carRig.root.visible = true;
+      const now = performance.now();
+      carModelWatch = { rig: carRig, meshes: -1, untilMs: now + CAR_MODEL_WATCH_MS, endMs: now + 3 * CAR_MODEL_WATCH_MS, modelByMs: now + CAR_MODEL_WAIT_MS, compiles: 0 };
+    };
     const swapCarRig = (car: CarId, rebuild = false) => {
       if (car === carRigCar && !rebuild) return;
       const switchT0 = performance.now();
@@ -3438,9 +3468,16 @@ export class DriveSession {
       portedDash = null;
       dropHeadlights(carHeadlights);
       reflectionProbe.untrack(carRig.root);
-      carRig.dispose();
-      // Free the old car's GPU memory: switching cars otherwise stacks every model's textures on the GPU
-      disposeTree(carRig.root);
+      // On the title screen the car on screen stays up until the new one's model is in (car-swap-hold.ts); a car
+      // picked while another is still loading replaces that one, which was never shown
+      const keepNow = keepsOutgoingCar({ phase: appPhaseNow, lightMemory: lightCarMemory(), webgpu: prepared !== null, modelShown: carRig.getCameraAnchors() !== null });
+      if (switchDisposes(outgoingRig !== null, keepNow) === "current") {
+        carRig.dispose();
+        // Free the old car's GPU memory: switching cars otherwise stacks every model's textures on the GPU
+        disposeTree(carRig.root);
+      } else {
+        outgoingRig = { rig: carRig, untilMs: switchT0 + CAR_MODEL_WAIT_MS };
+      }
       livery = resolveLivery(settings.liveryId, settings.customLivery, car);
       carRig = createCarRig(car);
       carRigCar = car;
@@ -3468,10 +3505,20 @@ export class DriveSession {
         mirrorsAfterSwitch = true;
         liveMirrorsFrame = null;
       }
-      {
+      if (outgoingRig) {
+        carRig.root.visible = false;
+        carModelWatch = null;
+        // (hidden, and not watched for compiles, until the two change places: releaseOutgoingCar)
+      } else {
         const now = performance.now();
         // (-1: the first look always precompiles it: a model from the cache is in at once, and no change shows then)
         carModelWatch = { rig: carRig, meshes: -1, untilMs: now + CAR_MODEL_WATCH_MS, endMs: now + 3 * CAR_MODEL_WATCH_MS, modelByMs: now + CAR_MODEL_WAIT_MS, compiles: 0 };
+      }
+      // Where the old car could not stay (light car memory, WebGPU), the page's cover goes up over the showroom until a
+      // frame has drawn the new one (after a moment: the frame loop shows it)
+      if (showroomCarCoverOn({ phase: appPhaseNow, lightMemory: lightCarMemory(), webgpu: prepared !== null })) {
+        // (a cover already up from the switch before stays up)
+        showroomCarCover = { fromMs: switchT0, untilMs: switchT0 + CAR_MODEL_WAIT_MS, shown: showroomCarCover?.shown ?? false };
       }
     };
     /**
@@ -7496,11 +7543,27 @@ export class DriveSession {
       // A replay clip's picture pass draws every frame it can, whatever the cap, and none while its encoder is behind
       // or the game is paused (the clip holds there). Its sound pass draws as the replay always does
       const clip = clipRun && !clipRun.sound ? clipRun : null;
+      // A car switch on the title screen: the car kept on screen and the new one change places once its model is in
+      releaseOutgoingCar(nowMs);
       let draw =
         !gpuLost &&
         relighting === null &&
         !(prepared ? compileHoldsPicture() || precompileCarModel(nowMs) : precompileCarModel(nowMs)) &&
         (clip ? !clip.sink.busy() && !this.snapshot.paused && !this.snapshot.seatPanel : renderer.xr.isPresenting || pacer.shouldDraw(nowMs));
+      // The showroom's "Preparing car" cover (light car memory, WebGPU): up once the switch has taken a moment, down
+      // with the first frame that draws the new car
+      if (showroomCarCover) {
+        const cover = showroomCarCover;
+        if (showroomCarCoverEnds({ modelIn: carRig.getCameraAnchors() !== null, drew: draw, phase: appPhaseNow, nowMs, untilMs: showroomCarCover.untilMs })) {
+          showroomCarCover = null;
+          // (not from under the drive's own cover, up by now if the car still compiles in the car: glCarCover takes it
+          // down itself when the compile ends)
+          if (cover.shown && !(glCarCompile && appPhaseNow === "driving")) this.publish({ preparingCar: false });
+        } else if (!cover.shown && showroomCarCoverShows(nowMs, cover.fromMs)) {
+          cover.shown = true;
+          this.publish({ preparingCar: true });
+        }
+      }
       // A precompile that lets the frames draw (a car switch's opponents) leaves its MRT outputs bound between turns
       if (draw && prepared) frameDrawsBeside(renderer);
       // ...and steps the replay and the drawing (cameras, effects) by exactly one of its frames per drawn frame, none
@@ -9465,7 +9528,8 @@ export class DriveSession {
         carRig.root.position.copy(renderCarPos);
         carRig.root.quaternion.copy(physics.worldQuaternion);
         // Watching: no car of its own on the road
-        carRig.root.visible = !watching;
+        // (nor while the car it replaces is still up: releaseOutgoingCar)
+        carRig.root.visible = !watching && !outgoingRig;
         carRig.chassisGroup.position.y = replaying ? 0 : physics.rideHeightOffsetM;
         if (physics.tyreVisuals) {
           playerWheels.tyres = physics.tyreVisuals;
@@ -10953,6 +11017,7 @@ export class DriveSession {
       portedDash?.dispose();
       dropHeadlights(carHeadlights);
       reflectionProbe.untrack(carRig.root);
+      releaseOutgoingCar(0, true);
       carRig.dispose();
       disposeTree(carRig.root);
       carRig.root.removeFromParent();
