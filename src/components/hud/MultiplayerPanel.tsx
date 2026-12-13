@@ -67,6 +67,7 @@ import { mobileClassGpu } from "@/lib/vr/headset";
 import { RacesCard, type RacesCardProps } from "./RacesCard";
 import { loadStreamerMode, maskRoomCode, maskRoomCodesInText, saveStreamerMode, subscribeStreamerMode } from "@/lib/net/invite-room";
 import { broadcastLink } from "@/lib/net/broadcast-feed";
+import { markMpNameAsked, mpNameDraft, shouldAskMpName } from "@/lib/settings/mp-name-prompt";
 
 export interface MultiplayerPanelProps {
   p2pStatus?: P2PConnectionStatus;
@@ -82,8 +83,14 @@ export interface MultiplayerPanelProps {
   localPeerId?: string;
   isHost?: boolean;
   peerStats?: PeerNetStats[];
-  /** This player's identity (edited in the Display panel) */
-  profile?: { name: string; code: string; color: string };
+  /** This player's identity (edited in the Display panel); `generated`: the name is still the one the game made up */
+  profile?: { name: string; code: string; color: string; generated?: boolean };
+  /**
+   * A new driver name, claimed on the online board: null once it has taken, else why not. For the name asked before
+   * hosting or joining; absent, the settings' own (`displayPanel.onRenameDriver`, which both menus pass along) is used
+   */
+  onRenameDriver?: (name: string) => Promise<string | null>;
+  displayPanel?: { onRenameDriver?: (name: string) => Promise<string | null> };
   currentTrackId?: string;
   currentVehicle?: string;
   vehicleLabel?: (id: string) => string;
@@ -843,8 +850,54 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   onSetWatching,
   onSetDirector,
   onSetEntry,
+  onRenameDriver,
+  displayPanel,
 }) => {
   const tx = useTranslations("hud.multiplayerPanel");
+  // The driver name, asked once per browser before hosting or joining while it is still the game's own
+  // (mp-name-prompt.ts). `then`: what the player was doing, done once they answer
+  const renameDriver = onRenameDriver ?? displayPanel?.onRenameDriver;
+  const [nameAsk, setNameAsk] = useState<{ then: () => void } | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameSaving, setNameSaving] = useState(false);
+  const withDriverName = (then: () => void) => {
+    if (!profile || !renameDriver || !shouldAskMpName(profile)) {
+      then();
+      return;
+    }
+    // Asked now, whatever the answer: never again in this browser
+    markMpNameAsked();
+    setNameDraft(profile.name);
+    setNameError(null);
+    setNameSaving(false);
+    setNameAsk({ then });
+  };
+  const answerName = async (keep: boolean) => {
+    if (!nameAsk || !profile || !renameDriver) return;
+    const draft = mpNameDraft(nameDraft, profile.name);
+    setNameSaving(true);
+    setNameError(null);
+    // (the current name given back is kept as the player's own choice, with nothing asked of the board)
+    const problem = await renameDriver(keep || !draft.changed ? profile.name : nameDraft);
+    setNameSaving(false);
+    if (problem !== null && !keep) {
+      setNameError(problem);
+      return;
+    }
+    const then = nameAsk.then;
+    setNameAsk(null);
+    then();
+  };
+  // An invite link joins its room before this panel is there to ask: asked here, once in the room
+  const askedForInvite = useRef(false);
+  useEffect(() => {
+    if (askedForInvite.current || !initialRoomCode || !profile) return;
+    askedForInvite.current = true;
+    withDriverName(() => undefined);
+    // Once, when the panel opens on an invite's room
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRoomCode, profile]);
   /** The race director's race control over the whole race (RaceControlConsole) */
   const [consoleOpen, setConsoleOpen] = useState(false);
   // Connect box
@@ -1054,6 +1107,9 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
   // joining a friend's. "New room" always takes a fresh code and no password
   const hostRoom = (fresh = false) => {
     if (!fresh && customCodeBad) return;
+    withDriverName(() => hostRoomNow(fresh));
+  };
+  const hostRoomNow = (fresh: boolean) => {
     const password = fresh ? "" : roomPassword;
     onHostP2PRoom?.(fresh ? undefined : { code: customCode || undefined, password: password || undefined });
     setHostedWithPassword(password.length > 0);
@@ -1067,8 +1123,11 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
       return;
     }
     setJoinHint(null);
-    setLastAction("join");
-    onJoinP2PRoom?.(roomCodeInput.trim(), joinPassword || undefined);
+    const code = roomCodeInput.trim();
+    withDriverName(() => {
+      setLastAction("join");
+      onJoinP2PRoom?.(code, joinPassword || undefined);
+    });
   };
 
   const connected = p2pStatus?.connectedWebRtcPeers ?? 0;
@@ -1488,6 +1547,50 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
       <span className="sr-only" aria-live="polite">
         {p2pState === "connected" ? tx("room.connected", { count: connected }) : p2pState === "signaling" ? tx("room.connecting") : ""}
       </span>
+      {/* The driver name, before the first room hosted or joined under a made-up one */}
+      <Modal
+        open={nameAsk !== null}
+        onClose={() => {
+          if (!nameSaving) setNameAsk(null);
+        }}
+        title={tx("namePrompt.title")}
+        size="md"
+      >
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void answerName(false);
+          }}
+          className="flex flex-col gap-4"
+        >
+          <p className="lc-hint m-0">{tx("namePrompt.body")}</p>
+          <TextField
+            id="lc-room-driver-name"
+            label={tx("namePrompt.label")}
+            hint={tx("namePrompt.hint")}
+            maxLength={16}
+            autoComplete="nickname"
+            spellCheck={false}
+            autoFocus
+            value={nameDraft}
+            disabled={nameSaving}
+            error={nameError ?? undefined}
+            onChange={(v) => {
+              setNameDraft(v);
+              setNameError(null);
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="secondary" disabled={nameSaving} onClick={() => void answerName(true)}>
+              {tx("namePrompt.keep")}
+            </Button>
+            <Button type="submit" variant="primary" loading={nameSaving}>
+              {nameSaving ? tx("namePrompt.saving") : tx("namePrompt.continue")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
       {/* Why the player is out of a room or a race, until they have read it */}
       <LeftDialog left={p2pStatus?.left} onClose={() => getMultiplayerManager().dismissLeft()} />
       {/* The last online race's replay, until the next race starts */}

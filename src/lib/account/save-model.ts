@@ -84,6 +84,8 @@ export const KEY_CLASSES: Readonly<Record<string, KeyClass>> = {
   "bugesera.rumble": "device",
   // First run and one-time prompts
   "bugesera.onboarded": "device",
+  // The driver name was asked for before an online room (settings/mp-name-prompt.ts): once on this device
+  "bugesera.mp-name-asked": "device",
   "librecorsa.install-hint": "device",
   "librecorsa.update-reload": "device",
   "librecorsa.dualsense-prompt": "device",
