@@ -140,6 +140,7 @@ import { CarDamage } from "@/lib/sim/car-damage";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
+import { racingLineShown } from "@/lib/render/racing-line-shown";
 import { PreRaceShowDirector, type ShowGridRow } from "@/lib/render/pre-race-show";
 import { placeStartOrbit } from "@/lib/render/start-orbit";
 import { StartCameraPlan, type StartCameraShot } from "@/lib/show/start-camera";
@@ -2743,8 +2744,11 @@ export class DriveSession {
      */
     /** A league's broadcast feed (broadcast-feed.ts): no driving aids drawn on the road, the race on the TV cameras */
     const broadcastFeed = isBroadcastFeed();
-    const racingLineShown = (on: boolean) => on && !broadcastFeed && (appPhaseNow === "driving" || appPhaseNow === "loading");
-    builtCircuit.racingLineMesh.visible = racingLineShown(settings.racingLine);
+    // (never in a replay either: racing-line-shown.ts; the frame loop passes the replay's state, declared further down)
+    const lineShown = (on: boolean, replaying = false) => racingLineShown({ on, broadcastFeed, phase: appPhaseNow, replaying });
+    /** The last frame was a replay's: the frame that starts one takes the edge lines off, then the line is left alone */
+    let lineReplayWas = false;
+    builtCircuit.racingLineMesh.visible = lineShown(settings.racingLine);
     const styleLines = (style: PlayerSettings["racingLineStyle"]) => {
       builtCircuit.racingLine.setStyle(style);
       builtCircuit.trackEdges.setStyle({ length: style.length, warning: style.warning, colour: style.edgeColour });
@@ -4041,7 +4045,7 @@ export class DriveSession {
       if (next.autoOvertake !== prev.autoOvertake) physics.autoOvertake = next.autoOvertake;
       if (next.autoClutch !== prev.autoClutch) physics.autoClutch = next.autoClutch;
       physics.restInNeutral = restsInNeutral(next);
-      builtCircuit.racingLineMesh.visible = racingLineShown(next.racingLine);
+      builtCircuit.racingLineMesh.visible = lineShown(next.racingLine, lineReplayWas);
       if (next.racingLineStyle !== prev.racingLineStyle) styleLines(next.racingLineStyle);
       if (prev.mouseSteer && !next.mouseSteer) mouseSteerValue = 0;
       // Switched on with the pointer anywhere, the mouse pedals wait for it to come back to the middle
@@ -7538,8 +7542,9 @@ export class DriveSession {
       if (rp.active && inMenu) exitReplay();
       const replaying = rp.active;
       const settingsNow = settings;
-      // Off behind the title menu and the setup screens (racingLineShown); the player's setting is left as it is
-      builtCircuit.racingLineMesh.visible = racingLineShown(settingsNow.racingLine);
+      // Off behind the title menu and the setup screens, and in a replay (racing-line-shown.ts); the player's setting is
+      // left as it is
+      builtCircuit.racingLineMesh.visible = lineShown(settingsNow.racingLine, replaying);
       // The wheel unplugged: pause rather than hand the car to whatever pad is left (no input this frame). In a replay
       // the replay pauses with it; in the menus it waits for the car, unless by then the wheel is back (or unbound) or
       // the player has picked another device to drive with.
@@ -8706,12 +8711,15 @@ export class DriveSession {
 
       // Update 3D Dashed Dynamic Braking Line colors (green/yellow/red) ahead of the car (Reference Image 4)
       // The track-edge lines: on their setting while driving; in the pit lane only with the pit guide on
-      const edgesShown =
-        settingsNow.racingLineStyle.edges &&
-        !broadcastFeed &&
-        (appPhaseNow === "driving" || appPhaseNow === "loading") &&
-        (!physics.telemetry.pitLane || settingsNow.pitGuide);
-      builtCircuit.updateDynamicRacingLine(physics.sMeters, physics.vxMs, shownGuide, edgesShown);
+      const edgesShown = lineShown(settingsNow.racingLineStyle.edges, replaying) && (!physics.telemetry.pitLane || settingsNow.pitGuide);
+      // A replay is footage: the line is hidden (above) and not fed the live car, which stands where the replay left it.
+      // The frame that starts one takes the edge lines off the road
+      if (!replaying) {
+        builtCircuit.updateDynamicRacingLine(physics.sMeters, physics.vxMs, shownGuide, edgesShown);
+      } else if (!lineReplayWas) {
+        builtCircuit.updateDynamicRacingLine(physics.sMeters, physics.vxMs, shownGuide, false);
+      }
+      lineReplayWas = replaying;
 
       // Update 25 Hz BroadcastChannel + Cubic Hermite/Slerp Multiplayer & AI Opponents
       const carVelocityWorld = physics.worldVelocity
