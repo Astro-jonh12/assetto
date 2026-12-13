@@ -938,6 +938,8 @@ interface Chain {
   level: GainNode;
   /** The room's return (Space) */
   wet: GainNode;
+  /** The room itself (its impulse may come a moment after the chain: see fillRoomSoon) */
+  verb: ConvolverNode;
   /** Warmth: the low-pass over everything, and the drive into the saturation and back out */
   warm: BiquadFilterNode;
   drive: GainNode;
@@ -955,7 +957,7 @@ const driveFor = (warmth: number) => 1 + 1.5 * Math.min(1, Math.max(0, warmth));
 /** The saturation's input range: its curve covers ±SAT_RANGE */
 const SAT_RANGE = 4;
 
-function buildChain(c: BaseAudioContext, level: number, tone: { space: number; warmth: number }): Chain {
+function buildChain(c: BaseAudioContext, level: number, tone: { space: number; warmth: number }, roomNow = true): Chain {
   const input = c.createGain();
   // Gentle saturation on the dry notes only (the room is not driven): an odd tanh, so no offset, unity for quiet signals
   const drive = c.createGain();
@@ -1000,7 +1002,7 @@ function buildChain(c: BaseAudioContext, level: number, tone: { space: number; w
   predelay.delayTime.value = 0.02;
   const verb = c.createConvolver();
   verb.normalize = false;
-  verb.buffer = roomImpulse(c);
+  if (roomNow) verb.buffer = roomImpulse(c);
   const cut = c.createBiquadFilter();
   cut.type = "lowpass";
   cut.frequency.value = 5200;
@@ -1013,7 +1015,7 @@ function buildChain(c: BaseAudioContext, level: number, tone: { space: number; w
   cut.connect(wet);
   wet.connect(sum);
   const nodes: AudioNode[] = [input, drive, shaper, makeup, sum, dc, warm, limiter, out, room, predelay, verb, cut, wet];
-  return { input, room, level: out, wet, warm, drive, makeup, nodes, noise: null };
+  return { input, room, level: out, wet, verb, warm, drive, makeup, nodes, noise: null };
 }
 
 /** tanh over ±SAT_RANGE, scaled into ±1: with the drive before and the make-up after, quiet notes pass unchanged */
@@ -1485,6 +1487,22 @@ function resume(c: AudioContext): Promise<void> {
   }
 }
 
+/**
+ * Making the room's impulse and handing it to the convolver takes some 15 to 20 ms of main thread, once per context: it
+ * is done just after the handler that asked for the first cue, not inside it, so no input waits for it. That first cue
+ * sounds without the room
+ */
+function fillRoomSoon(c: AudioContext, ch: Chain): void {
+  setTimeout(() => {
+    if (ctx !== c || chain !== ch || ch.verb.buffer) return;
+    try {
+      ch.verb.buffer = roomImpulse(c);
+    } catch (err) {
+      warnOnce("no room; the cues play dry", err);
+    }
+  }, 0);
+}
+
 /** The interface level, the room's return and the warmth, from the settings (smoothly, never a click) */
 function applyLevel(): void {
   if (!ctx || !chain) return;
@@ -1637,8 +1655,10 @@ function schedule(c: AudioContext, event: UiSoundEvent, opts: PlayOptions): bool
     stats.limited++;
     return false;
   }
-  if (!chain) chain = buildChain(c, s.volume * masterLevel(), s);
-  else applyLevel();
+  if (!chain) {
+    chain = buildChain(c, s.volume * masterLevel(), s, false);
+    fillRoomSoon(c, chain);
+  } else applyLevel();
   // Room for this one: the oldest of the same cue past its limit, then the oldest of all past the total. Only voices
   // sounding now and still sounding when this one starts count: a sequence's later steps wait their turn untouched
   const sounding = (v: Voice) => !v.done && v.start <= c.currentTime + LEAD_S && v.end > t;
