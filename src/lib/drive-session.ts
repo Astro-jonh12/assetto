@@ -137,6 +137,7 @@ import { flagMultiplayerRace } from "@/lib/sim/mp-flags"; // polish:D
 import { vehicleOwnSpeedMs } from "@/lib/sim/own-pace";
 import { MultiplayerRace, placePeersWhereDrawn, type MultiplayerRaceFrame } from "@/lib/sim/race-session";
 import { CarDamage } from "@/lib/sim/car-damage";
+import { followedCarOvertakingRules } from "@/lib/sim/replay-focus-rules";
 import { damageStatusOf, PlayerDamageFeed, PLAYER_HALF_LENGTH_M, PLAYER_HALF_WIDTH_M, repairPlayerDamage } from "@/lib/sim/player-damage";
 import { CoolDown } from "@/lib/sim/cool-down";
 import { PodiumDirector, type PodiumView } from "@/lib/render/podium-shot";
@@ -9756,6 +9757,8 @@ export class DriveSession {
             replayCamCar.wheelbaseM = physics.wheelbaseM;
             replayCamCar.cgHeightM = physics.cgHeightM;
             applyReplayCarTelemetry(replayFocusTelemetry, fc);
+            // Its own flaps, not the player's (the telemetry began as a copy of the player's car)
+            replayFocusTelemetry.overtakingRules = followedCarOvertakingRules(focusInfo?.vehicle, { vehicle: vehicleNow, rules: replayPlayerTelemetry.overtakingRules });
             replayCamCar.telemetry = replayFocusTelemetry;
             rp.buffer.velocityAt(rp.timeS, fc.id, replayFocusVel);
             camCar = replayCamCar;
