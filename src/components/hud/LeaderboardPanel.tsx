@@ -8,7 +8,7 @@ import type { SessionLapEntry } from "@/lib/sim/lap-analysis";
 import { LapTelemetryView } from "./LapTelemetryView";
 import { boardLabel } from "@/lib/net/leaderboard";
 import { boardWords } from "@/lib/net/board-words";
-import { Button, Card, IconButton, EmptyState, Segmented, Select, SettingRow, Toast } from "@/components/ui";
+import { Button, Card, IconButton, EmptyState, ScreenTransition, Segmented, Select, SettingRow, notifications, notify } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { OnlineBoard, type BoardCarTag } from "@/components/board/OnlineBoard";
 import { BoardKindNote } from "@/components/board/BoardKindNote";
@@ -18,6 +18,10 @@ import { formatDelta, formatLapTime } from "./hud-format";
 
 // The board table's parts live with the online board (src/components/board): the weekly challenge reads them from here
 export { BoardError, BoardSkeleton, BoardTable, MyPlace, type BoardRow } from "@/components/board/board-table";
+
+/** The notifications' ids: a newer setup or key notice takes the place of the one up */
+const SETUP_NOTICE_ID = "lap-times-setup";
+const KEY_NOTICE_ID = "lap-times-driver-key";
 
 /** The button that races a lap's ghost: a round icon button in a row (`label`: what it races, for a screen reader) */
 const RaceGhost: React.FC<{ onClick: () => void; label: string; title: string }> = ({ onClick, label, title }) => (
@@ -162,6 +166,28 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
   const [posting, setPosting] = useState<ReadonlySet<string>>(() => new Set());
   const [postErrors, setPostErrors] = useState<Readonly<Record<string, string>>>({});
   const [subTab, setSubTab] = useState<"times" | "analysis">("times");
+
+  // A setup applied from a lap, and what the driver key file did, say so as notifications (docs/DESIGN.md section 11),
+  // over the screen open now; the setup's Undo is the notification's action
+  const setupLatest = useRef({ notice: setupNotice, dismiss: onDismissSetupNotice, undo: tx("undo") });
+  setupLatest.current = { notice: setupNotice, dismiss: onDismissSetupNotice, undo: tx("undo") };
+  useEffect(() => {
+    if (!setupNotice) return;
+    const { undo } = setupLatest.current;
+    notify({
+      id: SETUP_NOTICE_ID,
+      title: setupNotice.text,
+      actions: setupNotice.undo ? [{ label: undo, onPress: () => setupNotice.undo?.() }] : undefined,
+      onDismiss: (reason) => {
+        if (reason !== "replaced" && setupLatest.current.notice === setupNotice) setupLatest.current.dismiss?.();
+      },
+    });
+  }, [setupNotice]);
+  // The notice goes with the screen that showed it
+  useEffect(() => () => notifications.dismiss(SETUP_NOTICE_ID, "stale"), []);
+  useEffect(() => {
+    if (driverKeyNotice) notify({ id: KEY_NOTICE_ID, title: driverKeyNotice });
+  }, [driverKeyNotice]);
   const postLap = (e: LeaderboardEntry, id: string) => {
     if (!onPostLap || posting.has(id)) return;
     setPosting((s) => new Set(s).add(id));
@@ -389,17 +415,13 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
               {tx("signIn")}
             </Button>
           ) : null}
-          {driverKeyNotice ? (
-            <span role="status" className="text-[13px] text-lc-chalk">
-              {driverKeyNotice}
-            </span>
-          ) : null}
         </div>
         {/* An account carries the names and best laps to every device, the job the key file does by hand */}
         {onSignIn ? <p className="lc-hint m-0 max-w-[62ch]">{tx("signInHint")}</p> : null}
       </div>
     ) : null;
 
+  const analysisShown = subTab === "analysis" && Boolean(sessionLaps || allTimeBestLap || latestLap);
   return (
     <div className="flex flex-col gap-3 text-lc-chalk">
       {sessionLaps ? (
@@ -417,7 +439,14 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
         </div>
       ) : null}
 
-      {subTab === "analysis" && (sessionLaps || allTimeBestLap || latestLap) ? (
+      {/* Times and Analysis slide in from their tab's side */}
+      <ScreenTransition
+        id={analysisShown ? "analysis" : "times"}
+        direction="lateral"
+        index={analysisShown ? 1 : 0}
+        layerClassName="flex flex-col gap-3"
+      >
+      {analysisShown ? (
         (sessionLaps && sessionLaps.length > 0) || allTimeBestLap || latestLap ? (
           <LapTelemetryView
             sessionLaps={sessionLaps ?? []}
@@ -450,35 +479,6 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
         </div>
       ) : null}
 
-      {setupNotice ? (
-        <div role="status">
-          <Toast
-            tone="neutral"
-            className="w-full"
-            action={
-              <span className="flex items-center gap-1">
-                {setupNotice.undo ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setupNotice.undo?.();
-                      onDismissSetupNotice?.();
-                    }}
-                  >
-                    {tx("undo")}
-                  </Button>
-                ) : null}
-                {onDismissSetupNotice ? (
-                  <IconButton size="sm" variant="ghost" aria-label={tx("dismiss")} icon={<Icon name="close" />} onClick={onDismissSetupNotice} />
-                ) : null}
-              </span>
-            }
-          >
-            {setupNotice.text}
-          </Toast>
-        </div>
-      ) : null}
 
       {/* The online board: its circuit picker sets the circuit for the whole panel */}
       {remoteEnabled ? (
@@ -551,9 +551,10 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
               theoretical && rows.length > 1 ? (
                 <div className="mt-1 flex items-center justify-between gap-4 rounded-lc-row bg-white/3 px-2 py-2.5">
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-[14px] font-semibold text-lc-chalk">{tx("theoreticalBest")}</span>
+                    <span className="text-lc-ui font-semibold text-lc-chalk">{tx("theoreticalBest")}</span>
                     <span className="lc-hint">{toFind < 0 ? tx("potential", { delta: formatDelta(toFind) }) : tx("allBestSectors")}</span>
                   </span>
+                  {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
                   <span className="lc-mono text-[15px] font-bold text-lc-fog">{formatLapTime(theoretical)}</span>
                 </div>
               ) : null
@@ -569,6 +570,7 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
       )}
         </>
       )}
+      </ScreenTransition>
     </div>
   );
 };

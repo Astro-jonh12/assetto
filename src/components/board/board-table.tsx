@@ -4,11 +4,12 @@
  * The board table: one drawing of a timing list for the lap times, the online board and the weekly challenge. Free of
  * the simulator, so the home page's board can use it too.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import { Button } from "@/components/ui/Button";
 import { BadgeLegend, DriverBadges } from "@/components/ui/DriverBadges";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { PlayerTag } from "@/components/ui/badges/PlayerTag";
 import { PositionBadge } from "@/components/ui/badges/PositionBadge";
 import { Icon } from "@/components/ui/icons/Icon";
@@ -63,17 +64,58 @@ export interface BoardRow {
 const Timed: React.FC<{ ms: number; best: boolean; lap?: boolean }> = ({ ms, best, lap }) => {
   const tx = useTranslations("board.table");
   return (
-    <span
-      className={`lc-mono font-bold whitespace-nowrap ${lap ? "text-[15px]" : "text-[13px]"} ${
-        best ? "text-lc-best underline decoration-2 underline-offset-4" : lap ? "text-lc-chalk" : "text-lc-fog"
-      }`}
-      title={best ? tx("fastestHere") : undefined}
-    >
-      {lap ? formatLapTime(ms) : formatSectorTime(ms)}
-      {best ? <span className="sr-only"> {tx("fastest")}</span> : null}
-    </span>
+    <Tooltip content={best ? tx("fastestHere") : null} describe={false}>
+      <span
+        // ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px
+        className={`lc-mono font-bold whitespace-nowrap tabular-nums ${lap ? "text-[15px]" : "text-lc-ui-sm"} ${
+          best ? "text-lc-best underline decoration-2 underline-offset-4" : lap ? "text-lc-chalk" : "text-lc-fog"
+        }`}
+      >
+        {lap ? formatLapTime(ms) : formatSectorTime(ms)}
+        {best ? <span className="sr-only"> {tx("fastest")}</span> : null}
+      </span>
+    </Tooltip>
   );
 };
+
+/**
+ * Brings the player's row into sight in the list's own scroll box, at once (never the page around it, and never so far
+ * that the control the cursor is on leaves the view: then it stays where it was)
+ */
+export function bringRowIntoView(row: HTMLElement): void {
+  const boxes: { el: HTMLElement; top: number }[] = [];
+  for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+    const y = getComputedStyle(el).overflowY;
+    if ((y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight) boxes.push({ el, top: el.scrollTop });
+  }
+  if (!boxes.length) return;
+  const x = window.scrollX;
+  const y = window.scrollY;
+  row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body || row.contains(active)) return;
+  const a = active.getBoundingClientRect();
+  const hidden = boxes.some(({ el }) => {
+    if (!el.contains(active)) return false;
+    const b = el.getBoundingClientRect();
+    return a.bottom <= b.top || a.top >= b.bottom;
+  });
+  if (hidden) for (const b of boxes) b.el.scrollTop = b.top;
+}
+
+/** The row marked `mine`, brought into sight when it first shows on a board or page (not again on a refresh) */
+function usePlayerRowInView(key: string | undefined, label: string) {
+  const ref = useRef<HTMLTableRowElement>(null);
+  const shownFor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const at = key ? `${label}\u0000${key}` : null;
+    if (!at || !ref.current || shownFor.current === at) return;
+    shownFor.current = at;
+    bringRowIntoView(ref.current);
+  }, [key, label]);
+  return ref;
+}
 
 const TH = "lc-lbl px-2 pb-2 text-start font-semibold whitespace-nowrap";
 /** Sector columns show only where the list has room for them */
@@ -142,6 +184,7 @@ export const BoardTable: React.FC<{
   const fetchedBadges = useDriverBadges(showBadges ? rows.filter((r) => r.badges === undefined).map((r) => r.title) : []);
   const badgesOf = (r: BoardRow): readonly DriverBadge[] => r.badges ?? badgesFor(fetchedBadges, r.title);
   const shownBadges = showBadges && legend ? rows.flatMap(badgesOf) : [];
+  const mineRef = usePlayerRowInView(rows.find((r) => r.mine)?.key, label);
   return (
     <div className="@container min-w-0">
       <table
@@ -180,7 +223,7 @@ export const BoardTable: React.FC<{
               {r.gapBefore ? (
                 <tr className="border-b border-white/5">
                   <td colSpan={3 + (sectors ? 3 : 0) + (actions ? 1 : 0)} className="px-2 py-1 text-center">
-                    <span className="lc-mono text-[13px] tracking-[0.3em] text-lc-slate" aria-hidden>
+                    <span className="lc-mono text-lc-ui-sm tracking-[0.3em] text-lc-slate" aria-hidden>
                       ···
                     </span>
                     <span className="sr-only">{tx("placesBetween")}</span>
@@ -188,6 +231,7 @@ export const BoardTable: React.FC<{
                 </tr>
               ) : null}
               <tr
+                ref={r.mine ? mineRef : undefined}
                 aria-current={r.mine ? "true" : undefined}
                 className={`h-13 ${r.note ? "" : "border-b border-white/5 last:border-b-0"} ${r.mine ? "bg-lc-volt/8 shadow-[inset_2px_0_0_var(--color-lc-volt)]" : ""}`}
               >
@@ -197,22 +241,26 @@ export const BoardTable: React.FC<{
                 <td className="max-w-0 px-2 py-1.5">
                   <span className="flex min-w-0 items-center gap-2">
                     {/* The code gives way to the name in a narrow list (a phone) */}
-                    {r.code ? <span className="lc-mono hidden w-8 shrink-0 text-[12px] font-bold tracking-[0.08em] text-lc-slate @sm:inline">{r.code.slice(0, 3)}</span> : null}
+                    {r.code ? <span className="lc-mono hidden w-8 shrink-0 text-lc-caption font-bold tracking-[0.08em] text-lc-slate @sm:inline">{r.code.slice(0, 3)}</span> : null}
                     {onSelectDriver ? (
-                      <button
-                        type="button"
-                        dir="auto"
-                        onClick={() => onSelectDriver(r.title)}
-                        title={tx("viewProfile", { name: r.title })}
-                        aria-haspopup="dialog"
-                        className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-[14px] font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-150 ease-lc hover:underline pointer-coarse:py-2.5"
-                      >
-                        {r.title}
-                      </button>
+                      <Tooltip content={tx("viewProfile", { name: r.title })}>
+                        <button
+                          type="button"
+                          dir="auto"
+                          onClick={() => onSelectDriver(r.title)}
+                          aria-haspopup="dialog"
+                          className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-150 ease-lc hover:underline pointer-coarse:py-2.5"
+                        >
+                          {r.title}
+                        </button>
+                      </Tooltip>
                     ) : (
-                      <span dir="auto" className="truncate text-[14px] font-semibold text-lc-chalk" title={r.title}>
-                        {r.title}
-                      </span>
+                      // The whole name, over one cut short
+                      <Tooltip content={r.title} describe={false}>
+                        <span dir="auto" className="truncate text-lc-ui font-semibold text-lc-chalk">
+                          {r.title}
+                        </span>
+                      </Tooltip>
                     )}
                     <InputIcon input={r.input} className="text-lc-fog" />
                     <LapFlagIcons damage={r.damage} assists={r.assists} className="text-lc-fog" />
@@ -233,9 +281,9 @@ export const BoardTable: React.FC<{
                       {r.tag ? <span className="flex shrink-0">{r.tag}</span> : null}
                       {r.meta ? <span className="flex shrink-0 flex-wrap items-center gap-1">{r.meta}</span> : null}
                       {r.detail ? (
-                        <span className="lc-hint block min-w-0 truncate" title={r.detailTitle ?? r.detail}>
-                          {r.detail}
-                        </span>
+                        <Tooltip content={r.detailTitle ?? r.detail} describe={Boolean(r.detailTitle && r.detailTitle !== r.detail)}>
+                          <span className="lc-hint block min-w-0 truncate">{r.detail}</span>
+                        </Tooltip>
                       ) : null}
                     </span>
                   ) : null}
@@ -271,18 +319,30 @@ export const BoardTable: React.FC<{
   );
 };
 
-/** Rows standing in for a list that is loading, at the rows' own height */
+/**
+ * Rows standing in for a list that is loading, in the rows' own shape: the heading line, then each row's place, its
+ * name over a shorter detail line, and the lap time, at the row's height (names of differing lengths, as names are)
+ */
 export const BoardSkeleton: React.FC<{ rows?: number; label: string }> = ({ rows = 5, label }) => (
   <div role="status" aria-busy="true" aria-label={label} className="flex flex-col">
+    <div aria-hidden className="flex items-center gap-3 border-b border-lc-line px-2 pb-2">
+      <Skeleton shape="line" className="h-2.5 w-8" />
+      <Skeleton shape="line" className="h-2.5 w-14" />
+      <Skeleton shape="line" className="ms-auto h-2.5 w-8" />
+    </div>
     {Array.from({ length: rows }, (_, i) => (
-      <div key={i} className="flex h-13 items-center gap-3 border-b border-white/5 px-2 last:border-b-0">
-        <Skeleton shape="line" className="h-5 w-10" />
-        <Skeleton shape="line" className="w-2/5" />
-        <Skeleton shape="line" className="ms-auto w-20" />
+      <div key={i} aria-hidden className="flex h-13 items-center gap-3 border-b border-white/5 px-2 last:border-b-0">
+        <Skeleton className="h-6 w-10 rounded-lc-nub" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton shape="line" className={NAME_WIDTHS[i % NAME_WIDTHS.length]} />
+          <Skeleton shape="line" className="h-2 w-1/4" />
+        </span>
+        <Skeleton shape="line" className="h-3.5 w-20" />
       </div>
     ))}
   </div>
 );
+const NAME_WIDTHS = ["w-2/5", "w-1/3", "w-1/2", "w-2/7", "w-5/12"] as const;
 
 /** A list that could not be read: what went wrong, in the loss colour on the card itself, and a way to try again */
 export const BoardError: React.FC<{ children: React.ReactNode; onRetry?: () => void }> = ({ children, onRetry }) => {
@@ -316,7 +376,7 @@ export const MyPlace: React.FC<{ rank: number; total: number; lapMs: number; det
       <span className="flex min-w-0 items-center gap-3">
         <PositionBadge position={rank} player />
         <span className="flex min-w-0 flex-col">
-          <span className="text-[14px] font-semibold text-lc-chalk">
+          <span className="text-lc-ui font-semibold text-lc-chalk">
             {tx("myPlace", { rank: formatCount(rank), total: formatCount(total) })}
             <span className="lc-mono ms-2 font-bold text-lc-fog">{formatLapTime(lapMs)}</span>
           </span>

@@ -467,7 +467,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
             {title}
           </Heading>
           {description}
-          <p className="lc-mono m-0 flex h-[18px] items-center text-[13px] text-lc-fog" aria-live="polite">
+          <p className="lc-mono m-0 flex h-[18px] items-center text-lc-ui-sm text-lc-fog" aria-live="polite">
             {totalsText ?? (totalsLoading ? <Skeleton shape="line" className="h-3 w-40" /> : null)}
           </p>
         </div>
@@ -613,7 +613,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
       ) : (
         <>
           {failed ? (
-            <p role="alert" className="m-0 flex items-center gap-2 text-[13px] font-medium text-lc-caution">
+            <p role="alert" className="m-0 flex items-center gap-2 text-lc-ui-sm font-medium text-lc-caution">
               <Icon name="warning" />
               {tx("refreshFailed")}
             </p>
@@ -662,7 +662,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
               aria-disabled={page <= 1 || undefined}
               onClick={() => goTo(page - 1)}
             />
-            <span className="lc-mono min-w-[9.5rem] text-center text-[13px] text-lc-fog" aria-live="polite">
+            <span className="lc-mono min-w-[9.5rem] text-center text-lc-ui-sm text-lc-fog" aria-live="polite">
               {tx.rich("pageOf", {
                 page: formatCount(page),
                 pages: formatCount(pages),

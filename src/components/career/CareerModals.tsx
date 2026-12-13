@@ -27,7 +27,7 @@ import { keepRacingTarget } from "./career-view";
 import { KeepRacingLinks } from "./KeepRacingLinks";
 import { useLatched } from "./use-latched";
 import { focusOnHover } from "@/components/menu/useFocusNav";
-import { Button, Card, MediaTile, Modal, Overlay, Well, cx } from "@/components/ui";
+import { Button, Card, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
 import { Icon } from "@/components/ui/icons";
@@ -215,19 +215,17 @@ const SeasonDebriefModal: React.FC<{
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="lc-hint me-1">{tx("promotedAlongsideTitle")}</span>
                 {promotedDrivers.map((d) => (
-                  <span
-                    key={d.who}
-                    title={d.number !== null ? `#${d.number} ${d.code}` : d.code}
-                    className="inline-flex items-center gap-1.5 rounded-lc-row border border-lc-line bg-lc-carbon px-2 py-0.5 text-lc-caption font-semibold text-lc-fog"
-                  >
-                    <span
-                      aria-hidden
-                      className="h-3 w-1 shrink-0 rounded-full bg-lc-slate"
-                      style={d.color ? { backgroundColor: d.color } : undefined}
-                    />
-                    {d.rank !== null ? <span className="lc-mono text-lc-micro text-lc-slate">P{d.rank}</span> : null}
-                    {d.name}
-                  </span>
+                  <Tooltip key={d.who} content={d.number !== null ? `#${d.number} ${d.code}` : d.code}>
+                    <span className="inline-flex items-center gap-1.5 rounded-lc-row border border-lc-line bg-lc-carbon px-2 py-0.5 text-lc-caption font-semibold text-lc-fog">
+                      <span
+                        aria-hidden
+                        className="h-3 w-1 shrink-0 rounded-full bg-lc-slate"
+                        style={d.color ? { backgroundColor: d.color } : undefined}
+                      />
+                      {d.rank !== null ? <span className="lc-mono text-lc-micro text-lc-slate">P{d.rank}</span> : null}
+                      {d.name}
+                    </span>
+                  </Tooltip>
                 ))}
               </div>
             ) : null}

@@ -595,15 +595,16 @@ export const StandingsTable: React.FC<{
                 </span>
                 {compact ? (
                   // A phone's narrow compact table reads the three-letter code, as a timing tower does
-                  <span
-                    title={driver.name}
-                    className={cx(
-                      "lc-mono hidden text-lc-ui-sm font-bold tracking-[0.04em] phone:inline",
-                      driver.isPlayer ? "text-lc-void" : "text-lc-chalk",
-                    )}
-                  >
-                    {driver.code}
-                  </span>
+                  <Tooltip content={driver.name} describe={false}>
+                    <span
+                      className={cx(
+                        "lc-mono hidden text-lc-ui-sm font-bold tracking-[0.04em] phone:inline",
+                        driver.isPlayer ? "text-lc-void" : "text-lc-chalk",
+                      )}
+                    >
+                      {driver.code}
+                    </span>
+                  </Tooltip>
                 ) : null}
                 {driver.number !== null ? (
                   <span

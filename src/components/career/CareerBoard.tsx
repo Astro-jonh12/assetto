@@ -23,7 +23,7 @@
  *
  * Also exported: useCareerBoardAvailable() and useCareerSubmitText() (the notice for submitCareerSeason's result).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl/react";
 import { Button, EmptyState, Modal, Segmented, Skeleton, cx } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +46,8 @@ import {
 import { driverNameKey } from "@/lib/net/board-client";
 import { TRACKS } from "@/lib/track-registry";
 import { seriesName, trackLabel } from "./career-ui";
+import { useLatched } from "./use-latched";
+import { bringRowIntoView } from "@/components/board/board-table";
 
 const PAGE = 20;
 
@@ -195,12 +197,24 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
   const me = view.kind === "ready" ? view.page.me : null;
   const meKey = name ? driverNameKey(name) : "";
   const isMine = (r: CareerBoardRow) => (me ? r.careerId === me.careerId && r.rank === me.rank : meKey !== "" && driverNameKey(r.name) === meKey);
+  // Its own id: the board can be drawn twice for a moment while a tab change slides
+  const titleId = useId();
   const meInList = view.kind === "ready" && me !== null && view.page.rows.some((r) => r.careerId === me.careerId);
+  // The player's row, in the list, brought into sight once a discipline's board arrives (never again on "more")
+  const shownMine = useRef<string | null>(null);
+  const ready = view.kind === "ready";
+  useEffect(() => {
+    if (!ready || shownMine.current === discipline) return;
+    const row = list.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!row) return;
+    shownMine.current = discipline;
+    bringRowIntoView(row);
+  }, [ready, discipline]);
 
   return (
-    <section className={cx("flex min-w-0 flex-col gap-3 short:gap-2", className)} data-nav-zone="career-board" aria-labelledby="career-board-title">
+    <section className={cx("flex min-w-0 flex-col gap-3 short:gap-2", className)} data-nav-zone="career-board" aria-labelledby={titleId}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id="career-board-title" className="lc-h3 m-0">
+        <h2 id={titleId} className="lc-h3 m-0">
           {tx("title")}
         </h2>
         {view.kind === "ready" ? <span className="lc-hint">{tx("total", { count: view.page.total })}</span> : null}
@@ -216,9 +230,18 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
       />
 
       {view.kind === "loading" ? (
+        // Rows in the rows' own shape: the place, the name over its line, the status and the points
         <div role="status" aria-busy="true" aria-label={tx("loading")} className="flex flex-col gap-1.5">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-13 w-full rounded-lc-row short:h-11" />
+            <span key={i} aria-hidden className="flex min-h-13 items-center gap-3 rounded-lc-row border-[1.5px] border-lc-line px-3 py-2 phone:gap-2 short:min-h-11 short:py-1.5">
+              <Skeleton className="h-6 w-10 shrink-0 rounded-lc-nub" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Skeleton shape="line" className={["w-2/5", "w-1/3", "w-1/2"][i % 3]} />
+                <Skeleton shape="line" className="h-2 w-1/4 short:hidden" />
+              </span>
+              <Skeleton shape="line" className="h-4 w-16 phone:hidden" />
+              <Skeleton shape="line" className="h-3.5 w-14" />
+            </span>
           ))}
         </div>
       ) : null}
@@ -267,7 +290,7 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
         </>
       ) : null}
 
-      {open ? <CareerDetail row={open} mine={isMine(open)} source={source} format={format} onClose={() => setOpen(null)} /> : null}
+      <CareerDetailDialog row={open} mine={open ? isMine(open) : false} source={source} format={format} onClose={() => setOpen(null)} />
     </section>
   );
 };
@@ -321,13 +344,23 @@ const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; navDefault?: bool
 
 type DetailView = { kind: "loading" } | { kind: "ready"; career: CareerBoardCareer } | { kind: "problem"; problem: "gone" | "error" };
 
+/** A career's page, kept mounted: closing it plays its exit, the career it showed drawn while it leaves */
+const CareerDetailDialog: React.FC<Omit<React.ComponentProps<typeof CareerDetail>, "row" | "open"> & { row: CareerBoardRow | null }> = ({
+  row: asked,
+  ...rest
+}) => {
+  const row = useLatched(asked);
+  return row ? <CareerDetail {...rest} row={row} open={asked !== null} /> : null;
+};
+
 const CareerDetail: React.FC<{
   row: CareerBoardRow;
+  open: boolean;
   mine: boolean;
   source: CareerBoardSource;
   format: ReturnType<typeof useFormatter>;
   onClose: () => void;
-}> = ({ row, mine, source, format, onClose }) => {
+}> = ({ row, open, mine, source, format, onClose }) => {
   const tx = useTranslations("board.career.detail");
   const txBoard = useTranslations("board.career");
   const txCareer = useTranslations("menu.career");
@@ -351,7 +384,7 @@ const CareerDetail: React.FC<{
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
       size="lg"
       title={row.name}
