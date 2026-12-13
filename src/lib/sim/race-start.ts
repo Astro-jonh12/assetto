@@ -104,6 +104,12 @@ export function keptOnGrid(speedMs: number, inGear: boolean, clutch: number, thr
  * `BIG_JUMP_M` up the road, or ahead of a car it started behind, by the time the lights go out; race control's call
  * comes then (`update` returns "verdict" once).
  */
+/**
+ * A held car's lap distance moving more than this in one frame, over twice what its speed covers in the frame, was
+ * moved by a placement, not driven (m): a launch from rest covers centimetres a frame
+ */
+const PLACED_SLACK_M = 0.3;
+
 export class JumpStartWatch {
   private movedM = 0;
   private spotM: number | null = null;
@@ -180,9 +186,17 @@ export class JumpStartWatch {
       return null;
     }
     if (distM !== undefined && Number.isFinite(distM)) {
+      const L = lapLengthM && lapLengthM > 0 ? lapLengthM : Infinity;
+      if (this.spotM !== null && this.lastDistM !== null && Number.isFinite(speedMs)) {
+        // Put there, not driven there: a frame's move no car at this speed makes is a placement (the grid slot the
+        // race gives the car arriving after the hold armed: a race in the worker shows the page's own stand-in on a
+        // slot it can only guess for a frame or two, worker-ai-field.ts). The spot goes with it
+        const raw = distM - this.lastDistM;
+        const step = Number.isFinite(L) ? ((((raw + L / 2) % L) + L) % L) - L / 2 : raw;
+        if (Math.abs(step) > PLACED_SLACK_M + 2 * Math.abs(speedMs) * Math.max(0, dtS)) this.spotM += step;
+      }
       this.spotM ??= distM;
       this.lastDistM = distM;
-      const L = lapLengthM && lapLengthM > 0 ? lapLengthM : Infinity;
       const d = distM - this.spotM;
       this.movedM = Number.isFinite(L) ? ((((d + L / 2) % L) + L) % L) - L / 2 : d;
     } else if (Number.isFinite(speedMs)) {
