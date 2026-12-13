@@ -38,6 +38,8 @@ LADDER = {
 TAPS = {"move", "tick", "holdProgress", "refuse", "toggleOn", "toggleOff"}
 # The longest a file may be, s: a tap well under 200 ms audible, a phrase under about 900 ms with its tail
 MAX_S = {"tap": 0.45, "phrase": 0.9}
+# The seed of a take that names none
+DEFAULT_SEED = 0
 # The cursor's and the values' taps are damped like a felt on a string: full for `hold` s from the onset, then falling
 # with the time constant `tau`, so a held direction (a tap every 110 ms) stays a row of taps, not one ringing note
 DAMP = {"move": (0.045, 0.02), "tick": (0.05, 0.025), "holdProgress": (0.05, 0.025)}
@@ -107,7 +109,10 @@ def momentary_max(x):
 def trim(x, event):
     """From just before the onset (or 150 ms before the peak, for a slow slide) to the -60 dB point, capped and faded"""
     a = np.abs(x).max(axis=1)
-    peak = a.max()
+    peak = a.max() if len(a) else 0.0
+    # A silent (or empty) render has no onset to trim from, and levelling it would divide by nothing
+    if not np.isfinite(peak) or peak < 1e-6:
+        raise ValueError("the render is silent")
     on = int(np.argmax(a > peak * 10 ** (-50 / 20)))
     pk = int(np.argmax(a))
     start = max(0, on - int(0.003 * SR), pk - int(0.15 * SR))
@@ -175,11 +180,16 @@ def main():
             for i, kw in enumerate(takes):
                 name = f"{event}-{i + 1}" if len(takes) > 1 else event
                 raw = os.path.join(work, f"{name}.raw.wav")
-                r = make(None, raw, **kw)
+                # A take with no seed of its own is seed 0 (Earshot 1.0's default, written out so another default in a
+                # later Earshot still makes these files); the manifest keeps the request as written above
+                r = make(None, raw, **{"seed": DEFAULT_SEED, **kw})
                 take = r["takes"][0]
                 x, sr = sf.read(raw, always_2d=True)
                 assert sr == SR, sr
-                y = trim(x, event)
+                try:
+                    y = trim(x, event)
+                except ValueError as err:
+                    raise SystemExit(f"{set_id}/{name}: {err} ({kw})")
                 gain = 10 ** ((LADDER[event] - momentary_max(y)) / 20)
                 y = y * gain
                 peak_db = 20 * np.log10(np.abs(y).max())
