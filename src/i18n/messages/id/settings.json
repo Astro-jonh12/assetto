@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Kembalinya kemudi"
     },
+    "steerSensitivity": {
+      "label": "Sensitivitas kemudi",
+      "hint": "Semakin rendah, belokan semakin halus saat tombol ditekan singkat"
+    },
     "halfThrottle": {
       "label": "Setengah gas"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "Kartu momen balapan",
       "hint": "Di Balapan AI: kartu pembalap saat mobil menang, memimpin, mencetak lap tercepat, pit stop, atau gagal finis, dan strip duel ketat beserta prakiraannya."
+    },
+    "noticeSize": {
+      "label": "Notifikasi balapan",
+      "hint": "Ringkas menampilkan notifikasi batas trek, bendera, dan penalti dalam satu baris tipis, tanpa baris detail.",
+      "options": {
+        "full": "Penuh",
+        "compact": "Ringkas"
+      }
+    },
+    "raceMessages": {
+      "label": "Pesan balapan",
+      "hint": "Penalti saja menyembunyikan notifikasi bendera kuning dan hijau, \"Trek aman\", serta notifikasi keluar trek. Penalti, peringatan, bendera biru, dan diskualifikasi selalu ditampilkan.",
+      "options": {
+        "all": "Semua",
+        "penalties": "Penalti saja"
+      }
     },
     "boardWidget": {
       "label": "Papan waktu lap",

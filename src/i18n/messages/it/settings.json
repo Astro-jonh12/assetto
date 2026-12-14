@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Ritorno dello sterzo"
     },
+    "steerSensitivity": {
+      "label": "Sensibilità sterzo",
+      "hint": "Più bassa sterza più dolcemente al tocco di un tasto"
+    },
     "halfThrottle": {
       "label": "Mezzo acceleratore"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "Schede eventi di gara",
       "hint": "Nelle gare contro IA: la scheda del pilota quando un’auto vince, passa in testa, fa il giro più veloce, si ferma ai box o si ritira, e una barra su una lotta ravvicinata con la sua previsione."
+    },
+    "noticeSize": {
+      "label": "Avvisi di gara",
+      "hint": "Compatti mostra gli avvisi su limiti della pista, bandiere e penalità in una sola riga sottile, senza la riga di dettaglio.",
+      "options": {
+        "full": "Completi",
+        "compact": "Compatti"
+      }
+    },
+    "raceMessages": {
+      "label": "Messaggi di gara",
+      "hint": "Solo penalità nasconde gli avvisi di bandiera gialla e verde, «Pista libera» e l’avviso di fuori pista. Penalità, avvertimenti, bandiere blu e squalifiche sono sempre visibili.",
+      "options": {
+        "all": "Tutti",
+        "penalties": "Solo penalità"
+      }
     },
     "boardWidget": {
       "label": "Classifica",

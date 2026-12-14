@@ -266,6 +266,8 @@
     "noWheel": "Direksiyon bulunamadı. Uyandırmak için direksiyonda bir tuşa bas",
     "needsWheel": "Direksiyon gerekir",
     "pedalsNotCalibrated": "Pedallar kalibre edilmedi.",
+    "startupMode": "Açılış modu",
+    "startupModeLine": "Bu direksiyon hâlâ açılış modunda ({device}): dönüş açısı ve tuşları henüz kendine ait değil, force feedback de çalışmıyor. Üreticinin PC sürücüsünü kur, direksiyonu çıkarıp tekrar tak, sonra kalibre et.",
     "type": "Direksiyon türü",
     "directDrive": "Direct drive",
     "directDriveDetail": "Direct drive tabanlar için ham ve filtresiz",

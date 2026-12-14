@@ -266,6 +266,8 @@
     "noWheel": "Aucun volant trouvé. Appuyez sur un bouton du volant pour le réveiller",
     "needsWheel": "Nécessite un volant",
     "pedalsNotCalibrated": "Pédales non calibrées.",
+    "startupMode": "Mode de démarrage",
+    "startupModeLine": "Ce volant est encore en mode de démarrage ({device}) : son angle de braquage et ses boutons ne sont pas encore les siens, et il ne reçoit pas de Force Feedback. Installez le pilote PC du fabricant, débranchez et rebranchez le volant, puis calibrez-le.",
     "type": "Type de volant",
     "directDrive": "Direct drive",
     "directDriveDetail": "Brut et non filtré, pour les bases direct drive",

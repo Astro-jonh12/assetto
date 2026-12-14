@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Retorno da direção"
     },
+    "steerSensitivity": {
+      "label": "Sensibilidade da direção",
+      "hint": "Mais baixa esterça mais suavemente ao tocar na tecla"
+    },
     "halfThrottle": {
       "label": "Meio acelerador"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "Cartões de eventos da corrida",
       "hint": "Em corridas com IA: um cartão do piloto quando um carro vence, assume a liderança, faz a volta mais rápida, para no box ou abandona, e uma faixa sobre uma disputa apertada com sua previsão."
+    },
+    "noticeSize": {
+      "label": "Avisos da corrida",
+      "hint": "Compacto mostra avisos de limites de pista, bandeiras e punições em uma linha fina, sem a linha de detalhes.",
+      "options": {
+        "full": "Completo",
+        "compact": "Compacto"
+      }
+    },
+    "raceMessages": {
+      "label": "Mensagens da corrida",
+      "hint": "Só punições oculta os avisos de bandeira amarela e verde, “Pista livre” e o aviso de saída de pista. Punições, advertências, bandeiras azuis e desclassificações aparecem sempre.",
+      "options": {
+        "all": "Todas",
+        "penalties": "Só punições"
+      }
     },
     "boardWidget": {
       "label": "Ranking de tempos",

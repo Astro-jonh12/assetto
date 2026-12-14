@@ -266,6 +266,8 @@
     "noWheel": "Kein Lenkrad gefunden. Drücke eine Taste am Lenkrad, um es aufzuwecken",
     "needsWheel": "Benötigt ein Lenkrad",
     "pedalsNotCalibrated": "Pedale nicht kalibriert.",
+    "startupMode": "Startmodus",
+    "startupModeLine": "Dieses Lenkrad ist noch im Startmodus ({device}): Lenkbereich und Tasten entsprechen noch nicht dem eigentlichen Modell, und es nimmt kein Force Feedback an. Installiere den PC-Treiber des Herstellers, trenne das Lenkrad, schließe es wieder an und kalibriere es dann.",
     "type": "Lenkradtyp",
     "directDrive": "Direct Drive",
     "directDriveDetail": "Roh und ungefiltert, für Direct-Drive-Bases",

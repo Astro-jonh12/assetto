@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Direksiyon geri dönüşü"
     },
+    "steerSensitivity": {
+      "label": "Direksiyon hassasiyeti",
+      "hint": "Düşük değerde tuşa dokununca daha yumuşak döner"
+    },
     "halfThrottle": {
       "label": "Yarım gaz"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "Yarış olayı kartları",
       "hint": "Yapay zeka yarışlarında: bir araç kazandığında, liderliği aldığında, en hızlı turu attığında, pite girdiğinde ya da yarış dışı kaldığında pilot kartı ve yakın bir mücadele için tahminli bir şerit."
+    },
+    "noticeSize": {
+      "label": "Yarış bildirimleri",
+      "hint": "Kompakt, pist sınırı, bayrak ve ceza bildirimlerini ayrıntı satırı olmadan tek ince satırda gösterir.",
+      "options": {
+        "full": "Tam",
+        "compact": "Kompakt"
+      }
+    },
+    "raceMessages": {
+      "label": "Yarış mesajları",
+      "hint": "Sadece cezalar seçeneği sarı ve yeşil bayrak bildirimlerini, \"Pist temiz\" ve pist dışı bildirimini gizler. Cezalar, uyarılar, mavi bayraklar ve diskalifiyeler her zaman görünür.",
+      "options": {
+        "all": "Tümü",
+        "penalties": "Sadece cezalar"
+      }
     },
     "boardWidget": {
       "label": "Tur tablosu",
