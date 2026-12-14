@@ -61,7 +61,7 @@ import { padPressTracker, suspendMenuNav, useGamepads, type PadState } from "../
 import { RetiredAppNotice } from "../RetiredAppNotice";
 import { useFfbBrowserBlock } from "../useFfbBrowserBlock";
 import { CAPTURE_TIMEOUT_S, useButtonCapture } from "./button-capture";
-import { Hint, StatusPill, TrackMeter } from "./setup-ui";
+import { Hint, LISTENING, LISTENING_ROW, StatusPill, TrackMeter } from "./setup-ui";
 import { WheelSupportLine } from "@/components/support/WheelSupportLine";
 
 type CalTarget = "steer" | "throttle" | "brake" | "clutch" | "handbrake";
@@ -813,8 +813,10 @@ export function WheelSetup({ first }: { first?: boolean }) {
         <Button
           size="sm"
           variant="secondary"
+          className={calibrating === target ? LISTENING : undefined}
           data-nav-default={nav ? "" : undefined}
-          disabled={noWheel !== null || capturing !== null || (calibrating !== null && calibrating !== target)}
+          disabledReason={noWheel ?? undefined}
+          disabled={capturing !== null || (calibrating !== null && calibrating !== target)}
           onClick={() => setMode(calibrating === target ? IDLE : { kind: "calibrating", target, all: false })}
         >
           {calibrating === target ? tx("calibrating") : bound ? tx("recalibrate") : tx("calibrate")}
@@ -855,7 +857,8 @@ export function WheelSetup({ first }: { first?: boolean }) {
           <Button
             size="sm"
             variant="secondary"
-            disabled={noWheel !== null || mode.kind !== "idle"}
+            disabledReason={noWheel ?? undefined}
+            disabled={mode.kind !== "idle"}
             onClick={() => setMode({ kind: "calibrating", target: "steer", all: true })}
           >
             {tx("calibrateAll")}
@@ -962,16 +965,27 @@ export function WheelSetup({ first }: { first?: boolean }) {
             <SettingRow
               key={id}
               label={label}
-              hint={id === "neutral" && !b ? tb("neutralPaddles") : undefined}
-              className={listening ? "bg-lc-volt/6" : undefined}
+              // Listening, the row says what it waits for (a live hint), instead of a box appearing under the table
+              hint={
+                listening
+                  ? capturing === "neutral" && paddleRefused
+                    ? tb("paddleForNeutral")
+                    : tb("capturing", { seconds: CAPTURE_TIMEOUT_S })
+                  : id === "neutral" && !b
+                    ? tb("neutralPaddles")
+                    : undefined
+              }
+              hintLive="polite"
+              className={listening ? LISTENING_ROW : undefined}
               disabled={noWheel !== null && !b}
               disabledReason={noWheel !== null && !b ? noWheel : undefined}
             >
               <Button
                 size="sm"
                 variant={listening ? "primary" : "secondary"}
-                className="min-w-28"
-                disabled={noWheel !== null || calibrating !== null}
+                className={listening ? `min-w-28 ${LISTENING}` : "min-w-28"}
+                disabledReason={noWheel ?? undefined}
+                disabled={calibrating !== null}
                 aria-label={
                   listening
                     ? tb("pressFor", { action: label })
@@ -1018,13 +1032,7 @@ export function WheelSetup({ first }: { first?: boolean }) {
           );
         })}
         </div>
-        {capturing ? (
-          <div className="pt-2">
-            <StatusPill tone="live">
-              {capturing === "neutral" && paddleRefused ? tb("paddleForNeutral") : tb("capturing", { seconds: CAPTURE_TIMEOUT_S })}
-            </StatusPill>
-          </div>
-        ) : buttonNotice ? (
+        {!capturing && buttonNotice ? (
           <div className="pt-2">
             <StatusPill>
               {buttonNotice.binding.hat
@@ -1074,7 +1082,7 @@ function RotationField({ value, onCommit }: { value: number; onCommit: (deg: num
       onKeyDown={(e) => {
         if (e.key === "Enter") commit();
       }}
-      trailing={<span className="lc-data text-[13px] text-lc-slate">°</span>}
+      trailing={<span className="lc-data text-lc-ui-sm text-lc-slate">°</span>}
     />
   );
 }

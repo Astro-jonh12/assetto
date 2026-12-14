@@ -84,7 +84,7 @@ function LayoutTile({
           <HudPreview preset={layout.id} />
         </span>
         <span className="flex min-w-0 items-start justify-between gap-2 px-1">
-          <span className={cx("min-w-0 truncate text-[15px] leading-tight font-semibold", checked ? "text-lc-chalk" : "text-lc-fog")}>
+          <span className={cx("lc-row-label min-w-0 truncate", checked ? "text-lc-chalk" : "text-lc-fog")}>
             {layout.label}
           </span>
           {checked ? <Icon name="success" className="mt-px shrink-0 text-lc-chalk" /> : null}

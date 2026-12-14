@@ -13,7 +13,7 @@ import {
   type KeyAction,
 } from "@/lib/input/bindings";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
-import { Button, Disclosure, IconButton, SettingRow } from "@/components/ui";
+import { Button, Disclosure, IconButton, SettingRow, Tooltip } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { KeyCap } from "@/components/ui/prompts";
 import { useSettingsEnv } from "@/components/settings/env";
@@ -21,7 +21,7 @@ import { SettingsCard } from "@/components/settings/fields";
 import { keyboardFeel, mouseRows } from "@/components/settings/defs";
 import { suspendMenuNav } from "../useMenuNav";
 import { CAPTURE_TIMEOUT_S } from "./button-capture";
-import { StatusPill } from "./setup-ui";
+import { LISTENING, LISTENING_ROW, StatusPill } from "./setup-ui";
 
 const ARROW_WORDS: Record<string, string> = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
 
@@ -56,6 +56,8 @@ const SLOT_GRID = "flex w-61.5 max-w-full flex-wrap gap-1.5 pointer-coarse:w-65.
 const SLOT = "flex w-30 shrink-0 items-center gap-1 pointer-coarse:w-32";
 /** A key cap: fixed width so every slot starts and ends in the same place; the padding is trimmed so L-SHIFT fits */
 const CAP = "w-20 px-2.5!";
+/** About what a key cap shows before its name is cut (14 px caps in 60 px) */
+const CAP_CHARS = 6;
 
 /**
  * Key bindings: press a slot, then the new key. Taking a key from another action swaps the two. Reset asks first and
@@ -121,7 +123,7 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
     // One empty slot at most: an action with no key shows a single Add, not two, in the first free column
     const slots = Math.min(Math.max(KEY_SLOTS, codes.length), codes.length + 1);
     return (
-      <SettingRow key={id} label={label} className={capture?.action === id ? "bg-lc-volt/6" : undefined}>
+      <SettingRow key={id} label={label} className={capture?.action === id ? LISTENING_ROW : undefined}>
         <span className={SLOT_GRID}>
           {Array.from({ length: slots }, (_, slot) => {
             const listening = capture?.action === id && capture.slot === slot;
@@ -137,22 +139,24 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
               <span key={slot} className={SLOT}>
                 {listening ? (
                   // Listening takes the whole slot: its unbind button is hidden meanwhile
-                  <Button size="sm" variant="primary" className="w-full px-2.5!" aria-label={tx("pressKeyFor", { action: label })} data-nav-default={navDefault} onClick={press}>
+                  <Button size="sm" variant="primary" className={`w-full px-2.5! ${LISTENING}`} aria-label={tx("pressKeyFor", { action: label })} data-nav-default={navDefault} onClick={press}>
                     {tx("pressKey")}
                   </Button>
                 ) : code ? (
                   <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className={CAP}
-                      title={keyWord(code)}
-                      aria-label={tx("boundAria", { action: label, key: keyWord(code) })}
-                      data-nav-default={navDefault}
-                      onClick={press}
-                    >
-                      {keyWord(code)}
-                    </Button>
+                    {/* A long key name is cut to the cap: the tooltip shows it whole, to the pointer, the cursor and a held touch */}
+                    <Tooltip content={keyWord(code).length > CAP_CHARS ? keyWord(code) : undefined}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className={CAP}
+                        aria-label={tx("boundAria", { action: label, key: keyWord(code) })}
+                        data-nav-default={navDefault}
+                        onClick={press}
+                      >
+                        {keyWord(code)}
+                      </Button>
+                    </Tooltip>
                     <IconButton
                       size="sm"
                       variant="ghost"
@@ -163,18 +167,19 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
                   </>
                 ) : (
                   // The plus alone: the slot is a key cap wide, and "Add" in most languages ("Hinzufügen") is not
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className={`${CAP} [&_.lc-title]:hidden`}
-                    icon={<Icon name="add" />}
-                    title={tx("add")}
-                    aria-label={tx("addFor", { action: label })}
-                    data-nav-default={navDefault}
-                    onClick={press}
-                  >
-                    {null}
-                  </Button>
+                  <Tooltip content={tx("add")}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className={`${CAP} [&_.lc-title]:hidden`}
+                      icon={<Icon name="add" />}
+                      aria-label={tx("addFor", { action: label })}
+                      data-nav-default={navDefault}
+                      onClick={press}
+                    >
+                      {null}
+                    </Button>
+                  </Tooltip>
                 )}
               </span>
             );
