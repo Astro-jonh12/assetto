@@ -116,8 +116,9 @@ const ANY = "any";
 /**
  * Where a browser was left, by what it lists: coming back to it (the Garage's Change car again, the Circuit panel
  * reopened) finds the same search, categories, sort, the card it was on and the wall scrolled as it was. Kept outside
- * React, which unmounts the browser with its panel; for a few minutes, and the card only while the one in use is the
- * same (a car changed elsewhere starts on the new one).
+ * React, which unmounts the browser with its panel; for a few minutes, and the card and the scroll only while the one in
+ * use is the same (a car changed elsewhere starts on the new one, scrolled to it, and a search or category that would
+ * hide it is let go).
  */
 interface Left {
   query: string;
@@ -189,9 +190,28 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   const baseId = useId();
   // Where it was left, read once (a StrictMode re-run must see it too)
   const [left] = useState(() => leftOf(kind));
-  const [query, setQuery] = useState(left?.query ?? "");
+  /** The one in use changed elsewhere since it was left: it starts on the new one, not where the wall was scrolled */
+  const moved = left !== null && left.from !== props.initialSelectedId;
+  /**
+   * The search and categories it was left with, while they still show the one in use: after a change elsewhere, ones
+   * that would hide the new one are let go (the sort stays, it hides nothing)
+   */
+  const [view] = useState(() => {
+    if (!left || !moved) return left;
+    const inUse = items.find((i) => idOf(i) === props.initialSelectedId);
+    if (!inUse) return left;
+    const words = fold(left.query.trim()).split(/\s+/).filter(Boolean);
+    const shown =
+      (!words.length || matches(searchText(inUse), words)) &&
+      filterGroups.every((g) => {
+        const f = g.filters.find((x) => x.id === left.picks[g.id]) ?? g.filters.find((x) => x.id === ALL);
+        return !f || f.id === ALL || f.test(inUse);
+      });
+    return shown ? left : null;
+  });
+  const [query, setQuery] = useState(view?.query ?? "");
   /** The picked category of each group, by the group's id */
-  const [picks, setPicks] = useState<Record<string, string>>(left?.picks ?? {});
+  const [picks, setPicks] = useState<Record<string, string>>(view?.picks ?? {});
   const [sortId, setSortId] = useState(left && sorts.some((s) => s.id === left.sortId) ? left.sortId : (sorts[0]?.id ?? ""));
   const [selectedId, setSelectedId] = useState<string | undefined>(
     left && left.from === props.initialSelectedId ? left.selectedId : props.initialSelectedId,
@@ -217,7 +237,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   // the page reads 0)
   const leaving = useRef<Omit<Left, "scrollTop" | "at">>({ query, picks, sortId, selectedId, from: props.initialSelectedId });
   leaving.current = { query, picks, sortId, selectedId, from: props.initialSelectedId };
-  const scrolled = useRef(left?.scrollTop ?? 0);
+  const scrolled = useRef(left && !moved ? left.scrollTop : 0);
   useEffect(
     () => () => {
       leftAt.set(kind, { ...leaving.current, scrollTop: scrolled.current, at: Date.now() });
@@ -229,7 +249,7 @@ export function ContentBrowser<T>(props: ContentBrowserProps<T>) {
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid || grid.scrollHeight <= grid.clientHeight + 1) return;
-    if (left) {
+    if (left && !moved) {
       grid.scrollTop = left.scrollTop;
       return;
     }
