@@ -266,6 +266,8 @@
     "noWheel": "Setir tidak ditemukan. Tekan tombol pada setir untuk mengaktifkannya",
     "needsWheel": "Memerlukan setir",
     "pedalsNotCalibrated": "Pedal belum dikalibrasi.",
+    "startupMode": "Mode awal",
+    "startupModeLine": "Setir ini masih dalam mode awal ({device}): rentang kemudi dan tombolnya belum sesuai aslinya, serta belum menerima force feedback. Pasang driver PC dari produsennya, cabut lalu colokkan lagi setirnya, kemudian kalibrasi.",
     "type": "Jenis setir",
     "directDrive": "Direct drive",
     "directDriveDetail": "Mentah dan tanpa filter, untuk base direct drive",

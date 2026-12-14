@@ -266,6 +266,8 @@
     "noWheel": "Nenhum volante encontrado. Pressione um botão no volante para ativá-lo",
     "needsWheel": "Exige um volante",
     "pedalsNotCalibrated": "Pedais não calibrados.",
+    "startupMode": "Modo de inicialização",
+    "startupModeLine": "Este volante ainda está em modo de inicialização ({device}): o ângulo de giro e os botões ainda não são os dele, e ele não recebe force feedback. Instale o driver de PC do fabricante, desconecte o volante, conecte-o novamente e depois calibre.",
     "type": "Tipo de volante",
     "directDrive": "Direct drive",
     "directDriveDetail": "Bruto e sem filtro, para bases direct drive",

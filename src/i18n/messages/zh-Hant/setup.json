@@ -266,6 +266,8 @@
     "noWheel": "找不到方向盤，請按下方向盤上的任意按鈕以喚醒裝置",
     "needsWheel": "需要連接方向盤",
     "pedalsNotCalibrated": "踏板尚未校準。",
+    "startupMode": "啟動模式",
+    "startupModeLine": "此方向盤仍處於啟動模式（{device}）：目前的轉向角度與按鍵尚未對應至正確型號，且無法接收力回饋。請安裝原廠的 PC 驅動程式，重新插拔方向盤後再進行校準。",
     "type": "方向盤類型",
     "directDrive": "直驅式（Direct Drive）",
     "directDriveDetail": "原始無濾波訊號，適用於直驅基座",

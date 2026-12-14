@@ -266,6 +266,8 @@
     "noWheel": "Không tìm thấy vô lăng. Nhấn một nút trên vô lăng để đánh thức",
     "needsWheel": "Cần có vô lăng",
     "pedalsNotCalibrated": "Bàn đạp chưa được hiệu chỉnh.",
+    "startupMode": "Chế độ khởi động",
+    "startupModeLine": "Vô lăng này vẫn đang ở chế độ khởi động ({device}): góc quay và các nút bấm chưa đúng với mẫu thật, và chưa nhận phản hồi lực. Hãy cài trình điều khiển PC của hãng, rút vô lăng ra rồi cắm lại, sau đó hiệu chỉnh.",
     "type": "Loại vô lăng",
     "directDrive": "Truyền động trực tiếp (Direct Drive)",
     "directDriveDetail": "Tín hiệu thô không lọc, dành cho đế vô lăng truyền động trực tiếp",

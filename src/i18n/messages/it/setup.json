@@ -266,6 +266,8 @@
     "noWheel": "Nessun volante trovato. Premi un pulsante sul volante per attivarlo",
     "needsWheel": "Serve un volante",
     "pedalsNotCalibrated": "Pedali non calibrati.",
+    "startupMode": "Modalità di avvio",
+    "startupModeLine": "Questo volante è ancora in modalità di avvio ({device}): l’angolo di sterzata e i pulsanti non sono ancora i suoi e non riceve force feedback. Installa il driver per PC del produttore, scollega e ricollega il volante, poi calibra.",
     "type": "Tipo di volante",
     "directDrive": "Direct drive",
     "directDriveDetail": "Grezzo e non filtrato, per basi direct drive",

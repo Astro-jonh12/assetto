@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "转向回正速度"
     },
+    "steerSensitivity": {
+      "label": "转向灵敏度",
+      "hint": "调低后轻按按键转向会更柔和"
+    },
     "halfThrottle": {
       "label": "半油门比例"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "赛事事件卡",
       "hint": "在 AI 赛事中：有车夺冠、取得领先、跑出最快单圈、进站或退赛时显示车手卡，出现激烈缠斗时则显示附带追近预测的对战信息条。"
+    },
+    "noticeSize": {
+      "label": "赛事提示",
+      "hint": "“精简”会将赛道边界、旗语和处罚提示以单行窄条显示，不显示详情行。",
+      "options": {
+        "full": "完整",
+        "compact": "精简"
+      }
+    },
+    "raceMessages": {
+      "label": "赛事消息",
+      "hint": "“仅处罚”会隐藏黄旗、绿旗提示、“赛道清空”以及驶出赛道提示。处罚、警告、蓝旗和取消资格始终显示。",
+      "options": {
+        "all": "全部",
+        "penalties": "仅处罚"
+      }
     },
     "boardWidget": {
       "label": "圈速榜",

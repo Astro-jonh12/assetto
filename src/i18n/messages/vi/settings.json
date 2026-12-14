@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "Tốc độ trả lái"
     },
+    "steerSensitivity": {
+      "label": "Độ nhạy đánh lái",
+      "hint": "Giá trị thấp hơn giúp đánh lái êm hơn khi nhấp phím"
+    },
     "halfThrottle": {
       "label": "Nửa ga"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "Thẻ sự kiện cuộc đua",
       "hint": "Khi đua với AI: thẻ tay đua khi một xe thắng, vươn lên dẫn đầu, lập vòng nhanh nhất, dừng pit hoặc bỏ cuộc, cùng dải theo dõi một cuộc so kè sát nút kèm dự báo."
+    },
+    "noticeSize": {
+      "label": "Thông báo khi đua",
+      "hint": "Gọn hiển thị thông báo giới hạn đường đua, cờ và án phạt trên một dòng mảnh, không có dòng chi tiết.",
+      "options": {
+        "full": "Đầy đủ",
+        "compact": "Gọn"
+      }
+    },
+    "raceMessages": {
+      "label": "Thông báo cuộc đua",
+      "hint": "Chỉ án phạt sẽ ẩn thông báo cờ vàng, cờ xanh lá, \"Đường đua thông thoáng\" và thông báo ra ngoài đường đua. Án phạt, cảnh cáo, cờ xanh dương và tước quyền thi đấu luôn hiển thị.",
+      "options": {
+        "all": "Tất cả",
+        "penalties": "Chỉ án phạt"
+      }
     },
     "boardWidget": {
       "label": "Bảng xếp hạng vòng",

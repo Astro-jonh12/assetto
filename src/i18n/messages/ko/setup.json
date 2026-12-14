@@ -266,6 +266,8 @@
     "noWheel": "휠을 찾을 수 없습니다. 휠의 아무 버튼이나 눌러 활성화하십시오",
     "needsWheel": "휠 필요",
     "pedalsNotCalibrated": "페달이 보정되지 않았습니다.",
+    "startupMode": "시작 모드",
+    "startupModeLine": "이 휠은 아직 시작 모드({device})에 있습니다. 본래의 조향 범위와 버튼으로 전환되지 않았으며 포스 피드백도 작동하지 않습니다. 제조사의 PC 드라이버를 설치한 뒤 휠을 분리했다가 다시 연결하고 보정하십시오.",
     "type": "휠 유형",
     "directDrive": "다이렉트 드라이브",
     "directDriveDetail": "다이렉트 드라이브 베이스용 필터 없는 원본 입력",

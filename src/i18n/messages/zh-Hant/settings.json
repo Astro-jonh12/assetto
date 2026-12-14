@@ -283,6 +283,10 @@
     "steerReturnS": {
       "label": "轉向回正速度"
     },
+    "steerSensitivity": {
+      "label": "轉向靈敏度",
+      "hint": "數值越低，輕按按鍵時的轉向越緩和"
+    },
     "halfThrottle": {
       "label": "半油門比例"
     },
@@ -615,6 +619,22 @@
     "raceEventCards": {
       "label": "賽事事件卡",
       "hint": "在 AI 賽事中：有車奪冠、取得領先、跑出最快單圈、進站或退賽時顯示車手卡，出現激烈纏鬥時則顯示附帶追近預測的對戰資訊條。"
+    },
+    "noticeSize": {
+      "label": "賽事通知",
+      "hint": "「精簡」模式會將賽道邊界、旗號與處罰通知以單行顯示，省略詳細說明。",
+      "options": {
+        "full": "完整",
+        "compact": "精簡"
+      }
+    },
+    "raceMessages": {
+      "label": "賽事訊息",
+      "hint": "選擇「僅處罰」會隱藏黃旗與綠旗通知、「賽道清空」與偏離賽道通知。處罰、警告、藍旗與取消資格一律顯示。",
+      "options": {
+        "all": "全部",
+        "penalties": "僅處罰"
+      }
     },
     "boardWidget": {
       "label": "圈速榜",
