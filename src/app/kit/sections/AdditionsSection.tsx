@@ -315,6 +315,42 @@ function SlotPosition() {
   );
 }
 
+/* ---- Display roles -------------------------------------------------------------------------------------------- */
+
+const DISPLAY_ROLES = [
+  { cls: "text-lc-row-lg", face: "lc-title", title: "Row label, large", spec: "16 px / 1.25", sample: "Driving aids" },
+  { cls: "text-lc-tile", face: "lc-title", title: "Tile title", spec: "17 px / 1.25", sample: "Spa-Francorchamps" },
+  { cls: "text-lc-stat", face: "lc-data", title: "Stat numeral", spec: "20 px / 1", sample: "1,284" },
+  { cls: "text-lc-panel", face: "lc-disp", title: "Panel title", spec: "24 px / 1.1", sample: "Driver profile" },
+  { cls: "text-lc-hero", face: "lc-disp", title: "Hero title", spec: "44 px / 0.95", sample: "P1" },
+] as const;
+
+function DisplayRoles() {
+  return (
+    <Demo
+      name="display-roles"
+      title="Display roles"
+      hint="The larger sizes as size roles: a size and a default line height, the face from the element. A leading-* on the same element still wins."
+    >
+      <div className="flex flex-col gap-3">
+        {DISPLAY_ROLES.map((r) => (
+          <div key={r.cls} className="flex flex-col gap-1 border-t border-lc-line pt-3 first:border-t-0 first:pt-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="lc-row-label">{r.title}</span>
+              <span className="lc-data text-lc-slate">
+                {r.cls}, {r.spec}
+              </span>
+            </div>
+            <span data-kit-role={r.cls} className={`${r.face} ${r.cls} text-lc-chalk`}>
+              {r.sample}
+            </span>
+          </div>
+        ))}
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -332,6 +368,7 @@ export function AdditionsSection() {
         <NonModalCard />
         <FieldEscapeDemo />
         <SlotPosition />
+        <DisplayRoles />
       </div>
     </div>
   );

@@ -83,6 +83,18 @@ When a part needs a plain size without a role's family, weight or colour, it tak
 | Caption | `text-lc-caption` | 12 px / 1.4 |
 | Micro | `text-lc-micro` | 11 px / 1.3 |
 
+The display roles are the larger sizes screens kept writing by hand, as size roles: a size and a default line height only, so the face comes from the element (`lc-title text-lc-tile`, `lc-data text-lc-stat`, `lc-disp text-lc-hero`). /kit shows them under Additions.
+
+| Display role | Class | Size / line height | Where |
+|---|---|---|---|
+| Row label, large | `text-lc-row-lg` | 16 px / 1.25 | A nav list's entries (NavList), a hub row's name |
+| Tile title | `text-lc-tile` | 17 px / 1.25 | A media tile's name (MediaTile), a choice card's name |
+| Stat numeral | `text-lc-stat` | 20 px / 1 | A stat's figure in a profile or a summary (starts, wins, points) |
+| Panel title | `text-lc-panel` | 24 px / 1.1 | A dialog's or side panel's own title; a screen's panels keep `lc-h2` |
+| Hero title | `text-lc-hero` | 44 px / 0.95 | A hero line: a big place, a code to read out; `lc-h1`'s size without its face |
+
+A phone or short-screen step down stays a variant on the same element (`text-lc-tile phone:text-lc-row-lg`). 15 px is `lc-row-label`'s own size and has no size role.
+
 Menu text takes a role class or a size role, not an arbitrary `text-[Npx]`; `npm run check-ui` lists the ones left. The HUD keeps its own sizes.
 
 Size floors: nothing below 11 px in menus or pages, and nothing below 9 px in the HUD. Because Geist has no true italic, never italicise Geist copy. Write copy in sentence case; display classes apply capitals rather than typing in uppercase. The wordmark's letters are outlined paths (`src/components/ui/logo/geometry.ts`), not a font.

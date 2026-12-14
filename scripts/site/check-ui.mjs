@@ -121,7 +121,7 @@ const RULES = [
   },
   {
     id: "text-arbitrary",
-    why: "menu text takes a role (lc-body, lc-hint, text-lc-ui / ui-sm / caption / micro), not an arbitrary px size",
+    why: "menu text takes a role (lc-body, lc-hint, text-lc-ui / ui-sm / caption / micro, or a display role: text-lc-row-lg 16 / tile 17 / stat 20 / panel 24 / hero 44), not an arbitrary px size",
     test: (line, f) => !isHud(f) && !isSkin(f) && /(?<![\w-])(?:[\w-]+:)*text-\[\d+(?:\.\d+)?px\]/.test(line),
   },
   {

@@ -237,7 +237,7 @@ export function NavList<T extends string>({
                 screen readers and as the tooltip), so no category's name runs off the screen in a long language */}
             <span
               className={cx(
-                "lc-title min-w-0 flex-1 truncate text-[16px] leading-tight phone:flex-none phone:text-[15px]",
+                "lc-title min-w-0 flex-1 truncate text-lc-row-lg leading-tight phone:flex-none phone:text-[15px]",
                 iconRail && it.icon ? "sr-only" : !chosen && it.icon ? "phone:sr-only" : "",
               )}
             >

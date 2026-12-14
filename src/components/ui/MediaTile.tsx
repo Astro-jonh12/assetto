@@ -114,7 +114,7 @@ export function MediaTile(props: MediaTileProps) {
           <span
             // A name cut short reads in full on hover (the tile's accessible name has all of it)
             title={typeof title === "string" ? title : undefined}
-            className={cx("lc-title min-w-0 truncate text-[17px] leading-tight", chosen ? "text-lc-chalk" : "text-lc-fog group-hover:text-lc-chalk group-focus:text-lc-chalk")}
+            className={cx("lc-title min-w-0 truncate text-lc-tile leading-tight", chosen ? "text-lc-chalk" : "text-lc-fog group-hover:text-lc-chalk group-focus:text-lc-chalk")}
           >
             {title}
           </span>

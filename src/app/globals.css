@@ -215,6 +215,21 @@ html:lang(ar) * {
   --text-lc-caption--line-height: 1.4;
   --text-lc-micro: 11px; /* the menu floor: tags, counts, footnotes */
   --text-lc-micro--line-height: 1.3;
+
+  /*
+   * Display roles: the larger sizes screens kept writing by hand. Size and line height only, like the roles above, so
+   * the face stays with the element (`lc-title text-lc-tile`, `lc-data text-lc-stat`).
+   */
+  --text-lc-row-lg: 16px; /* a large row label: a nav list's entries, a hub row's name */
+  --text-lc-row-lg--line-height: 1.25;
+  --text-lc-tile: 17px; /* a tile's title: a media tile, a choice card's name */
+  --text-lc-tile--line-height: 1.25;
+  --text-lc-stat: 20px; /* a stat's numeral: starts, wins, points in a profile or a summary */
+  --text-lc-stat--line-height: 1;
+  --text-lc-panel: 24px; /* a dialog's or side panel's own title (the screen's panels keep lc-h2) */
+  --text-lc-panel--line-height: 1.1;
+  --text-lc-hero: 44px; /* a hero line: a big place, a code to read out, the screen title's size without its face */
+  --text-lc-hero--line-height: 0.95;
 }
 
 /*
