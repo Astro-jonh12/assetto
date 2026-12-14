@@ -2037,11 +2037,55 @@ html[data-bmc-code] #bmc-iframe {
     --lc-arrive-x: calc(var(--lc-arrive-sign) * var(--lc-arrive-distance, 10px));
     --lc-arrive-y: 0px;
   }
+
+  /*
+   * ProgressBar `pulse`: a sign of life where nothing else moves (reduced motion, iOS, a main thread too busy to draw a
+   * frame). The leading edge glows and dims, 2.4 s each way; indeterminate, the still band breathes. Opacity only, so
+   * nothing travels (reduced motion's rule) and the compositor runs it alone; it ignores the motion dials on purpose.
+   */
+  .lc-progress-pulse {
+    opacity: 0.45;
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-progress-pulse 2.4s ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lc-progress-band[data-pulse] {
+      /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+      animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+    }
+  }
+  :root[data-motion="reduce"] .lc-progress-band[data-pulse],
+  :root[data-motion="off"] .lc-progress-band[data-pulse] {
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .lc-progress-band[data-pulse] {
+      /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+      animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+    }
+  }
 }
 
 @keyframes lc-fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes lc-progress-pulse {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+@keyframes lc-progress-pulse-band {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.55;
   }
 }
 @keyframes lc-arrive-move {

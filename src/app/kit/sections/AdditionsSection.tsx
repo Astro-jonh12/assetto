@@ -11,6 +11,7 @@ import {
   NotificationSlot,
   notify,
   Overlay,
+  ProgressBar,
   PromptPill,
   ScreenTransition,
   Sheet,
@@ -657,6 +658,27 @@ function ArabicPart() {
   );
 }
 
+/* ---- A progress bar that shows it is alive ------------------------------------------------------------------------ */
+
+function PulseBars() {
+  return (
+    <Demo
+      name="progress-pulse"
+      title="Progress that shows it is alive"
+      hint="pulse: the leading edge glows and dims, opacity only, so a loading screen shows a sign of life under reduced motion, on iOS, and while the page is too busy to draw. Indeterminate, the still band breathes. Off by default."
+    >
+      <div className="grid grid-cols-[8rem_1fr] items-center gap-x-4 gap-y-3">
+        <span className="lc-hint">pulse</span>
+        <ProgressBar value={0.42} pulse label="Loading the circuit" className="w-full" />
+        <span className="lc-hint">pulse, no measure</span>
+        <ProgressBar value="indeterminate" pulse label="Getting ready" className="w-full" />
+        <span className="lc-hint">as before</span>
+        <ProgressBar value={0.42} label="Loading the circuit" className="w-full" />
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -681,6 +703,7 @@ export function AdditionsSection() {
         <LateTrack />
         <MotionHelpers />
         <ArabicPart />
+        <PulseBars />
       </div>
     </div>
   );
