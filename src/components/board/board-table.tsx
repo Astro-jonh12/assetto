@@ -286,7 +286,7 @@ export const BoardTable: React.FC<{
                   {r.tag || r.meta || r.detail ? (
                     <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                       {r.tag ? <span className="flex shrink-0">{r.tag}</span> : null}
-                      {r.meta ? <span className="flex shrink-0 flex-wrap items-center gap-1">{r.meta}</span> : null}
+                      {r.meta ? <span className="flex min-w-0 flex-wrap items-center gap-1">{r.meta}</span> : null}
                       {r.detail ? (
                         <Tooltip content={r.detailTitle ?? r.detail} describe={Boolean(r.detailTitle && r.detailTitle !== r.detail)}>
                           <span className="lc-hint block min-w-0 truncate">{r.detail}</span>
