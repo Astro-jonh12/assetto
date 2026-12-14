@@ -55,7 +55,13 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const lapSummary = read("src/components/hud/LapSummary.tsx");
 check("the lap summary card is still a dialog for screen readers, and not modal", /role="dialog"/.test(lapSummary) && !/aria-modal="true"/.test(lapSummary));
 check("the race results are modal", /aria-modal="true"/.test(read("src/components/hud/RaceResults.tsx")));
-check("the kit's Modal is modal", /aria-modal="true"/.test(read("src/components/ui/Modal.tsx")));
+// (the kit's Modal draws on the shared dialog base, Overlay, which is modal unless `modal={false}` is passed)
+const modal = read("src/components/ui/Modal.tsx");
+const overlay = read("src/components/ui/Overlay.tsx");
+check(
+  "the kit's Modal is modal",
+  /aria-modal="true"/.test(modal) || (/<Overlay\b/.test(modal) && !/modal=\{false\}/.test(modal) && /aria-modal=\{leaving \? undefined : "true"\}/.test(overlay)),
+);
 
 const session = read("src/lib/drive-session.ts");
 check("the session asks the rule when the cursor goes", /cursorHidesNow\(\{/.test(session));

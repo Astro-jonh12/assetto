@@ -104,7 +104,7 @@ async function main() {
   const root = join(__dirname, "..", "..");
   const hud = readFileSync(join(root, "src/components/F1TelemetryHud.tsx"), "utf8");
   check("the HUD: its driving parts are off in results mode", /const hudHidden = drivingHudOff\(hudOff, hudMode\);/.test(hud));
-  check("... the results card's own condition is as it was", /\{showResults && race && !hidden \? \(/.test(hud));
+  check("... the results card's own condition is as it was", /\{showResults && race && !hidden(?: && !editMode)? \? \(/.test(hud));
   check("... the \"HUD hidden\" note is for the player's own switch only", /setHiddenNote\(hudOff\);/.test(hud) && /\}, \[hudOff\]\);/.test(hud));
   check("... and it tells the page while the results are up", /const resultsShown = showResults && Boolean\(race\) && !props\.watch && !props\.replay;/.test(hud) && /onResultsShown\?\.\(resultsShown\);\s*return \(\) => onResultsShown\?\.\(false\);/.test(hud));
   const sim = readFileSync(join(root, "src/components/LibreCorsaSimulator.tsx"), "utf8");

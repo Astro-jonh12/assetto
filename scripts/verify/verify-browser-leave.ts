@@ -63,7 +63,7 @@ async function main() {
   const at = page.indexOf("const handleLeaveWithCar = useCallback(");
   const handler = at < 0 ? "" : page.slice(at, at + 700);
   check("the page changes the car through its own guard", /handleChangeCar\(next\)/.test(handler));
-  check("... and toasts only when the car really changed", /if \(carIdRef\.current !== next\) return;[\s\S]{0,200}showGpuToast\(tr\("game\.simulator\.carChangedTo", \{ name: carById\(next\)\.title \}\)/.test(handler));
+  check("... and toasts only when the car really changed", /if \(carIdRef\.current !== next\) return;[\s\S]{0,200}showCarChangedToast\(tr\("game\.simulator\.carChangedTo", \{ name: carById\(next\)\.title \}\)/.test(handler));
   check("... passing it to the title menu only", /onLeaveWithCar=\{handleLeaveWithCar\}/.test(page));
   const en = JSON.parse(read("src/i18n/messages/en/game.json")) as { simulator: Record<string, string> };
   check('the toast reads "Car changed to {name}"', en.simulator.carChangedTo === "Car changed to {name}", en.simulator.carChangedTo);

@@ -22,7 +22,7 @@ const root = join(__dirname, "..", "..");
 const title = readFileSync(join(root, "src/components/menu/TitleMenu.tsx"), "utf8");
 const shell = readFileSync(join(root, "src/components/menu/menu-shell.tsx"), "utf8");
 
-const firstGroup = /<HeroAction id=\{drive\.id\} label=\{drive\.label\} detail=\{drive\.detail\} onClick=\{drive\.run!\} \/>\s*\{byId\(\["race", "career", "multiplayer", "challenge"\]\)\.map\(\(item\) => row\(item, "lg"\)\)\}/;
+const firstGroup = /<HeroAction id=\{drive\.id\} label=\{drive\.label\} detail=\{drive\.detail\} onClick=\{drive\.run!\}(?: sound="start")? \/>\s*\{byId\(\["race", "career", "multiplayer", "challenge"\]\)\.map\(\(item\) => row\(item, "lg"\)\)\}/;
 check("Multiplayer is in the title screen's first group, after Drive, Race the AI and Career", firstGroup.test(title));
 const item = title.slice(title.indexOf('id: "multiplayer",'), title.indexOf('id: "multiplayer",') + 400);
 check("... on every screen (the item has no `hidden`, the group no breakpoint that hides it)", !/hidden/.test(item.slice(0, item.indexOf("},"))));
@@ -44,8 +44,11 @@ check("a phone's rows are at most 44 px and Drive at most 60 px", rowPx <= 44 &&
 const landscapeBottom = 16 + 44 + 16 + groupToMultiplayer;
 check("Multiplayer's row ends above the fold of a 390 px tall screen (by the classes' sizes)", landscapeBottom <= 390, `ends at about ${landscapeBottom}px of 390`);
 
-const panelView = title.slice(title.indexOf("/* Panel view: slim rail + the panel's sheet */"), title.indexOf("<PanelFrame subtitle="));
-check("with a panel open the side menu is hidden below lg", /<nav className="flex flex-col gap-0\.5 max-lg:hidden" data-nav-zone="rail"/.test(panelView));
+// (the panel view's rail is a MarkedRail, the nav with the sliding chosen fill (menu-shell.tsx), and its PanelFrame
+// takes its props one to a line)
+const panelStart = title.indexOf("/* Panel view: slim rail + the panel's sheet */");
+const panelView = title.slice(panelStart, title.indexOf("<PanelFrame", panelStart));
+check("with a panel open the side menu is hidden below lg", /<(?:nav|MarkedRail)\b[\s\S]{0,300}?className="flex flex-col gap-0\.5 max-lg:hidden"\s+data-nav-zone="rail"/.test(panelView) && /<nav ref=\{ref\} className=\{cx\("relative", className\)\} \{\.\.\.rest\}>/.test(shell));
 const back = /<Button\b[^\n]*className="[^"\n]*\blg:hidden\b[^"\n]*">\s*\{t\("mainMenu"\)\}\s*<\/Button>/.exec(panelView)?.[0] ?? "";
 check('... so the panel has a "Main menu" button above it, below lg only', back !== "");
 check("... a raised button, not a ghost one", /variant="secondary"/.test(back));
