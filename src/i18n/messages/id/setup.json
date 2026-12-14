@@ -145,7 +145,16 @@
     "addFor": "Tambah tombol untuk {action}",
     "add": "Tambah",
     "capturing": "Tekan tombol. Esc untuk batal; berhenti setelah {seconds} s",
-    "escPauses": "Esc selalu membuka menu jeda."
+    "escPauses": "Esc selalu membuka menu jeda.",
+    "layout": "Tata letak tombol",
+    "layoutBoth": "{keys} dan panah",
+    "layoutArrows": "Panah",
+    "layoutMfdOn": "MFD di {keys}",
+    "layoutMfdOnArrows": "MFD di tombol panah",
+    "customLayout": "Tata letak kustom",
+    "layoutConfirmTitle": "Ganti ke {layout}?",
+    "layoutConfirmBody": "Mengganti semua penetapan tombol, termasuk yang kamu atur sendiri.",
+    "layoutConfirm": "Ganti tata letak"
   },
   "fixedKeys": {
     "title": "Tombol tetap",

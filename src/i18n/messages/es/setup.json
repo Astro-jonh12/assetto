@@ -145,7 +145,16 @@
     "addFor": "Añadir una tecla para {action}",
     "add": "Añadir",
     "capturing": "Pulsa una tecla. Esc cancela; se detiene tras {seconds} s",
-    "escPauses": "Esc siempre abre el menú de pausa."
+    "escPauses": "Esc siempre abre el menú de pausa.",
+    "layout": "Disposición de teclas",
+    "layoutBoth": "{keys} y flechas",
+    "layoutArrows": "Flechas",
+    "layoutMfdOn": "MFD en {keys}",
+    "layoutMfdOnArrows": "MFD en las flechas",
+    "customLayout": "Disposición personalizada",
+    "layoutConfirmTitle": "¿Cambiar a {layout}?",
+    "layoutConfirmBody": "Reemplaza todas las asignaciones de teclas, incluidas las que tú configuraste.",
+    "layoutConfirm": "Cambiar disposición"
   },
   "fixedKeys": {
     "title": "Teclas fijas",

@@ -145,7 +145,16 @@
     "addFor": "{action} için tuş ekle",
     "add": "Ekle",
     "capturing": "Bir tuşa bas. Esc iptal eder; {seconds} s sonra durur",
-    "escPauses": "Esc her zaman duraklatma menüsünü açar."
+    "escPauses": "Esc her zaman duraklatma menüsünü açar.",
+    "layout": "Tuş düzeni",
+    "layoutBoth": "{keys} ve oklar",
+    "layoutArrows": "Oklar",
+    "layoutMfdOn": "MFD: {keys}",
+    "layoutMfdOnArrows": "MFD: ok tuşları",
+    "customLayout": "Özel düzen",
+    "layoutConfirmTitle": "{layout} düzenine geçilsin mi?",
+    "layoutConfirmBody": "Kendi atadıkların dahil tüm tuş atamalarını değiştirir.",
+    "layoutConfirm": "Düzeni değiştir"
   },
   "fixedKeys": {
     "title": "Sabit tuşlar",

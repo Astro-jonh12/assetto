@@ -145,7 +145,16 @@
     "addFor": "Thêm phím cho {action}",
     "add": "Thêm",
     "capturing": "Nhấn một phím. Esc để hủy; tự dừng sau {seconds} s",
-    "escPauses": "Phím Esc luôn mở menu tạm dừng."
+    "escPauses": "Phím Esc luôn mở menu tạm dừng.",
+    "layout": "Bố cục phím",
+    "layoutBoth": "{keys} và mũi tên",
+    "layoutArrows": "Mũi tên",
+    "layoutMfdOn": "MFD dùng {keys}",
+    "layoutMfdOnArrows": "MFD dùng phím mũi tên",
+    "customLayout": "Bố cục tùy chỉnh",
+    "layoutConfirmTitle": "Chuyển sang {layout}?",
+    "layoutConfirmBody": "Thay thế toàn bộ phím gán, bao gồm cả những phím bạn tự đặt.",
+    "layoutConfirm": "Chuyển bố cục"
   },
   "fixedKeys": {
     "title": "Phím cố định",

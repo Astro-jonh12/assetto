@@ -145,7 +145,16 @@
     "addFor": "إضافة مفتاح لـ {action}",
     "add": "إضافة",
     "capturing": "اضغط مفتاحًا. Esc للإلغاء؛ يتوقف بعد {seconds} s",
-    "escPauses": "يفتح مفتاح Esc قائمة الإيقاف المؤقت دائمًا."
+    "escPauses": "يفتح مفتاح Esc قائمة الإيقاف المؤقت دائمًا.",
+    "layout": "تخطيط المفاتيح",
+    "layoutBoth": "{keys} والأسهم",
+    "layoutArrows": "الأسهم",
+    "layoutMfdOn": "MFD على {keys}",
+    "layoutMfdOnArrows": "MFD على الأسهم",
+    "customLayout": "تخطيط مخصص",
+    "layoutConfirmTitle": "التبديل إلى {layout}؟",
+    "layoutConfirmBody": "يستبدل جميع تعيينات المفاتيح، بما فيها تلك التي عيّنتها بنفسك.",
+    "layoutConfirm": "تبديل التخطيط"
   },
   "fixedKeys": {
     "title": "المفاتيح الثابتة",

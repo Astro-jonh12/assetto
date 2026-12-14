@@ -145,7 +145,16 @@
     "addFor": "Aggiungi un tasto per {action}",
     "add": "Aggiungi",
     "capturing": "Premi un tasto. Esc annulla; si interrompe dopo {seconds} s",
-    "escPauses": "Esc apre sempre il menu di pausa."
+    "escPauses": "Esc apre sempre il menu di pausa.",
+    "layout": "Layout tasti",
+    "layoutBoth": "{keys} e frecce",
+    "layoutArrows": "Frecce",
+    "layoutMfdOn": "MFD su {keys}",
+    "layoutMfdOnArrows": "MFD sulle frecce",
+    "customLayout": "Layout personalizzato",
+    "layoutConfirmTitle": "Passare a {layout}?",
+    "layoutConfirmBody": "Sostituisce tutte le assegnazioni dei tasti, comprese quelle che hai impostato tu.",
+    "layoutConfirm": "Cambia layout"
   },
   "fixedKeys": {
     "title": "Tasti fissi",

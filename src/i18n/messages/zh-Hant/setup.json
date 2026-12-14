@@ -145,7 +145,16 @@
     "addFor": "為「{action}」新增按鍵",
     "add": "新增",
     "capturing": "請按下按鍵。按 Esc 取消；{seconds} s 後自動停止",
-    "escPauses": "Esc 鍵固定用於開啟暫停選單。"
+    "escPauses": "Esc 鍵固定用於開啟暫停選單。",
+    "layout": "按鍵配置",
+    "layoutBoth": "{keys} 與方向鍵",
+    "layoutArrows": "方向鍵",
+    "layoutMfdOn": "MFD 使用 {keys}",
+    "layoutMfdOnArrows": "MFD 使用方向鍵",
+    "customLayout": "自訂配置",
+    "layoutConfirmTitle": "切換至「{layout}」？",
+    "layoutConfirmBody": "將取代所有按鍵綁定，包括你自己設定的按鍵。",
+    "layoutConfirm": "切換配置"
   },
   "fixedKeys": {
     "title": "固定按鍵",

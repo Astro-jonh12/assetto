@@ -145,7 +145,16 @@
     "addFor": "Ajouter une touche pour {action}",
     "add": "Ajouter",
     "capturing": "Appuyez sur une touche. Esc annule ; arrêt après {seconds} s",
-    "escPauses": "Esc ouvre toujours le menu pause."
+    "escPauses": "Esc ouvre toujours le menu pause.",
+    "layout": "Disposition des touches",
+    "layoutBoth": "{keys} et flèches",
+    "layoutArrows": "Flèches",
+    "layoutMfdOn": "MFD sur {keys}",
+    "layoutMfdOnArrows": "MFD sur les flèches",
+    "customLayout": "Disposition personnalisée",
+    "layoutConfirmTitle": "Passer à la disposition {layout} ?",
+    "layoutConfirmBody": "Remplace toutes les touches, y compris celles que vous avez définies vous-même.",
+    "layoutConfirm": "Changer de disposition"
   },
   "fixedKeys": {
     "title": "Touches fixes",

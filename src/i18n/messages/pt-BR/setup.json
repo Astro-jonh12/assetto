@@ -145,7 +145,16 @@
     "addFor": "Adicionar tecla para {action}",
     "add": "Adicionar",
     "capturing": "Pressione uma tecla. Esc cancela; para após {seconds} s",
-    "escPauses": "Esc sempre abre o menu de pausa."
+    "escPauses": "Esc sempre abre o menu de pausa.",
+    "layout": "Layout de teclas",
+    "layoutBoth": "{keys} e setas",
+    "layoutArrows": "Setas",
+    "layoutMfdOn": "MFD em {keys}",
+    "layoutMfdOnArrows": "MFD nas setas",
+    "customLayout": "Layout personalizado",
+    "layoutConfirmTitle": "Mudar para {layout}?",
+    "layoutConfirmBody": "Substitui todas as teclas, incluindo as que você definiu.",
+    "layoutConfirm": "Mudar layout"
   },
   "fixedKeys": {
     "title": "Teclas fixas",
