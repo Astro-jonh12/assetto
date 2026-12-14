@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useFormatter, useTranslations } from "use-intl/react";
 import type { CareerSeries } from "@/lib/career/ladder";
 import {
@@ -21,6 +21,9 @@ import { roundAiOf, roundScoreView, seasonUpTo } from "./career-view";
  * line (its multiplier and score the stored ones), the objectives as the round left them. The race-done state of the
  * Next race card (with Advance and Retry in `actions`) and a past round opened from the Schedule or Scoring view
  */
+/** Race-done pages whose totals have counted up, by career and round: once each while the game is open */
+const COUNTED = new Set<string>();
+
 export const RoundDebrief: React.FC<{
   run: CareerRun | undefined;
   series: CareerSeries | undefined;
@@ -64,6 +67,13 @@ export const RoundDebrief: React.FC<{
   const seasonRaceScore = curr ? curr.rounds.reduce((a, r) => a + (r?.score ?? 0), 0) : null;
   // The race-done page (Advance among its actions), not a past round opened later
   const raceDone = Boolean(actions);
+  // Its season totals count up the first time it shows, not again on a return from another tab (nor in the copy a tab
+  // change leaves behind for a moment)
+  const countKey = `${run?.id ?? ""}:${series?.id ?? ""}:${roundIndex}`;
+  const countUp = raceDone && !COUNTED.has(countKey);
+  useEffect(() => {
+    if (raceDone) COUNTED.add(countKey);
+  }, [raceDone, countKey]);
 
   const myIdx = after.findIndex((r) => r.who === "me");
   const myPlace = myIdx >= 0 ? myIdx + 1 : after.length;
@@ -144,7 +154,7 @@ export const RoundDebrief: React.FC<{
             myRow ? (
               // Just raced (the race-done page): the season's points count up from what they were before it, once
               raceDone ? (
-                <CountedText text={(points) => tx("raceSummarySeasonPoints", { points })} value={myRow.points} from={before.find((r) => r.who === "me")?.points} duration="scene" />
+                <CountedText text={(points) => tx("raceSummarySeasonPoints", { points })} value={myRow.points} from={countUp ? before.find((r) => r.who === "me")?.points : undefined} duration="scene" />
               ) : (
                 tx("raceSummarySeasonPoints", { points: format.number(myRow.points) })
               )
@@ -156,7 +166,7 @@ export const RoundDebrief: React.FC<{
           value={`+${format.number(result.score)}`}
           sub={
             seasonRaceScore === null ? undefined : raceDone ? (
-              <CountedText text={(score) => tx("raceSummarySeasonTotal", { score })} value={seasonRaceScore} from={seasonRaceScore - result.score} duration="scene" />
+              <CountedText text={(score) => tx("raceSummarySeasonTotal", { score })} value={seasonRaceScore} from={countUp ? seasonRaceScore - result.score : undefined} duration="scene" />
             ) : (
               tx("raceSummarySeasonTotal", { score: format.number(seasonRaceScore) })
             )
