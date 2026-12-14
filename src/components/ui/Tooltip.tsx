@@ -166,6 +166,14 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     clear();
     wait.current = window.setTimeout(then, ms);
   };
+  /**
+   * The words a long press showed go, and the press is over with them: a long press that got no click after it (Android
+   * shows its menu instead) leaves nothing to swallow the next click, a key's or a pad's included
+   */
+  const settleTouch = () => {
+    touch.current = null;
+    hide();
+  };
 
   // Gone with its words, and on unmount. Words arriving on the control the keyboard cursor is on (a reason it just
   // became unavailable) show at once
@@ -238,6 +246,8 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     }),
     onPointerDown: both(p.onPointerDown, (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType !== "touch") {
+        // A long press that ended with no click (Android shows its menu instead) does not swallow this press
+        touch.current = null;
         hide();
         return;
       }
@@ -257,17 +267,19 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     }),
     onPointerUp: both(p.onPointerUp, (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType !== "touch") return;
-      if (touch.current?.fired) later(TOUCH_HOLD_MS, hide);
+      if (touch.current?.fired) later(TOUCH_HOLD_MS, settleTouch);
       else clear();
     }),
     onPointerCancel: both(p.onPointerCancel, () => {
-      if (touch.current?.fired) later(TOUCH_HOLD_MS, hide);
+      if (touch.current?.fired) later(TOUCH_HOLD_MS, settleTouch);
       else clear();
     }),
     // A long press shows the words; it does not also press the control
     onClickCapture: both(p.onClickCapture, (e: React.MouseEvent<HTMLElement>) => {
       if (!touch.current?.fired) return;
       touch.current = null;
+      // A key's or a pad's press (a click with no pointer behind it) is never the long press's own click
+      if (e.detail === 0) return;
       e.preventDefault();
       e.stopPropagation();
     }),
