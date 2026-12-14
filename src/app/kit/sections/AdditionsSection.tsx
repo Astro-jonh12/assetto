@@ -579,6 +579,59 @@ function LateTrack() {
   );
 }
 
+/* ---- Motion helpers: edge arrivals, a scene fade, an arrival that keeps its translate --------------------------- */
+
+const EDGES = ["top", "bottom", "start", "end"] as const;
+
+function MotionHelpers() {
+  const [round, setRound] = useState(0);
+  const [gone, setGone] = useState(false);
+  return (
+    <Demo
+      name="motion-helpers"
+      title="Edge arrivals and a scene fade"
+      hint="lc-arrive-top, -bottom, -start and -end come 10 px in from that side (start and end follow the writing direction). lc-arrive keeps an element's own translate utility. lc-fade-scene fades at scene length."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" data-kit-arrive-again="" onClick={() => setRound((n) => n + 1)}>
+          Arrive again
+        </Button>
+        <Button size="sm" variant="ghost" data-kit-scene-toggle="" onClick={() => setGone((v) => !v)}>
+          {gone ? "Bring the screen back" : "Fade the screen out"}
+        </Button>
+      </div>
+      <div className="grid grid-cols-4 gap-3">
+        {EDGES.map((edge) => (
+          <div
+            key={`${edge}-${round}`}
+            data-kit-edge={edge}
+            className={`lc-arrive-${edge} rounded-lc-tile bg-white/4 px-3 py-4 text-center text-lc-ui-sm`}
+          >
+            From the {edge}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="relative h-10 w-64 rounded-lc-tile bg-lc-well">
+          <span
+            key={round}
+            data-kit-arrive-translate=""
+            className="lc-arrive absolute top-1/2 left-0 -translate-y-1/2 translate-x-6 rounded-lc-pill bg-lc-chalk/15 px-3 py-1 text-lc-caption"
+          >
+            Held at 24 px
+          </span>
+        </div>
+        <div
+          data-kit-scene=""
+          className={`lc-fade-scene flex h-10 flex-1 items-center justify-center rounded-lc-tile bg-lc-titanium text-lc-ui-sm ${gone ? "opacity-0" : ""}`}
+        >
+          The loading screen
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -601,6 +654,7 @@ export function AdditionsSection() {
         <GlassFade />
         <StaggerOnce />
         <LateTrack />
+        <MotionHelpers />
       </div>
     </div>
   );

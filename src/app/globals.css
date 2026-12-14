@@ -1816,10 +1816,18 @@ html[data-bmc-code] #bmc-iframe {
 
   /*
    * Something arriving in place (a status message): it rises 4 px as it fades in. A fade only under reduced motion; at
-   * once on iOS. (Not `.lc-rise-in`, the podium's 16 px rise in the HUD, above.)
+   * once on iOS. (Not `.lc-rise-in`, the podium's 16 px rise in the HUD, above.) The fade and the move are two
+   * animations, and the move is added to the element's own `translate` (animation-composition), so a translate utility
+   * on the same element (`translate-x-6`, `-translate-y-1/2`) holds all through and nothing jumps at the end. The edge
+   * arrivals (`.lc-arrive-top` and the rest, kit additions below) work the same way.
    */
   .lc-arrive {
-    animation: lc-arrive calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: 4px;
+    animation:
+      lc-fade-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards,
+      lc-arrive-move calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    animation-composition: replace, add;
   }
 
   /*
@@ -1914,6 +1922,7 @@ html[data-bmc-code] #bmc-iframe {
     translate: 0 calc(var(--lc-roll-from, 0.7lh) * var(--lc-motion-travel));
   }
 }
+/* The old single-animation arrival, kept for a caller that names it (`.lc-arrive` itself is now lc-fade-in and lc-arrive-move) */
 @keyframes lc-arrive {
   from {
     opacity: 0;
@@ -1964,11 +1973,74 @@ html[data-bmc-code] #bmc-iframe {
       animation: none;
     }
   }
+
+  /*
+   * A fade at scene length: a whole screen giving way (the loading screen into the session) or a scene's own words. A
+   * transition of opacity, and of scale for a slight push through it: the caller sets `opacity-0` (and a scale) or
+   * puts it on a Presence part (data-state). The exit curve with data-state="exit", or `ease-lc-exit` from the caller.
+   * Reduced motion keeps the fade (a caller's scale should take --lc-motion-travel); iOS changes at once.
+   */
+  .lc-fade-scene {
+    transition-property: opacity, scale;
+    transition-duration: calc(var(--transition-duration-lc-scene) * var(--lc-motion-time));
+    transition-timing-function: var(--ease-lc);
+  }
+  .lc-fade-scene[data-state="exit"] {
+    opacity: 0;
+    transition-timing-function: var(--ease-lc-exit);
+  }
+  @starting-style {
+    .lc-fade-scene[data-state="enter"] {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * Arriving from an edge (a side panel, a bar along the top, a drawer): it moves 10 px in from that side as it fades
+   * in, at base, as a panel entrance does. Start and end follow the writing direction. Like `.lc-arrive`, the move is
+   * added to the element's own translate, so a translate utility holds. `--lc-arrive-distance` sets the travel. A fade
+   * only under reduced motion; at once on iOS.
+   */
+  .lc-arrive-top,
+  .lc-arrive-bottom,
+  .lc-arrive-start,
+  .lc-arrive-end {
+    --lc-arrive-sign: 1;
+    animation:
+      lc-fade-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards,
+      lc-arrive-move calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    animation-composition: replace, add;
+  }
+  .lc-arrive-start:dir(rtl),
+  .lc-arrive-end:dir(rtl) {
+    --lc-arrive-sign: -1;
+  }
+  .lc-arrive-top {
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: calc(-1 * var(--lc-arrive-distance, 10px));
+  }
+  .lc-arrive-bottom {
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: var(--lc-arrive-distance, 10px);
+  }
+  .lc-arrive-start {
+    --lc-arrive-x: calc(-1 * var(--lc-arrive-sign) * var(--lc-arrive-distance, 10px));
+    --lc-arrive-y: 0px;
+  }
+  .lc-arrive-end {
+    --lc-arrive-x: calc(var(--lc-arrive-sign) * var(--lc-arrive-distance, 10px));
+    --lc-arrive-y: 0px;
+  }
 }
 
 @keyframes lc-fade-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes lc-arrive-move {
+  from {
+    translate: calc(var(--lc-arrive-x, 0px) * var(--lc-motion-travel)) calc(var(--lc-arrive-y, 0px) * var(--lc-motion-travel));
   }
 }
 
