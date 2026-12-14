@@ -565,6 +565,15 @@
       "title": "Đua lại để áp dụng thay đổi",
       "body": "Các thiết lập cuộc đua bạn đã đổi sẽ áp dụng từ lần xuất phát tới. Tiếp tục giữ nguyên cuộc đua."
     },
+    "confirm": {
+      "restartTitle": "Đua lại từ đầu?",
+      "restartBody": "Cuộc đua bắt đầu lại từ vạch xuất phát và các vòng đã chạy sẽ mất.",
+      "restartBodyApply": "Cuộc đua bắt đầu lại từ vạch xuất phát với các thay đổi của bạn và các vòng đã chạy sẽ mất.",
+      "restartBodyOnline": "Cuộc đua bắt đầu lại từ vạch xuất phát cho mọi người trong phòng.",
+      "quitTitle": "Thoát ra menu chính?",
+      "quit": "Thoát ra menu",
+      "keepDriving": "Tiếp tục lái"
+    },
     "madeBy": {
       "circuit": "Đường đua của <name>{author}</name>",
       "model": "Mô hình của <name>{author}</name>",

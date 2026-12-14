@@ -565,6 +565,15 @@
       "title": "Reinicia para aplicar tus cambios",
       "body": "Los ajustes de carrera que cambiaste se aplican desde la próxima salida. Reanudar deja la carrera como está."
     },
+    "confirm": {
+      "restartTitle": "¿Reiniciar la carrera?",
+      "restartBody": "La carrera vuelve a empezar desde la parrilla y se pierden las vueltas dadas hasta ahora.",
+      "restartBodyApply": "La carrera vuelve a empezar desde la parrilla con tus cambios y se pierden las vueltas dadas hasta ahora.",
+      "restartBodyOnline": "La carrera vuelve a empezar desde la parrilla para todos en la sala.",
+      "quitTitle": "¿Salir al menú principal?",
+      "quit": "Salir al menú",
+      "keepDriving": "Seguir conduciendo"
+    },
     "madeBy": {
       "circuit": "Circuito de <name>{author}</name>",
       "model": "Modelo de <name>{author}</name>",

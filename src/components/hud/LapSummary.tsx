@@ -496,11 +496,12 @@ const LapToast: React.FC<{ summary: LapSummaryData; onOpen: () => void; onClose:
         type="button"
         onClick={onOpen}
         aria-label={words.open}
-        className="flex min-h-9 min-w-0 pointer-coarse:min-h-11 cursor-pointer items-center gap-3 rounded-lc-nub text-start transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lc-volt sm:gap-3.5"
+        className="flex min-h-9 min-w-0 pointer-coarse:min-h-11 cursor-pointer items-center gap-3 rounded-lc-nub text-start transition-opacity duration-lc-fast hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lc-volt sm:gap-3.5"
       >
-        <span className="lc-mono shrink-0 text-[12px] font-bold text-lc-slate">
+        <span className="lc-data shrink-0 text-lc-caption text-lc-slate">
           {words.title}
         </span>
+        {/* ui-allow: text-arbitrary the lap time is the toast's display figure, past the text roles */}
         <span className="lc-mono text-[22px] leading-none font-bold sm:text-[24px]">{formatLapTime(s.lapTimeMs)}</span>
         {statusBadge(s, words)}
         {/* Shape as well as colour: a best sector is a solid bar, a slower one an outline */}
@@ -567,6 +568,7 @@ const LapChip: React.FC<{ summary: LapSummaryData; width: number; tappable: bool
       style={{ width }}
     >
       <span className="flex items-center justify-between gap-1.5">
+        {/* ui-allow: text-arbitrary the chip's lap time, sized to the Phone HUD's timing pod it sits under */}
         <span className={`lc-data text-[15px] leading-none ${s.valid ? "" : "text-lc-loss"}`}>{formatLapTime(s.lapTimeMs)}</span>
         {status}
       </span>
@@ -694,6 +696,7 @@ const Stat: React.FC<{ value: React.ReactNode; label: string; className?: string
   }
   return (
     <Well className={`flex min-w-0 flex-col gap-0.5 px-3 py-2.5 short:py-2 ${className}`}>
+      {/* ui-allow: text-arbitrary a read-out's figure in the card, past the text roles */}
       <span className="lc-mono truncate text-[18px] leading-tight font-bold text-lc-chalk">{value}</span>
       {/* Wraps rather than cuts: "Average km/h" is wider than a quarter of the card */}
       <span className="lc-hint leading-tight text-balance">{label}</span>
@@ -963,6 +966,7 @@ const LapCard: React.FC<
             <IconButton size="sm" variant="ghost" aria-label={words.collapse} icon={<Icon name="expand" />} onClick={onCollapse} />
           </div>
         </div>
+        {/* ui-allow: text-arbitrary the card's lap time is its display figure, past the text roles */}
         <span className="lc-mono text-[40px] leading-none font-bold tracking-[-0.02em] sm:text-[46px] short:text-[34px]">
           {formatLapTime(s.lapTimeMs)}
         </span>
@@ -974,6 +978,7 @@ const LapCard: React.FC<
           const mark = sectorMark(t, s.bestSectorTimesMs[idx]);
           return (
             <Well key={idx} className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5 short:py-2">
+              {/* ui-allow: text-arbitrary a sector's figure, as the read-outs beside it */}
               <span className="lc-mono text-[18px] leading-tight font-bold" style={{ color: mark.color }}>
                 {formatSectorTime(t)}
               </span>
@@ -991,7 +996,8 @@ const LapCard: React.FC<
       </div>
 
       <Well className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-        <span className="text-[13px] font-semibold text-lc-fog">{words.theoreticalBest}</span>
+        <span className="text-lc-ui-sm font-semibold text-lc-fog">{words.theoreticalBest}</span>
+        {/* ui-allow: text-arbitrary a read-out's figure, as the sectors above */}
         <span className="lc-mono text-[18px] font-bold">{s.theoreticalBestMs === null ? EMPTY : formatLapTime(s.theoreticalBestMs)}</span>
       </Well>
 

@@ -565,6 +565,15 @@
       "title": "Ricomincia per applicare le modifiche",
       "body": "Le impostazioni di gara che hai cambiato valgono dalla prossima partenza. Riprendi lascia la gara com'è."
     },
+    "confirm": {
+      "restartTitle": "Ricominciare la gara?",
+      "restartBody": "La gara riparte dalla griglia e i giri fatti finora vanno persi.",
+      "restartBodyApply": "La gara riparte dalla griglia con le tue modifiche e i giri fatti finora vanno persi.",
+      "restartBodyOnline": "La gara riparte dalla griglia per tutti nella stanza.",
+      "quitTitle": "Tornare al menu principale?",
+      "quit": "Esci al menu",
+      "keepDriving": "Continua a guidare"
+    },
     "madeBy": {
       "circuit": "Circuito di <name>{author}</name>",
       "model": "Modello di <name>{author}</name>",
