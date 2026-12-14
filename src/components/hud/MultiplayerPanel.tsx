@@ -891,7 +891,15 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
     setNameSaving(true);
     setNameError(null);
     // (the current name given back is kept as the player's own choice, with nothing asked of the board)
-    const problem = await renameDriver(keep || !draft.changed ? profile.name : nameDraft);
+    // (a rename that throws, the network gone, must not leave the dialog saving for good)
+    let problem: Awaited<ReturnType<typeof renameDriver>>;
+    try {
+      problem = await renameDriver(keep || !draft.changed ? profile.name : nameDraft);
+    } catch (e) {
+      setNameSaving(false);
+      setNameError(e instanceof Error ? e.message : String(e));
+      return;
+    }
     setNameSaving(false);
     if (problem !== null && !keep) {
       setNameError(problem);

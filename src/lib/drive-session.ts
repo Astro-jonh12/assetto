@@ -1447,6 +1447,8 @@ export class DriveSession {
     let recoveryAsked: RecoveryAction | null = null;
     let towOfferedLast = false;
     let padRestartHeldSinceMs: number | null = null;
+    /** That hold of the Restart button asked to retire (the brake was down): letting go of it is not a tap */
+    let padRestartRetireHold = false;
     let towUnder: { cause: ImmobileState["cause"]; reason: ImmobileState["reason"]; pit: boolean } | null = null;
     let towMove: "pit" | "grid" | null = null;
     let recoveryNow: CarTelemetry["recovery"] = undefined;
@@ -5114,6 +5116,8 @@ export class DriveSession {
     // Keys held while focus leaves the window (Cmd-Tab, a system dialog) never get their keyup
     const onWindowBlur = () => {
       setCursorHidden(false);
+      // (its keyup goes to another window: a tow key left "held" would tow the car the next time it stands)
+      towKeysDown.clear();
       releaseHeldKeys();
       clearTouchInputs();
       physicalKeys.clear();
@@ -7900,6 +7904,7 @@ export class DriveSession {
           // has one free): a tap restarts as ever, on release; held for a second it tows the car
           if (action === "restart" && towOfferedLast && !towButtonBound) {
             padRestartHeldSinceMs = nowMs;
+            padRestartRetireHold = false;
             continue;
           }
           // The camera button, like the key: a tap changes the view on release, held it opens the seat panel
@@ -7925,7 +7930,10 @@ export class DriveSession {
         if (padRestartHeldSinceMs !== null && (!driving || !device.held?.has("restart"))) {
           // Let go before the tow began: the tap it was
           padRestartHeldSinceMs = null;
-          if (driving && !tow.towing) runAction("restart");
+          // (not after a hold that asked to retire: between its two holds the button is let go, and that restarts nothing)
+          const askedRetire = padRestartRetireHold;
+          padRestartRetireHold = false;
+          if (driving && !tow.towing && !askedRetire) runAction("restart");
         }
         if (padCameraHeldSinceMs !== null) {
           if (!driving) padCameraHeldSinceMs = null;
@@ -8771,6 +8779,7 @@ export class DriveSession {
           !tow.towing &&
           (mpRace ? !mpRace.spectating && !mpRace.selfRetired && mpFrame?.phase === "racing" : typeof aiField?.retirePlayer === "function");
         const retireStep = retireAsk.update({ dtS: dtSeconds, offered: retireOffered, held: controlHeld && brakeHeld, asked: recoveryAsked === "retire" });
+        if (padRestartHeldSinceMs !== null && retireOffered && controlHeld && brakeHeld) padRestartRetireHold = true;
         if (retireStep.retire && immobileNow) {
           console.info(`[race] retired (${immobileNow.cause})`);
           padRestartHeldSinceMs = null;
@@ -8794,7 +8803,8 @@ export class DriveSession {
           pitStop.endTow();
           towUnder = null;
         }
-        towOfferedLast = towOffered && !tow.towing;
+        // (a car out of fuel is offered no tow, only to retire: the Restart button is still the prompt's control then)
+        towOfferedLast = (towOffered || retireOffered) && !tow.towing;
         if (towUnder && towStep.towing) {
           recoveryNow = { cause: towUnder.cause, reason: towUnder.reason, towing: { leftS: towStep.towing.leftS, totalS: towStep.towing.totalS, pit: towUnder.pit } };
         } else if (immobileNow) {

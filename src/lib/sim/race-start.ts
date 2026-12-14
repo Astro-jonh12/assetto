@@ -193,7 +193,11 @@ export class JumpStartWatch {
         // slot it can only guess for a frame or two, worker-ai-field.ts). The spot goes with it
         const raw = distM - this.lastDistM;
         const step = Number.isFinite(L) ? ((((raw + L / 2) % L) + L) % L) - L / 2 : raw;
-        if (Math.abs(step) > PLACED_SLACK_M + 2 * Math.abs(speedMs) * Math.max(0, dtS)) this.spotM += step;
+        if (Math.abs(step) > PLACED_SLACK_M + 2 * Math.abs(speedMs) * Math.max(0, dtS)) {
+          this.spotM += step;
+          // (and the place it starts from is the slot it was put on, not the stand-in's guess)
+          if (position !== undefined && !this.jumpedNow) this.startPosition = position;
+        }
       }
       this.spotM ??= distM;
       this.lastDistM = distM;

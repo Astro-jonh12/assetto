@@ -1030,13 +1030,16 @@ export function rebindKey(bindings: KeyBindings, action: KeyAction, slot: number
     Object.entries(bindings).map(([k, v]) => [k, [...v]])
   ) as KeyBindings;
   const held = next[action][slot];
-  const previous = held && !KEY_ACTIONS.some(({ id }) => id !== action && (bindings[id] ?? []).includes(held)) ? held : undefined;
+  let previous = held && !KEY_ACTIONS.some(({ id }) => id !== action && (bindings[id] ?? []).includes(held)) ? held : undefined;
   for (const { id } of KEY_ACTIONS) {
     const idx = next[id].indexOf(code);
     if (idx === -1) continue;
     if (id === action && idx === slot) return bindings;
-    if (previous) next[id][idx] = previous;
-    else next[id].splice(idx, 1);
+    // (the replaced key goes to one action only: a key two actions shared would otherwise leave them sharing the old one)
+    if (previous) {
+      next[id][idx] = previous;
+      previous = undefined;
+    } else next[id].splice(idx, 1);
   }
   while (next[action].length <= slot) next[action].push("");
   next[action][slot] = code;
