@@ -185,6 +185,8 @@ One component per job: screens never draw bespoke buttons, chips, toggles, tabs,
 ### To do
 
 - **`.lc-glass` blurs only in Safari**: it declares `backdrop-filter` and then `-webkit-backdrop-filter`, and the CSS build keeps only the last, which Chrome and Firefox ignore. Every Sheet, Modal, ConfirmDialog, the lap summary, the race results and the career sheets are drawn without their 20 px blur there. Writing the prefixed line first (as the scrims do) restores it, but turns a 20 px blur on over the live race for the lap summary and the race results, so it waits on a decision about those two (they could take `backdrop-blur-none` as the HUD's plates do on touch). Until then, a sheet that must blur names it (`backdrop-blur-[20px]`), as /kit's glass demo does.
+- **A swatch control** (a colour choice: a livery, a HUD accent) is asked for and not built.
+- **A notification look that third-party HUD skins can theme** (the card's surface, ink and accent from a skin's variables) is asked for and not built.
 
 ## 7. Focus and navigation
 
