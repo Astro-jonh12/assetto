@@ -17,12 +17,12 @@ Open **Settings** from the title menu or the pause menu (`Esc`, or `Menu` / `Opt
 
 ## Keyboard
 
-Default bindings follow physical key position, so an AZERTY keyboard automatically displays `Z` where the table below lists `W`. The table is the **WASD and arrows** layout: both sets of keys drive, and the MFD sits on `-` `=` `,` `.`. **Controls > Keyboard** also offers a **WASD** layout and an **Arrows** layout (see [Key layouts](#key-layouts)).
+Default bindings follow physical key position, so an AZERTY keyboard automatically displays `Z` where the table below lists `W`. The table is the default **WASD** layout, with the MFD on the arrow keys; the **Arrows** layout swaps the two (see [Key layouts](#key-layouts)).
 
 | Action | Default keys |
 | :-- | :-- |
-| Throttle, brake | `W` or `↑`, `S` or `↓` |
-| Steer left, steer right | `A` or `←`, `D` or `→` |
+| Throttle, brake | `W`, `S` |
+| Steer left, steer right | `A`, `D` |
 | Gear up, gear down, neutral | `E`, `Q`, `N` |
 | Boost (hold), boost (latch) | `Space` or either `Shift`, `B` |
 | Overtake Mode (2026 race toggle) | `Z` |
@@ -36,27 +36,27 @@ Default bindings follow physical key position, so an AZERTY keyboard automatical
 | Headlights on / off, flash headlights (hold) | `U`, `Y` |
 | Pit speed limiter | `\` |
 | Show / hide HUD, open / close lap board | `H`, `J` |
-| Open / close MFD, next MFD tab (Car, Pit, Info) | `O`, `I` or `Insert` |
-| MFD: pick a row (down, up), change it (left, right); on Info, left and right switch the sheet | `-` `=`, `,` `.` |
+| Open / close MFD, next MFD tab (Car, Pit, Info) | `O`, `Enter` or `I` |
+| MFD: pick a row (up, down), change it (left, right); on Info, left and right switch the sheet | `↑` `↓`, `←` `→` |
 | Mute, next music track | `M`, `K` |
 | Pause menu | `Esc` |
 
 ### Key layouts
 
-The **Key layout** row at the top of **Controls > Keyboard** (and in first-run setup) switches every key binding at once. It keeps the MFD under the hand that isn't steering:
+The **Key layout** row at the top of **Controls > Keyboard** (and in first-run setup) switches every key binding at once, keeping the MFD under the hand that isn't steering:
 
-| Action | WASD and arrows (default) | WASD | Arrows |
-| :-- | :-- | :-- | :-- |
-| Throttle, brake | `W` or `↑`, `S` or `↓` | `W`, `S` | `↑`, `↓` |
-| Steer left, steer right | `A` or `←`, `D` or `→` | `A`, `D` | `←`, `→` |
-| MFD up, down, left, right | `=`, `-`, `,`, `.` | `↑`, `↓`, `←`, `→` | `W`, `S`, `A`, `D` |
-| Next MFD tab | `Insert` or `I` | `Enter` or `I` | `R` |
-| Open / close MFD | `O` | `O` | `3` |
-| Racing line | `R` | `R` | `I` |
+| Action | WASD (default) | Arrows |
+| :-- | :-- | :-- |
+| Throttle, brake | `W`, `S` | `↑`, `↓` |
+| Steer left, steer right | `A`, `D` | `←`, `→` |
+| MFD up, down, left, right | `↑`, `↓`, `←`, `→` | `W`, `S`, `A`, `D` |
+| Next MFD tab | `Enter` or `I` | `R` |
+| Open / close MFD | `O` | `3` |
+| Racing line | `R` | `I` |
 
-Every other key is the same in all three layouts: gears on `E` / `Q`, half throttle and half brake on `F` / `G`, boost on `Space` or either `Shift`, active aero on `X`, Overtake Mode on `Z`, and the handbrake on `Tab`. A layout replaces any keys you set yourself, so the game asks first when you have some; the row then reads **Custom layout** until you pick a layout again. **Reset** on the card returns to **WASD and arrows**.
+Every other key is the same in both layouts: gears on `E` / `Q`, half throttle and half brake on `F` / `G`, boost on `Space` or either `Shift`, active aero on `X`, Overtake Mode on `Z`, and the handbrake on `Tab`. A layout replaces any keys you set yourself, so the game asks first when you have some; the row reads **Custom layout** until you pick a layout again. **Reset** on the card returns to **WASD**.
 
-In the default layout the MFD reads `-` `=` `,` `.` as the characters typed, as it always has, so they work wherever your keyboard layout prints them, and `.` still tears off a visor strip too. Any other key you give the MFD works by its position, like every other binding. The MFD's key hints on the HUD always show your keys.
+If you played before the layouts existed, your keys stay as they were (both `W A S D` and the arrows drive, and the MFD sits on `-` `=` `,` `.`) and the row reads **Custom layout** until you pick one. On those keys the MFD reads the characters typed, so they work wherever your keyboard layout prints them, and `.` still tears off a visor strip too. The MFD's key hints on the HUD always show your keys.
 
 ### Customizing keyboard driving
 

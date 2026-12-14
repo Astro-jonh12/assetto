@@ -147,7 +147,6 @@
     "capturing": "Press a key (Esc to cancel, times out in {seconds} s)",
     "escPauses": "Esc always opens the pause menu.",
     "layout": "Key layout",
-    "layoutBoth": "{keys} and arrows",
     "layoutArrows": "Arrows",
     "layoutMfdOn": "MFD on {keys}",
     "layoutMfdOnArrows": "MFD on the arrows",
