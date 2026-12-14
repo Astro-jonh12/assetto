@@ -344,7 +344,7 @@ Under reduced motion messages only fade; on iOS and with `data-motion="off"` the
 | `<NotificationCentre>` | Mounted once per store by the game's root: portals the top and bottom slots into the UI frame (the centre screen of three), safe-area aware, on the `toast` and `prompt` tiers. Takes `quiet`, `covered`, `over`, `tiers`, `topOffset`, `bottomOffset`, `shortcut`, `padJump` |
 | `<NotificationSlot slot>` | A slot drawn inside a host's own container (Settings' sticky foot): no portal, the host's zoom. `max` sets how many show; it is undone on unmount. `label` names its region ("Messages on this screen") |
 | `PromptPill` | The bottom slot's card, also usable on its own: icon, message, `hint` (`{ keys, pad, label }`, a key cap or pad glyph for the input in use), primary action and Not now. A pill while it fits on one line, a tile's radius once its actions wrap |
-| `HoldToConfirm` | A button confirmed by holding it (pointer, touch, Enter or Space, pad A) for `holdMs` (1.2 s): a fill or a ring grows over the hold and drains back if let go. A tap arms it and a second press within 4 s confirms, so it never needs a hold. `onFeedback` is the hook for a sound or a rumble |
+| `HoldToConfirm` | A button confirmed by holding it (pointer, touch, Enter or Space, pad A) for `holdMs` (1.2 s): a fill or a ring grows over the hold and drains back if let go. A tap arms it and a second press within 4 s confirms, so it never needs a hold. It plays its own sound (§12: `holdProgress` at each quarter, `holdDone` as it confirms); `onFeedback` is the hook for a rumble |
 | `ProgressBar`, `ProgressRing` | Determinate or indeterminate, transform only, eased toward the target, never backwards; between updates it creeps at most 8 % past the real value. Named by `label` or by `labelledBy` (a message's bar is named by its title) |
 | `Toast`, `ToastRegion`, `useToasts` | Unchanged props, now drawn by the same stack: existing callers gain the motion, the fold and the timer holds. Three show at once and a fourth waits until the oldest has been seen for 1.5 s (before, the oldest went at once). Timers run only while the screen with `useToasts` is mounted, and stop with it. Pass `toasts` to `ToastRegion` as it is: a copied or filtered list still draws, but cannot hold the timers under the pointer |
 
@@ -392,7 +392,7 @@ Three of its four sets are short files rendered with [Earshot](https://github.co
 | `open`, `close` | A dialog opens or closes | The layer stack (`onLayerChange` in `layers.ts`); a dialog closed by a button inside it plays that button's cue instead |
 | `notify` | A toast comes in | A message showing for the first time in a notification stack (the centre's two places, a `NotificationSlot`, a `ToastRegion`): its `NotificationAnnouncer` calls `queueUiSound("notify")`, once per message and never while the centre is quiet. A toast on its own (outside a stack): its entrance animation (`lc-toast-in`) |
 | `start` | The screen's main action: Drive on the title, Start race | A click on `data-sound="start"` (`<HeroAction sound="start">` for Drive; the race panels' Start race buttons). Resume in the pause menu is a plain `confirm` |
-| `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | Called by the control itself |
+| `holdProgress`, `holdDone` | A hold-to-confirm press fills a step (rising), then completes | `HoldToConfirm` queues them itself (`queueUiSound`): a step at each quarter of the hold, climbing the set's four notes (step n of four at `value` n / 3), the steps still to come cleared when the hold is let go, drains or ends; then `holdDone` as it confirms, which outranks what the confirmation brings about (a dialog closing). Its button is `data-sound="none"`, so its press plays no `confirm` (and the cursor landing on it no `move`) |
 
 State changes only sound when the player brought them about (an input in the last 1.5 s, a held pointer, or a pad): a timer or the page changing a value stays silent.
 
@@ -447,7 +447,7 @@ Before the card existed, the kit kept its choice under `bugesera.uiSound.v1` (de
 - `data-sound="<cue>"` on an element, or the closest ancestor that has one, makes its press play that cue. A screen's main action carries `data-sound="start"`.
 - `data-sound="none"` silences the element, its children and whatever a press on it brings about in the same moment. Use it on a control that plays its own cue (an audition button, a hold-to-confirm button).
 - One gesture plays one cue: the strongest of what it brought about, in the order start, refuse, open, close, back, toggle, tab, confirm, tick, move.
-- Code calls `playUiSound(cue, { value, pan })` for what the page cannot show (hold to confirm). `queueUiSound(cue)` (from `useUiSound.ts`) does the same through the listener: it sounds only while the listener listens (never while driving) and after the cue of the press that brought it about.
+- Code calls `playUiSound(cue, { value, pan })` for what the page cannot show. `queueUiSound(cue, { value, el, explicit })` (from `useUiSound.ts`) does the same through the listener: it sounds only while the listener listens (never while driving) and is gathered with the cue of the press that brought it about; `explicit` makes it outrank that gesture's other cues, as a `data-sound` override does. `HoldToConfirm` sounds its steps and its confirmation this way.
 
 ### Never while driving
 
@@ -465,7 +465,7 @@ The service worker (`public/sw.js`) caches `.ogg`, `.mp3` and `.json` under `/au
 
 ### To do
 
-- **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast on its own is heard through its entrance animation, which reduced motion turns off (a stack's messages are not). A message is heard as it shows even under a loading screen (`covered`) or in a hidden tab. `HoldToConfirm` does not call `holdProgress` and `holdDone` yet.
+- **Exact hooks**: pad B is inferred today (the screen under the cursor going away); `useFocusNav`'s back could call `playUiSound("back")`. A toast on its own is heard through its entrance animation, which reduced motion turns off (a stack's messages are not). A message is heard as it shows even under a loading screen (`covered`) or in a hidden tab.
 
 ## 13. Don't
 
