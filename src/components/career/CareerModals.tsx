@@ -346,7 +346,14 @@ const SeasonDebriefModal: React.FC<{
                     title={tx(`objective.${obj.kind}`, { target: obj.target })}
                     unlocked={obj.done}
                     detail={tx("objectiveDone")}
-                    description={obj.done ? undefined : tx("objectiveFailed")}
+                    description={
+                      obj.done ? undefined : (
+                        <span className="inline-flex items-center gap-1 font-medium text-lc-loss">
+                          <Icon name="error" size="xs" />
+                          {tx("objectiveFailed")}
+                        </span>
+                      )
+                    }
                     className="p-2.5"
                   />
                 ))}

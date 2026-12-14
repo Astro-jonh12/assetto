@@ -36,6 +36,7 @@ import { SeasonSummaryModal, UnfinishedRoundDialog } from "./CareerModals";
 import type { SeasonView } from "./CareerSeasonTab";
 import { useLatched } from "./use-latched";
 import { CountedText } from "./career-ui";
+import { liveDefault, useCursorFollowsLayer } from "./layer-focus";
 
 const CAREER_TABS: readonly CareerTab[] = ["season", "ladder", "history"];
 
@@ -136,11 +137,7 @@ export const CareerScreen: React.FC<CareerScreenProps> = ({
     const root = document.documentElement;
     root.setAttribute("data-career-open", "");
     requestAnimationFrame(() => {
-      const target =
-        rootRef.current?.querySelector<HTMLElement>('[data-nav-zone="career-main"] [data-nav-default]') ??
-        rootRef.current?.querySelector<HTMLElement>("[data-nav-default]") ??
-        focusables(rootRef.current ?? document.body)[0];
-      target?.focus({ preventScroll: true });
+      liveDefault(rootRef.current, "career-main")?.focus({ preventScroll: true });
     });
     return () => {
       root.removeAttribute("data-career-open");
@@ -151,12 +148,9 @@ export const CareerScreen: React.FC<CareerScreenProps> = ({
   const handleBack = useCallback(() => {
     if (activeRun) {
       setSelectedId(null);
+      // The hub comes in while the career leaves: its default, never the leaving copy
       requestAnimationFrame(() => {
-        const target =
-          rootRef.current?.querySelector<HTMLElement>('[data-nav-zone="career-main"] [data-nav-default]') ??
-          rootRef.current?.querySelector<HTMLElement>("[data-nav-default]") ??
-          focusables(rootRef.current ?? document.body)[0];
-        target?.focus({ preventScroll: true });
+        liveDefault(rootRef.current, "career-main")?.focus({ preventScroll: true });
       });
       return;
     }
@@ -195,6 +189,9 @@ export const CareerScreen: React.FC<CareerScreenProps> = ({
     refusedAt.current = at;
     onClearDriveRefused?.();
   }, [activeRun?.id, tab, onClearDriveRefused]);
+
+  // A swap the cursor was inside of (a tab, a view, the hub and a career) puts it on the new one's default
+  useCursorFollowsLayer(rootRef, `${activeRun?.id ?? "hub"}:${activeRun ? tab : hubTab}:${seasonView}:${raceDone ? "done" : ""}`, "career-main");
 
   useFocusNav(rootRef, {
     enabled: !hasOverlayModal,

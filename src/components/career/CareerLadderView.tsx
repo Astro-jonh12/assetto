@@ -16,7 +16,7 @@ import {
   type CareerRun,
   type SeasonRecord,
 } from "@/lib/career/career-state";
-import { Button, Card, IconButton, MediaTile } from "@/components/ui";
+import { Button, Card, IconButton, MediaTile, exitDelay } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/icons";
 import { uiZoomOf } from "@/components/ui/styles";
@@ -517,7 +517,12 @@ export const CareerLadderView: React.FC<{
           run={run}
           canChoose={canChooseInspecting}
           isSwitch={isSwitchInspecting}
-          onChoose={onChooseSeries}
+          // Choosing also takes the career to its Season tab, which slides this tab (and the dialog in it) away: the
+          // dialog leaves first, then the choice is made
+          onChoose={(seriesId) => {
+            setInspecting(null);
+            window.setTimeout(() => onChooseSeries(seriesId), exitDelay("fast"));
+          }}
           onOpenRecord={(record, seasonNumber) => {
             setInspecting(null);
             setArchiveView({ record, seasonNumber });

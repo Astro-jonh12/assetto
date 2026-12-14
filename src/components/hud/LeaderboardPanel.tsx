@@ -15,13 +15,13 @@ import { BoardKindNote } from "@/components/board/BoardKindNote";
 import { LapConditionBadges } from "@/components/board/LapConditionBadges";
 import { BoardTable, type BoardRow } from "@/components/board/board-table";
 import { formatDelta, formatLapTime } from "./hud-format";
+import { useCursorFollowsLayer } from "@/components/career/layer-focus";
 
 // The board table's parts live with the online board (src/components/board): the weekly challenge reads them from here
 export { BoardError, BoardSkeleton, BoardTable, MyPlace, type BoardRow } from "@/components/board/board-table";
 
-/** The notifications' ids: a newer setup or key notice takes the place of the one up */
+/** The setup notice's id: a newer one takes the place of the one up */
 const SETUP_NOTICE_ID = "lap-times-setup";
-const KEY_NOTICE_ID = "lap-times-driver-key";
 
 /** The button that races a lap's ghost: a round icon button in a row (`label`: what it races, for a screen reader) */
 const RaceGhost: React.FC<{ onClick: () => void; label: string; title: string }> = ({ onClick, label, title }) => (
@@ -166,9 +166,13 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
   const [posting, setPosting] = useState<ReadonlySet<string>>(() => new Set());
   const [postErrors, setPostErrors] = useState<Readonly<Record<string, string>>>({});
   const [subTab, setSubTab] = useState<"times" | "analysis">("times");
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Times and Analysis swap with a slide: a cursor in the one leaving lands on the other's first control
+  useCursorFollowsLayer(panelRef, subTab);
 
-  // A setup applied from a lap, and what the driver key file did, say so as notifications (docs/DESIGN.md section 11),
-  // over the screen open now; the setup's Undo is the notification's action
+  // A setup applied from a lap says so as a notification (docs/DESIGN.md section 11), over the screen open now, its Undo
+  // the notification's action. It lives exactly as long as the notice it shows: taken back when the game clears the
+  // notice or the panel closes, so an Undo is never offered for a setup that is no longer the one applied
   const setupLatest = useRef({ notice: setupNotice, dismiss: onDismissSetupNotice, undo: tx("undo") });
   setupLatest.current = { notice: setupNotice, dismiss: onDismissSetupNotice, undo: tx("undo") };
   useEffect(() => {
@@ -179,15 +183,13 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
       title: setupNotice.text,
       actions: setupNotice.undo ? [{ label: undo, onPress: () => setupNotice.undo?.() }] : undefined,
       onDismiss: (reason) => {
-        if (reason !== "replaced" && setupLatest.current.notice === setupNotice) setupLatest.current.dismiss?.();
+        // Closed by the player or its time: the game forgets it too. Taken back by the game or the panel: nothing to say
+        if (reason === "replaced" || reason === "program" || reason === "stale") return;
+        if (setupLatest.current.notice === setupNotice) setupLatest.current.dismiss?.();
       },
     });
+    return () => notifications.dismiss(SETUP_NOTICE_ID, "program");
   }, [setupNotice]);
-  // The notice goes with the screen that showed it
-  useEffect(() => () => notifications.dismiss(SETUP_NOTICE_ID, "stale"), []);
-  useEffect(() => {
-    if (driverKeyNotice) notify({ id: KEY_NOTICE_ID, title: driverKeyNotice });
-  }, [driverKeyNotice]);
   const postLap = (e: LeaderboardEntry, id: string) => {
     if (!onPostLap || posting.has(id)) return;
     setPosting((s) => new Set(s).add(id));
@@ -415,6 +417,11 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
               {tx("signIn")}
             </Button>
           ) : null}
+          {driverKeyNotice ? (
+            <span role="status" className="text-lc-ui-sm text-lc-chalk">
+              {driverKeyNotice}
+            </span>
+          ) : null}
         </div>
         {/* An account carries the names and best laps to every device, the job the key file does by hand */}
         {onSignIn ? <p className="lc-hint m-0 max-w-[62ch]">{tx("signInHint")}</p> : null}
@@ -423,7 +430,7 @@ export const LeaderboardPanel: React.FC<LeaderboardPanelProps> = ({
 
   const analysisShown = subTab === "analysis" && Boolean(sessionLaps || allTimeBestLap || latestLap);
   return (
-    <div className="flex flex-col gap-3 text-lc-chalk">
+    <div ref={panelRef} className="flex flex-col gap-3 text-lc-chalk">
       {sessionLaps ? (
         <div className="flex items-center justify-between gap-2">
           <Segmented

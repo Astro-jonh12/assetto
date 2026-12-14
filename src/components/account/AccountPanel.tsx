@@ -60,7 +60,7 @@ function useAction() {
  */
 function Quiet({ children }: { children: React.ReactNode }) {
   return (
-    <Card className="gap-4">
+    <Card>
       <span className="sr-only">{children}</span>
       <span aria-hidden className="flex flex-col gap-2">
         <Skeleton shape="line" className="h-4 w-40" />

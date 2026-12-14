@@ -226,13 +226,18 @@ export const PlaceMark: React.FC<{ position: number; size?: "sm" | "md"; classNa
  * A sentence with a total in it ("Score 12,450"): the words are the language's, the number counts to a new value when
  * it changes (never on opening)
  */
-export const CountedText: React.FC<{ text: (value: string) => string; value: number }> = ({ text, value }) => {
+export const CountedText: React.FC<{ text: (value: string) => string; value: number; from?: number; duration?: "slow" | "scene" }> = ({
+  text,
+  value,
+  from,
+  duration,
+}) => {
   const mark = "\u2063";
   const [before = "", after = ""] = text(mark).split(mark);
   return (
     <>
       {before}
-      <CountingNumber value={value} />
+      <CountingNumber value={value} from={from} duration={duration} />
       {after}
     </>
   );

@@ -79,29 +79,35 @@ const Timed: React.FC<{ ms: number; best: boolean; lap?: boolean }> = ({ ms, bes
 };
 
 /**
- * Brings the player's row into sight in the list's own scroll box, at once (never the page around it, and never so far
- * that the control the cursor is on leaves the view: then it stays where it was)
+ * Brings the player's row into sight in the list's own scroll box, at once: only that box moves (never the page or any
+ * other box around it, and never sideways), and never so far that the control the cursor is on leaves the view (then
+ * it stays where it was)
  */
 export function bringRowIntoView(row: HTMLElement): void {
-  const boxes: { el: HTMLElement; top: number }[] = [];
-  for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+  let box: HTMLElement | null = null;
+  for (let el = row.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
     const y = getComputedStyle(el).overflowY;
-    if ((y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight) boxes.push({ el, top: el.scrollTop });
+    if ((y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight) {
+      box = el;
+      break;
+    }
   }
-  if (!boxes.length) return;
-  const x = window.scrollX;
-  const y = window.scrollY;
-  row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  if (window.scrollX !== x || window.scrollY !== y) window.scrollTo({ left: x, top: y, behavior: "instant" });
+  if (!box) return;
+  const b = box.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  // Boxes are measured on screen, scrolled in the box's own pixels: the UI's zoom between them
+  const scale = box.offsetHeight > 0 ? b.height / box.offsetHeight : 1;
+  const pad = 12 * scale;
+  let delta = 0;
+  if (r.top < b.top + pad) delta = r.top - b.top - pad;
+  else if (r.bottom > b.bottom - pad) delta = Math.min(r.bottom - b.bottom + pad, r.top - b.top - pad);
+  if (Math.abs(delta) < 1) return;
   const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || active === document.body || row.contains(active)) return;
-  const a = active.getBoundingClientRect();
-  const hidden = boxes.some(({ el }) => {
-    if (!el.contains(active)) return false;
-    const b = el.getBoundingClientRect();
-    return a.bottom <= b.top || a.top >= b.bottom;
-  });
-  if (hidden) for (const b of boxes) b.el.scrollTop = b.top;
+  if (active instanceof HTMLElement && active !== document.body && box.contains(active) && !row.contains(active)) {
+    const a = active.getBoundingClientRect();
+    if (a.top - delta < b.top || a.bottom - delta > b.bottom) return;
+  }
+  box.scrollTop += delta / scale;
 }
 
 /** The row marked `mine`, brought into sight when it first shows on a board or page (not again on a refresh) */

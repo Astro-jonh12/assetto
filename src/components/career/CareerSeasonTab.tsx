@@ -50,6 +50,7 @@ import {
   Tooltip,
   Well,
   cx,
+  exitDelay,
 } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
@@ -498,21 +499,21 @@ const PreSeasonView: React.FC<SeasonProps> = ({
         series={series}
         season={season}
         onCancel={() => setConfirmStart(false)}
+        // Starting turns this pre-season into the race week, which takes the dialog with it: it leaves first
         onConfirm={() => {
           setConfirmStart(false);
-          onStartSeason();
+          window.setTimeout(onStartSeason, exitDelay("fast"));
         }}
       />
-      {canSwitchSeries ? (
-        <SwitchSeriesModal
-          open={switchOpen}
-          choices={run.choices}
-          currentSeriesId={season.seriesId}
-          content={content}
-          onSelect={onChooseSeries}
-          onClose={() => setSwitchOpen(false)}
-        />
-      ) : null}
+      {/* Kept mounted, so it leaves when the switch is made (or no longer offered) */}
+      <SwitchSeriesModal
+        open={switchOpen && canSwitchSeries}
+        choices={run.choices}
+        currentSeriesId={season.seriesId}
+        content={content}
+        onSelect={onChooseSeries}
+        onClose={() => setSwitchOpen(false)}
+      />
     </div>
   );
 };
