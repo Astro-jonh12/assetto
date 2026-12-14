@@ -95,14 +95,43 @@ export const LAYER_ATTR = "data-lc-layer";
 /** Modal dialogs drawn outside the kit (Settings, the career screen, AccountDialog) */
 const FOREIGN_MODAL = `[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`;
 
+/** What a tier's token (`--z-lc-menu`) comes to now, or null where there is no page to ask */
+export function tierZ(tier: string): number | null {
+  if (typeof document === "undefined") return null;
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--z-lc-${tier}`));
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Where a fixed layer sits in the page's stacking: the highest z-index on it or round it (0 with none) */
+function pageZ(el: Element): number {
+  let z = -Infinity;
+  for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+    const v = parseInt(getComputedStyle(a).zIndex, 10);
+    if (Number.isFinite(v) && v > z) z = v;
+  }
+  return z === -Infinity ? 0 : z;
+}
+
+/**
+ * The modal dialogs drawn outside the kit open now. With `screensAt` (a tier name), one drawn at or under that tier
+ * is a screen the caller has been told it sits over (the notification centre's `over`: Settings and the career screen
+ * on `menu` call themselves modal dialogs), not a dialog over it, and is left out. The real dialogs stay on `notice`
+ */
+export function foreignModals(screensAt?: string | null): Element[] {
+  if (typeof document === "undefined") return [];
+  const all = [...document.querySelectorAll(FOREIGN_MODAL)];
+  const floor = screensAt ? tierZ(screensAt) : null;
+  return floor === null ? all : all.filter((d) => pageZ(d) > floor);
+}
+
 /**
  * The layer takes the keys now (the newest open one, passive cards aside: see the note above), and no modal dialog
- * outside the kit has opened over `el`
+ * outside the kit has opened over `el`. `screensAt` leaves out a screen at or under that tier (`foreignModals`)
  */
-export function isTopLayer(token: object, el: Element | null): boolean {
+export function isTopLayer(token: object, el: Element | null, screensAt?: string | null): boolean {
   if (topToken() !== token) return false;
   if (!el || typeof document === "undefined") return true;
-  for (const other of document.querySelectorAll(FOREIGN_MODAL)) {
+  for (const other of foreignModals(screensAt)) {
     if (el.contains(other) || other.contains(el)) continue;
     if (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) return false;
   }

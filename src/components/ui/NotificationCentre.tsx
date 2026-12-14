@@ -22,7 +22,7 @@ import { isMenuNavSuspended } from "@/components/menu/useMenuNav";
 import { connectedPads } from "@/lib/input/menu-gamepad";
 import { Button, IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
-import { holdingLayerCount, inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, useLayerRoot } from "./layers";
+import { foreignModals, holdingLayerCount, inheritsZoom, isTopLayer, pushLayer, useLayerRoot } from "./layers";
 import { LiveRegion } from "./LiveRegion";
 import { exitDelay } from "./motion";
 import {
@@ -374,6 +374,11 @@ export interface NotificationStackProps {
   jumpId?: string | null;
   /** Its messages apply `.lc-ui-zoom` themselves (a portal into an unzoomed root) */
   zoom?: boolean;
+  /**
+   * The tier of the screen it is drawn over (the centre's `over`): a modal dialog outside the kit at or under it is that
+   * screen, so it never takes the Esc of a message holding the cursor
+   */
+  over?: string | null;
   label?: string;
   className?: string;
 }
@@ -389,7 +394,20 @@ const keyboardCursor = (el: Element | null): boolean => {
  * smaller; the pointer or the cursor on it lays them out one under another. Every place is a transform worked out from
  * the messages' measured sizes (layout px, so the menus' zoom divides out), and the stack reflows by transitions on it.
  */
-export function NotificationStack({ items, edge, store, swipe = "x", place, quiet = false, render, jumpId = null, zoom = false, label, className }: NotificationStackProps) {
+export function NotificationStack({
+  items,
+  edge,
+  store,
+  swipe = "x",
+  place,
+  quiet = false,
+  render,
+  jumpId = null,
+  zoom = false,
+  over = null,
+  label,
+  className,
+}: NotificationStackProps) {
   const entries = useEntries(items);
   const listRef = useRef<HTMLOListElement>(null);
   const els = useRef(new Map<string, HTMLLIElement>());
@@ -528,11 +546,13 @@ export function NotificationStack({ items, edge, store, swipe = "x", place, quie
     return true;
   });
   const token = useRef({}).current;
+  const overNow = useRef(over);
+  overNow.current = over;
   useEffect(() => {
     if (!owned) return;
     const pop = pushLayer(token, listRef.current);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !isTopLayer(token, listRef.current)) return;
+      if (e.key !== "Escape" || !isTopLayer(token, listRef.current, overNow.current)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       dismissFocused();
@@ -1049,6 +1069,8 @@ export function NotificationCentre({
   const { mounted } = usePresence(top.length + bottom.length > 0, { enter: "base", exit: "fast", appear: false });
   const root = useLayerRoot(mounted, () => null);
   const registry = useRef(new Map<string, StackHandle>()).current;
+  const overNow = useRef(over);
+  overNow.current = over;
 
   // The newest message with a choice, which the jump key reaches (none while driving)
   const jumpTarget = useMemo(() => {
@@ -1077,7 +1099,9 @@ export function NotificationCentre({
       (!isMenuNavSuspended() &&
         holdingLayerCount() === 0 &&
         !isTextEntry(document.activeElement) &&
-        !document.querySelector(`[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`)),
+        // A modal dialog drawn outside the kit holds the page, unless it is the screen the centre was told it sits
+        // over (`over`: Settings and the career screen call themselves modal dialogs, on the menu tier)
+        foreignModals(overNow.current).length === 0),
     [registry],
   );
 
@@ -1139,6 +1163,7 @@ export function NotificationCentre({
                   place="top"
                   quiet={snap.quiet}
                   zoom={zoom}
+                  over={over}
                   jumpId={jumpTarget?.place === "top" ? jumpTarget.id : null}
                   label={tx("region")}
                   className="w-full max-w-[30rem]"
@@ -1170,6 +1195,7 @@ export function NotificationCentre({
                   place="bottom"
                   quiet={snap.quiet}
                   zoom={zoom}
+                  over={over}
                   jumpId={jumpTarget?.place === "bottom" ? jumpTarget.id : null}
                   label={tx("promptsRegion")}
                   className="w-full max-w-[44rem]"
