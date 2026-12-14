@@ -383,7 +383,9 @@ function install(): () => void {
     const t = now();
     if (t < silentUntil) return;
     if (change === "open") {
-      const isModal = Boolean(surface && (surface.getAttribute("aria-modal") === "true" || /dialog/.test(surface.getAttribute("role") ?? "")));
+      // A card that says it is not modal (Overlay's modal={false}) comes and goes without the dialog's sound
+      const ariaModal = surface?.getAttribute("aria-modal");
+      const isModal = Boolean(surface && (ariaModal === "true" || (ariaModal !== "false" && /dialog/.test(surface.getAttribute("role") ?? ""))));
       if (surface) modal.set(surface, isModal);
       // A list opening (a drop-down) is the press that opened it: its confirm plays
       if (isModal) queue({ event: "open", el: surface, prio: PRIORITY.open });

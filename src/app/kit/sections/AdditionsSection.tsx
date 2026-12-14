@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Button, NotificationCard, notify, PromptPill, type NotificationItem } from "@/components/ui";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, ConfirmDialog, NotificationCard, notify, Overlay, PromptPill, Sheet, type NotificationItem } from "@/components/ui";
 import { Icon } from "@/components/ui/icons/Icon";
 
 /*
@@ -134,6 +134,94 @@ function DrivingLines() {
   );
 }
 
+/* ---- A card that does not hold the page ------------------------------------------------------------------------- */
+
+function NonModalCard() {
+  const [card, setCard] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [presses, setPresses] = useState(0);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const later = (fn: () => void, ms: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(fn, ms);
+  };
+  return (
+    <Demo
+      name="non-modal"
+      title="Overlay, not modal"
+      hint="modal={false}: no scrim, no focus trap, no first focus, and the page stays usable. It enters and leaves like a dialog and is a layer: Esc closes it while it holds the cursor or no dialog is open; a dialog opened with it up takes its own Esc first."
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="secondary" data-kit-open="card" onClick={() => setCard(true)}>
+          Show the card
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          data-kit-open="card-then-dialog"
+          onClick={() => {
+            setCard(true);
+            later(() => setDialog(true), 300);
+          }}
+        >
+          Card, then a dialog
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          data-kit-open="dialog-then-card"
+          onClick={() => {
+            setDialog(true);
+            later(() => setCard(true), 600);
+          }}
+        >
+          Dialog, then a card
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" data-kit-count={presses} onClick={() => setPresses((n) => n + 1)}>
+          A control on the page
+        </Button>
+        <span className="lc-hint">Pressed {presses} times</span>
+      </div>
+      <Overlay
+        open={card}
+        modal={false}
+        onDismiss={() => setCard(false)}
+        aria-label="Graphics acceleration is off"
+        layerClassName="items-end justify-end p-4 pb-24"
+      >
+        <Sheet data-kit-card="" className="flex w-[26rem] max-w-full flex-col gap-4 bg-lc-carbon/95 p-5">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="mt-px inline-flex shrink-0 text-lc-caution">
+              <Icon name="warning" size="md" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h3 className="lc-h3 m-0">Graphics acceleration is off</h3>
+              <p className="lc-hint m-0">I&apos;m drawing on the processor, so the game will be slow. Turn graphics acceleration on in your browser&apos;s settings, then reload.</p>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button size="sm" variant="secondary" onClick={() => setCard(false)}>
+              Got it
+            </Button>
+          </div>
+        </Sheet>
+      </Overlay>
+      <ConfirmDialog
+        open={dialog}
+        title="Leave the lobby?"
+        confirmLabel="Leave"
+        onConfirm={() => setDialog(false)}
+        onCancel={() => setDialog(false)}
+      >
+        The card stays up behind this dialog. Esc closes the dialog first.
+      </ConfirmDialog>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -148,6 +236,7 @@ export function AdditionsSection() {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <DrivingLines />
+        <NonModalCard />
       </div>
     </div>
   );

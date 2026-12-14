@@ -22,7 +22,7 @@ import { isMenuNavSuspended } from "@/components/menu/useMenuNav";
 import { connectedPads } from "@/lib/input/menu-gamepad";
 import { Button, IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
-import { inheritsZoom, isTopLayer, LAYER_ATTR, openLayerCount, pushLayer, useLayerRoot } from "./layers";
+import { holdingLayerCount, inheritsZoom, isTopLayer, LAYER_ATTR, pushLayer, useLayerRoot } from "./layers";
 import { LiveRegion } from "./LiveRegion";
 import { exitDelay } from "./motion";
 import {
@@ -1069,7 +1069,7 @@ export function NotificationCentre({
     () =>
       [...registry.values()].some((h) => h.hasFocus()) ||
       (!isMenuNavSuspended() &&
-        openLayerCount() === 0 &&
+        holdingLayerCount() === 0 &&
         !isTextEntry(document.activeElement) &&
         !document.querySelector(`[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`)),
     [registry],

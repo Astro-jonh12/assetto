@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isTextEntry } from "@/components/menu/focus-hover";
-import { tabStops, useFocusNav } from "@/components/menu/useFocusNav";
+import { focusables, tabStops, useFocusNav, useMoveHandler, type Dir } from "@/components/menu/useFocusNav";
 import { boxesAround, restoreFocus, type FocusReturn } from "./focusable";
 import { inheritsZoom, isTopLayer, LAYER_ATTR, pressAnswered, pushLayer, topLayerSurface, useBackLayer, useLayerRoot } from "./layers";
 import { usePresence } from "./Presence";
@@ -31,8 +31,20 @@ export interface OverlayProps {
   dismissOnBackdrop?: boolean;
   /** Classes of the panel: its surface, size and inner layout */
   className?: string;
-  /** Classes of the full-screen box that places the panel: its padding (default `p-4`) and alignment (centred) */
+  /**
+   * Classes of the full-screen box that places the panel: its padding (default `p-4`) and alignment (centred). Not
+   * modal, the box sets no alignment of its own and this places the card (default `items-end justify-center p-4`)
+   */
   layerClassName?: string;
+  /**
+   * `false`: a card that does not hold the page (the browser advice notice). No scrim, no focus trap and no first
+   * focus; the page behind stays usable (the box round the card lets presses through). It still enters and leaves with
+   * the dialog motion, is named a dialog (`aria-modal="false"`), and is a layer: Esc closes it while it holds the
+   * cursor or while no dialog or list is open (a dialog opened over it takes its own first), and Esc in a text field
+   * on the page still only leaves the field. The cursor reaches it by Tab or a press; inside it the D-pad and A work,
+   * B dismisses, and an arrow off its edge hands the cursor back to where it came from. Default `true`
+   */
+  modal?: boolean;
   children: React.ReactNode;
 }
 
@@ -61,10 +73,12 @@ export function Overlay({
   tier = "notice",
   dismissOnBackdrop = true,
   className,
-  layerClassName = "p-4",
+  layerClassName,
+  modal = true,
   children,
   ...aria
 }: OverlayProps) {
+  const passive = !modal;
   const panelRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const token = useRef({}).current;
@@ -88,8 +102,32 @@ export function Overlay({
   const content = useRef(children);
   if (open) content.current = children;
 
-  useFocusNav(panelRef, { enabled: open, onBack: dismiss, autoFocus: false });
+  // Not modal, it runs the menu navigation only while the cursor is in it, and remembers where the cursor came from
+  const [holding, setHolding] = useState(false);
+  const cameFrom = useRef<FocusReturn | null>(null);
+  useFocusNav(panelRef, { enabled: open && (modal || holding), onBack: dismiss, autoFocus: false });
   useBackLayer(open, dismiss);
+  const handBack = () => {
+    const back = cameFrom.current;
+    if (back) restoreFocus(back);
+    else (document.activeElement as HTMLElement | null)?.blur?.();
+  };
+  useMoveHandler((dir: Dir) => {
+    const p = panelRef.current;
+    const from = document.activeElement as HTMLElement | null;
+    if (modal || !holding || !p || !from || !p.contains(from)) return false;
+    const a = from.getBoundingClientRect();
+    const ahead = focusables(p).some((el) => {
+      if (el === from) return false;
+      const b = el.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      return dir === "left" ? dx < -2 : dir === "right" ? dx > 2 : dir === "up" ? dy < -2 : dy > 2;
+    });
+    if (ahead) return false;
+    handBack();
+    return true;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -100,8 +138,9 @@ export function Overlay({
     const holder = opener ? opener.closest(`[${LAYER_ATTR}]`) : topLayerSurface();
     const back: FocusReturn = { opener, around: boxesAround(opener), parent: holder ? returns.get(holder) : undefined };
     if (panel) returns.set(panel, back);
-    const pop = pushLayer(token, panel);
-    const raf = requestAnimationFrame(() => {
+    const pop = pushLayer(token, panel, { passive });
+    // Not modal: the focus stays where it is
+    const raf = passive ? 0 : requestAnimationFrame(() => {
       const p = panelRef.current;
       if (!p || p.contains(document.activeElement)) return;
       const wanted = typeof focusFirst.current === "string" ? [focusFirst.current] : focusFirst.current;
@@ -118,6 +157,11 @@ export function Overlay({
     const onKey = (e: KeyboardEvent) => {
       // A layer opened over this one (a confirm, a drop-down's list) takes its own keys
       if (!isTopLayer(token, panelRef.current)) return;
+      if (passive) {
+        // Typing on the page: its own Esc leaves the field. Tab is the page's
+        const a = document.activeElement;
+        if (e.key !== "Escape" || (isTextEntry(a) && !panelRef.current?.contains(a))) return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -139,15 +183,61 @@ export function Overlay({
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKey, true);
       pop();
+      if (passive) {
+        // Not modal, the focus moves only if it was in the card: back to where it came from
+        const p = panelRef.current;
+        const a = document.activeElement;
+        if (p && a && p.contains(a)) restoreFocus(cameFrom.current ?? back);
+        cameFrom.current = null;
+        setHolding(false);
+        return;
+      }
       // Back to where the player was; an opener that went away (a card's Reset once nothing is left to reset) or
       // turned disabled hands the focus to the first control still in the nearest box round it, never to the page
       restoreFocus(back);
     };
     // Once per opening: the callbacks are read through refs
-  }, [open, token]);
+  }, [open, token, passive]);
 
   if (!mounted || !root) return null;
   const leaving = state === "exit";
+  if (passive) {
+    return createPortal(
+      <div
+        data-state={state}
+        inert={leaving || undefined}
+        className={cx("pointer-events-none fixed inset-0 flex", Z[tier], layerClassName ?? "items-end justify-center p-4")}
+      >
+        <div
+          ref={panelRef}
+          role={leaving ? undefined : role}
+          aria-modal={leaving ? undefined : "false"}
+          aria-labelledby={leaving ? undefined : aria["aria-labelledby"]}
+          aria-describedby={leaving ? undefined : aria["aria-describedby"]}
+          aria-label={leaving ? undefined : aria["aria-label"]}
+          {...{ [LAYER_ATTR]: "" }}
+          data-state={state}
+          className={cx(
+            "lc-motion-dialog relative",
+            leaving ? undefined : "pointer-events-auto",
+            inheritsZoom(root) ? undefined : "lc-ui-zoom",
+            className,
+          )}
+          onFocus={(e) => {
+            const from = e.relatedTarget;
+            if (from instanceof HTMLElement && !panelRef.current?.contains(from)) cameFrom.current = { opener: from, around: boxesAround(from) };
+            setHolding(true);
+          }}
+          onBlur={(e) => {
+            if (!panelRef.current?.contains(e.relatedTarget as Node | null)) setHolding(false);
+          }}
+        >
+          {open ? children : content.current}
+        </div>
+      </div>,
+      root,
+    );
+  }
   return createPortal(
     <div
       data-state={state}
@@ -156,7 +246,7 @@ export function Overlay({
         "fixed inset-0 flex items-center justify-center",
         Z[tier],
         leaving ? "pointer-events-none" : "pointer-events-auto",
-        layerClassName,
+        layerClassName ?? "p-4",
       )}
       onPointerDown={(e) => {
         // A press on the scrim itself, while this is the top layer: a press that closed a list open over it (which has
