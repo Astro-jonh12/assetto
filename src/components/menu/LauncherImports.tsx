@@ -321,6 +321,9 @@ const JobProgress: React.FC<{ tx: Tx; job: LauncherJob; python?: string; onCance
   const steps = Array.isArray(job.steps) ? job.steps : [];
   const progress = job.progress && Number.isFinite(job.progress.percent) ? job.progress : null;
   const running = [...steps].reverse().find((s) => s.state === "running");
+  // The bar never runs back while it stays mounted: each step (a download, the converter's own step) takes a bar of its
+  // own, from empty. Not by `progress.what`, whose tail changes with each update ("about 35 s left")
+  const stepKey = `${job.id}:${job.step ?? ""}:${steps.length}:${running ? `${running.id ?? ""}|${running.title ?? ""}|${running.name ?? ""}` : ""}`;
   return (
     <Well className="flex flex-col gap-2.5 px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -335,12 +338,14 @@ const JobProgress: React.FC<{ tx: Tx; job: LauncherJob; python?: string; onCance
       <StepList tx={tx} steps={steps} />
       {progress ? (
         <ProgressLine
+          key={`progress:${stepKey}`}
           label={text(progress.what) ?? (running ? stepLabel(tx, running) : label)}
           value={progress.percent / 100}
           detail={`${Math.round(progress.percent)}%`}
         />
       ) : sized ? (
         <ProgressLine
+          key={`sized:${stepKey}`}
           label={job.step === "unpack" ? tx("unpackingBytes") : programName(job.step)}
           value={(job.done ?? 0) / (job.total ?? 1)}
           detail={`${mb(job.done ?? 0)} / ${mb(job.total ?? 0)}`}

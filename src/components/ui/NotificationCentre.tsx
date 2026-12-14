@@ -600,8 +600,25 @@ export function NotificationStack({
     }
   };
 
+  // The last message went with the pointer or the cursor on it: the list leaves the page with no pointerleave or blur
+  // to say so, and a stack nothing hovers, holds or owns must not keep its slot's timers held, its Esc or its layer
+  const empty = entries.length === 0;
+  useLayoutEffect(() => {
+    if (!empty) return;
+    setHover(false);
+    setFocusIn(false);
+    setTouchOpen(false);
+    setForced(false);
+    setOwned(false);
+    jumped.current = false;
+    if (hadFocus.current) {
+      hadFocus.current = false;
+      giveBack();
+    }
+  }, [empty, giveBack]);
+
   // An empty list is not in the page (its name would be read for nothing)
-  if (!entries.length) return null;
+  if (empty) return null;
   return (
     <ol
       ref={listRef}

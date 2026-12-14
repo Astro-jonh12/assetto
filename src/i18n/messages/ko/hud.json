@@ -803,7 +803,8 @@
     "copy": "복사",
     "copied": "복사됨",
     "saveFile": "파일 저장",
-    "saved": "저장됨"
+    "saved": "저장됨",
+    "copyLoad": "로딩 리포트 복사"
   },
   "qualityNotice": {
     "lowered": "그래픽 품질이 자동 하향되었습니다",

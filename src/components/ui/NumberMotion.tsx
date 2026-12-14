@@ -28,7 +28,11 @@ interface Rolled {
    * changes again, so a character that stands still never starts a roll
    */
   rolls: boolean[];
-  dir: "up" | "down";
+  /**
+   * Per character, counted from the end, the way its last change went: kept with `rolls`, so one standing still keeps
+   * its way while another rolls the other way (its roll, perhaps still in flight, never turns round)
+   */
+  dirs: ("up" | "down")[];
   /** False until the first change, so a mount never rolls */
   moved: boolean;
   /** When the text last changed (performance.now()) */
@@ -40,12 +44,14 @@ function roll(prev: Rolled, text: string, dir: "up" | "down", at: number): Rolle
   const quick = at - prev.at < DURATION_MS.fast;
   const turns: number[] = [];
   const rolls: boolean[] = [];
+  const dirs: ("up" | "down")[] = [];
   for (let r = 0; r < text.length; r += 1) {
     const changed = text[text.length - 1 - r] !== prev.text[prev.text.length - 1 - r];
     turns.push((prev.turns[r] ?? 0) + (changed ? 1 : 0));
     rolls.push(changed ? !quick : (prev.rolls[r] ?? false));
+    dirs.push(changed ? dir : (prev.dirs[r] ?? dir));
   }
-  return { text, turns, rolls, dir, moved: true, at };
+  return { text, turns, rolls, dirs, moved: true, at };
 }
 
 export interface RollingTextProps {
@@ -68,7 +74,7 @@ export function RollingText({ text, value, dir, decorative, className }: Rolling
     text,
     turns: Array.from(text, () => 0),
     rolls: Array.from(text, () => false),
-    dir: "up",
+    dirs: Array.from(text, () => "up" as const),
     moved: false,
     at: -Infinity,
   });
@@ -90,7 +96,7 @@ export function RollingText({ text, value, dir, decorative, className }: Rolling
           const turn = state.turns[r] ?? 0;
           return (
             <span key={`${r}:${turn}`} className="lc-roll-slot whitespace-pre">
-              <span className={state.moved && state.rolls[r] ? "lc-roll-in" : "inline-block"} data-dir={state.dir}>
+              <span className={state.moved && state.rolls[r] ? "lc-roll-in" : "inline-block"} data-dir={state.dirs[r] ?? "up"}>
                 {c}
               </span>
             </span>

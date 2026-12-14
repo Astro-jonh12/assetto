@@ -55,6 +55,8 @@ const SECOND_PRESS_MS = 400;
 const DRAIN_MS = 400;
 /** The hold sounds a step at each of these shares of the way (then `holdDone` at the end) */
 const STEPS = 4;
+/** A confirm with no press held behind it (a bare second click) shows full this long, then drains back to rest */
+const DONE_REST_MS = 400;
 
 type Phase = "idle" | "holding" | "draining" | "armed" | "done";
 type Source = "pointer" | "key" | "pad";
@@ -156,11 +158,12 @@ export function HoldToConfirm({
     [],
   );
 
-  const confirm = useCallback(() => {
+  /** Fires: true when it did (not when it was turned off meanwhile) */
+  const confirm = useCallback((): boolean => {
     clearTimer();
     clearSteps();
     // Turned off meanwhile (a choice that no longer applies): it never fires
-    if (latest.current.disabled) return;
+    if (latest.current.disabled) return false;
     setRun({ from: 1, at: performance.now(), dir: 0 });
     setPhase("done");
     setSaid("");
@@ -168,6 +171,7 @@ export function HoldToConfirm({
     queueUiSound("holdDone", { el: buttonRef.current, explicit: true });
     latest.current.onFeedback?.("confirm");
     latest.current.onConfirm();
+    return true;
   }, []);
 
   /** Back to rest from wherever it is: drains what was filled, then rests */
@@ -349,7 +353,8 @@ export function HoldToConfirm({
             return;
           }
           if (phaseRef.current === "armed") {
-            if (performance.now() - armedAt.current >= SECOND_PRESS_MS) confirm();
+            // No press is held behind this one, so no let-go will rest it: it drains back on its own, ready again
+            if (performance.now() - armedAt.current >= SECOND_PRESS_MS && confirm()) timer.current = window.setTimeout(drain, DONE_REST_MS);
             return;
           }
           arm();

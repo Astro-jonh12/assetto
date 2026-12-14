@@ -334,15 +334,21 @@ export function registerUiSoundEngine(e: UiSoundEngine): void {
   }
 }
 
+/** The engine did not come a moment ago and is not asked for again yet: a context made for it now would wait for nothing */
+const engineResting = (): boolean => engineState === "failed" && performance.now() - engineFailedAt < ENGINE_RETRY_MS;
+
 /** Brings the engine in, once the sound is on; nothing while it is off, there already, or coming */
 export function loadUiSoundEngine(): void {
   if (engine || engineState === "loading" || typeof window === "undefined" || !getUiSoundSettings().enabled) return;
-  if (engineState === "failed" && performance.now() - engineFailedAt < ENGINE_RETRY_MS) return;
+  if (engineResting()) return;
   engineState = "loading";
   import("./ui-sound").then(
     () => {
       // The module hands itself over as it loads (registerUiSoundEngine)
-      if (!engine) engineState = "failed";
+      if (engine) return;
+      engineState = "failed";
+      engineFailedAt = performance.now();
+      forgetWaiting();
     },
     (err: unknown) => {
       engineState = "failed";
@@ -380,7 +386,8 @@ export function primeUiSound(): void {
     if (!getUiSoundSettings().enabled) return;
     if (engine) return engine.prime();
     if (gesture === "none") gesture = "prime";
-    makeEarlyContext();
+    // Not while a failed engine rests (offline, a stale chunk after a deploy): the context would stay open, unused
+    if (!engineResting()) makeEarlyContext();
     loadUiSoundEngine();
   } catch {
     // Never into the input path
@@ -393,7 +400,7 @@ export function unlockUiSound(): void {
     if (engine) return engine.unlock();
     if (!getUiSoundSettings().enabled) return;
     gesture = "unlock";
-    makeEarlyContext();
+    if (!engineResting()) makeEarlyContext();
     loadUiSoundEngine();
   } catch {
     // Never into the input path

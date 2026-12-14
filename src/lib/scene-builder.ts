@@ -343,7 +343,9 @@ function loadTrackGlb(
   const current = () => gen === trackLoadGen && !isDisposed();
   resetSceneryInstances();
   const loadScenery = () => Promise.all(sceneryUrls.map(loadSceneryInstances));
-  const sceneryLoad = parseGate ? parseGate.then(loadScenery) : loadScenery();
+  // The gate also opens when the circuit is disposed before it would have (so the KTX2 loader is let go): each wait on
+  // it starts nothing for a load that is no longer current
+  const sceneryLoad = parseGate ? parseGate.then(() => (current() ? loadScenery() : [])) : loadScenery();
 
   // `?colliders=1`: draw the physics surfaces (by type) and barriers over the scan, to check them against it
   const showColliders = new URLSearchParams(window.location.search).get("colliders") === "1";
@@ -381,7 +383,10 @@ function loadTrackGlb(
     const full = withBasePath(file);
     const bytes = new THREE.FileLoader().setResponseType("arraybuffer").setPriority("low").loadAsync(full, onProgress);
     return Promise.all([bytes, parseGate])
-      .then(([data]) => createGltfLoader().parseAsync(data as ArrayBuffer, THREE.LoaderUtils.extractUrlBase(full)))
+      .then(([data]) => {
+        if (!current()) throw new SupersededLoad();
+        return createGltfLoader().parseAsync(data as ArrayBuffer, THREE.LoaderUtils.extractUrlBase(full));
+      })
       .then((gltf) => gltf.scene);
   };
   // A model rebuilt since the track data went up (model-builds.ts); the track data's own if it can't load
@@ -405,7 +410,12 @@ function loadTrackGlb(
   const loadPair = (files: VenuePair, label: string, fallback: () => Promise<THREE.Group>) => {
     // A venue's pair loads and parses in one: early, it waits for the gate whole, as the deferred load did
     const loadBoth = () => loadVenueLayout(withBasePath(files.layoutUrl), withBasePath(files.sharedUrl), onProgress);
-    const pair = parseGate ? parseGate.then(loadBoth) : loadBoth();
+    const pair = parseGate
+      ? parseGate.then(() => {
+          if (!current()) throw new SupersededLoad();
+          return loadBoth();
+        })
+      : loadBoth();
     return (files === split?.ktx2 ? transcoded(pair) : pair).catch((err) => {
       if (!current()) throw new SupersededLoad();
       console.warn("%s not available, falling back:", label, err);
@@ -1806,6 +1816,9 @@ export function buildCircuitScene(
   const dispose = () => {
     if (circuitDisposed) return;
     circuitDisposed = true;
+    // Early bytes whose gate never opened: their load (holding the KTX2 loader since the bytes started) settles as
+    // superseded and lets the loader go, instead of waiting on the gate for ever
+    openParseGate();
     drifting = null;
     sceneGroup.removeFromParent();
     disposeTree(sceneGroup);

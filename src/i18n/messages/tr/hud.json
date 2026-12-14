@@ -803,7 +803,8 @@
     "copy": "Kopyala",
     "copied": "Kopyalandı",
     "saveFile": "Dosyayı kaydet",
-    "saved": "Kaydedildi"
+    "saved": "Kaydedildi",
+    "copyLoad": "Yükleme raporunu kopyala"
   },
   "qualityNotice": {
     "lowered": "Grafikler düşürüldü",

@@ -88,6 +88,9 @@ export const CareerScreen: React.FC<CareerScreenProps> = ({
   const [revealRunId, setRevealRunId] = useState<string | null>(null);
   // The discipline whose starting series is being chosen (StarterModal, over the screen)
   const [picking, setPicking] = useState<DisciplineOutline | null>(null);
+  /** Open for a pick now: the modal's tiles, drawn as they were while it leaves, start one career per opening */
+  const pickOpen = useRef(false);
+  pickOpen.current = picking !== null;
 
   const activeRun = useMemo(
     () => (selectedId ? save.runs.find((r) => r.id === selectedId) ?? null : null),
@@ -512,6 +515,9 @@ export const CareerScreen: React.FC<CareerScreenProps> = ({
         content={content}
         onClose={() => setPicking(null)}
         onStart={(discipline, seriesId) => {
+          // The Overlay is inert as it leaves; this holds even for two presses before it redraws
+          if (!pickOpen.current) return;
+          pickOpen.current = false;
           setPicking(null);
           handleStartCareer(discipline, seriesId);
         }}

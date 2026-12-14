@@ -1151,6 +1151,10 @@ body {
   transition-timing-function: var(--ease-lc);
   transition-delay: calc(min(var(--i, 0), 4) * var(--transition-duration-lc-instant) / 4 * var(--lc-motion-travel) * var(--lc-motion-time));
 }
+/* The first child's own 0, so a list staggered inside a later child of another does not take that child's place */
+.lc-st-layer[data-stagger] > :first-child {
+  --i: 0;
+}
 .lc-st-layer[data-stagger] > :nth-child(2) {
   --i: 1;
 }
@@ -1852,6 +1856,10 @@ html[data-bmc-code] #bmc-iframe {
   .lc-stagger > * {
     animation: lc-stagger-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
     animation-delay: calc(min(var(--i, 0), 6) * var(--transition-duration-lc-instant) / 4 * var(--lc-motion-time));
+  }
+  /* The first entry's own 0: a custom property inherits, and a list inside a later entry of another starts afresh */
+  .lc-stagger > :first-child {
+    --i: 0;
   }
   .lc-stagger > :nth-child(2) {
     --i: 1;
