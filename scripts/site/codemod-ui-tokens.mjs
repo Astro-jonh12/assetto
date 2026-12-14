@@ -262,7 +262,11 @@ for (const cls of ["lc-body", "lc-hint", "lc-field-label", "lc-lbl", "lc-chip-te
 const SIZED_CLASSES = new Set();
 for (const m of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g))
   if (/(^|;|\s)font-size\s*:/.test(m[2])) for (const c of m[1].matchAll(/\.([\w-]+)/g)) SIZED_CLASSES.add(c[1]);
-const RE_FONT_SIZE_UTIL = /^text-(\[\d+(?:\.\d+)?(?:px|rem|em)\]|lc-(?:ui|ui-sm|caption|micro)|xs|sm|base|lg|xl|\dxl)(\/.+)?$/;
+/** Every size role the theme names (lc-ui ... lc-hero), longest first: each is "another font size on the same element" */
+const SIZE_ROLES = [...TYPE_ROLES.values()].map((r) => r.role.slice("lc-".length)).sort((a, b) => b.length - a.length);
+const RE_FONT_SIZE_UTIL = new RegExp(
+  `^text-(\\[\\d+(?:\\.\\d+)?(?:px|rem|em)\\]|lc-(?:${(SIZE_ROLES.length ? SIZE_ROLES : ["ui-sm", "ui", "caption", "micro"]).join("|")})|xs|sm|base|lg|xl|\\dxl)(\\/.+)?$`,
+);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Lexer: finds string literals, template chunks and JSX attribute strings in TS / TSX, with enough context
