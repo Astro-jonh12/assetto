@@ -34,7 +34,7 @@ const loadBootModules = () =>
  */
 const perfRequested = () => new URLSearchParams(window.location.search).getAll("perf").includes("1");
 const loadProfiler = () => import("@/lib/render/load-profiler");
-import { Button, Toast } from "@/components/ui";
+import { Button, notifications, notify, useNotifications } from "@/components/ui";
 import {
   beginTrackLoad,
   browserStore,
@@ -61,6 +61,9 @@ import { askForControllerInput, assessBrowser, readBrowserEnv, type BrowserFeatu
 const ERROR_NOTICE_MS = 6000;
 /** How long the safe-start line stays up (ms) */
 const SAFE_START_NOTICE_MS = 9000;
+/** The notification centre's ids for the failed load and the start-up lines */
+const ERROR_ID = "track-error";
+const START_ID = "track-start:";
 
 type Store = ReturnType<typeof browserStore>;
 
@@ -174,6 +177,14 @@ function readCrashedTrackLoadOnce(store: Store): TrackLoadGuard | null {
     if (crashedLoadResult) noteUsageRecovery("oom");
   }
   return crashedLoadResult;
+}
+
+/** The page start's advice card, in the top corner: under the start-up lines while they show at the top centre */
+function StartAdvice({ advice, onDismiss }: { advice: PageStartAdvice | null; onDismiss: () => void }) {
+  // Read here, not in TrackGate, so a message's every change never draws the simulator again
+  const snap = useNotifications();
+  const below = !snap.covered && snap.items.some((i) => i.status === "shown" && i.id.startsWith(START_ID));
+  return <BrowserAdviceNotice advice={advice} onDismiss={onDismiss} placement={below ? "topBelowToast" : "top"} />;
 }
 
 /**
@@ -338,19 +349,36 @@ export const TrackGate: React.FC = () => {
     };
   }, []);
 
+  // The start-up lines through the notification centre (docs/DESIGN.md §11), each once: they wait while the loading
+  // screen covers them and run their time on the title. Until the simulator mounts the centre, they wait unseen
+  const saidStart = useRef(new Set<string>());
   useEffect(() => {
-    if (!startNotices.length) return;
-    const id = window.setTimeout(() => setStartNotices([]), SAFE_START_NOTICE_MS);
-    return () => window.clearTimeout(id);
+    for (const line of startNotices) {
+      if (saidStart.current.has(line)) continue;
+      saidStart.current.add(line);
+      notify({ id: `${START_ID}${line}`, tone: "info", title: line, duration: SAFE_START_NOTICE_MS });
+    }
   }, [startNotices]);
 
   // A newer build deployed while the game is open: the menus offer the reload (build-update.ts)
   useEffect(() => watchForUpdates(), []);
 
+  // A failed circuit load is said wherever the player is, over the menus too, at once; a new pick takes it back
   useEffect(() => {
-    if (!error) return;
-    const id = window.setTimeout(() => setError(null), ERROR_NOTICE_MS);
-    return () => window.clearTimeout(id);
+    if (!error) {
+      notifications.dismiss(ERROR_ID);
+      return;
+    }
+    notify({
+      id: ERROR_ID,
+      tone: "danger",
+      priority: "urgent",
+      title: error,
+      duration: ERROR_NOTICE_MS,
+      onDismiss: (reason) => {
+        if (reason !== "program") setError(null);
+      },
+    });
   }, [error]);
 
   if (unsupported) return <Unsupported missing={unsupported} />;
@@ -404,25 +432,7 @@ export const TrackGate: React.FC = () => {
           <LibreCorsaSimulator key={`${trackId}:${mount}`} trackId={trackId} onSelectTrack={select} onRestart={restart} />
         </Suspense>
       </RenderProfiler>
-      {/* Over the menus: a failed circuit load is said wherever the player is */}
-      <div
-        role="alert"
-        className="lc-ui-zoom pointer-events-none fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] left-[max(1rem,env(safe-area-inset-left))] z-(--z-lc-notice) mx-auto flex w-fit max-w-[calc(100%-2rem)] justify-center"
-      >
-        {error ? <Toast tone="bad">{error}</Toast> : null}
-      </div>
-      {/* At the top: the loading screen's own prompt sits along the bottom */}
-      <div
-        role="status"
-        className="lc-ui-zoom pointer-events-none fixed top-[calc(env(safe-area-inset-top,0px)+1rem)] right-[max(1rem,env(safe-area-inset-right))] left-[max(1rem,env(safe-area-inset-left))] z-(--z-lc-notice) mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-col items-center gap-2"
-      >
-        {startNotices.map((line) => (
-          <Toast key={line} tone="info">
-            {line}
-          </Toast>
-        ))}
-      </div>
-      {startAdvice ? <BrowserAdviceNotice advice={startAdvice} onDismiss={closeStartAdvice} placement={startNotices.length ? "topBelowToast" : "top"} /> : null}
+      <StartAdvice advice={startAdvice} onDismiss={closeStartAdvice} />
     </>
   );
 };

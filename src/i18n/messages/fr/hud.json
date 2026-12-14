@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "Graphismes réduits",
-    "floor": "FPS bas · limite de 30 fps disponible dans les Paramètres"
+    "floor": "FPS bas · limite de 30 fps disponible dans les Paramètres",
+    "capTo30": "Limiter à 30 fps"
   },
   "f12026ChannelsPanel": {
     "region": "Télémétrie suspension et aéro",

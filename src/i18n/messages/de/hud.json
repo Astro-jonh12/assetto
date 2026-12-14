@@ -796,7 +796,8 @@
   },
   "qualityNotice": {
     "lowered": "Grafik herunterskaliert",
-    "floor": "Niedrige FPS · 30-fps-Limit in den Einstellungen verfügbar"
+    "floor": "Niedrige FPS · 30-fps-Limit in den Einstellungen verfügbar",
+    "capTo30": "Auf 30 fps begrenzen"
   },
   "f12026ChannelsPanel": {
     "region": "Fahrwerks- und Aero-Telemetrie",
