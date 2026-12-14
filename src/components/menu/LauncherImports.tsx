@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl/react";
-import { Button, Disclosure, EmptyState, Meter, TONE_HAIRLINE, Well, cx } from "@/components/ui";
+import { Button, Disclosure, EmptyState, TONE_HAIRLINE, Well, cx } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { Segmented } from "@/components/ui/Segmented";
 import { Icon } from "@/components/ui/icons/Icon";
+import { Clipped } from "@/components/board/Clipped";
+import { ProgressLine } from "./ModCatalogue";
 import {
   cancelJob,
   LauncherError,
@@ -332,21 +334,15 @@ const JobProgress: React.FC<{ tx: Tx; job: LauncherJob; python?: string; onCance
       </div>
       <StepList tx={tx} steps={steps} />
       {progress ? (
-        <Meter
-          role="progressbar"
-          stacked
+        <ProgressLine
           label={text(progress.what) ?? (running ? stepLabel(tx, running) : label)}
           value={progress.percent / 100}
-          tone="info"
           detail={`${Math.round(progress.percent)}%`}
         />
       ) : sized ? (
-        <Meter
-          role="progressbar"
-          stacked
+        <ProgressLine
           label={job.step === "unpack" ? tx("unpackingBytes") : programName(job.step)}
           value={(job.done ?? 0) / (job.total ?? 1)}
-          tone="info"
           detail={`${mb(job.done ?? 0)} / ${mb(job.total ?? 0)}`}
         />
       ) : job.type === "test" ? (
@@ -759,7 +755,7 @@ export const LauncherImports: React.FC<LauncherImportsProps> = ({ onConverted, o
         <Well className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5">
           <span className="flex min-w-0 flex-col gap-1">
             <span className="lc-hint">{tx("folder")}</span>
-            <span className="lc-mono text-[13px] break-all text-lc-chalk">{state.importDir}</span>
+            <span className="lc-mono text-lc-ui-sm break-all text-lc-chalk">{state.importDir}</span>
           </span>
           <Button size="sm" variant="secondary" icon={<Icon name="browse" />} onClick={() => void onOpenFolder()}>
             {tx("openFolder")}
@@ -791,7 +787,7 @@ export const LauncherImports: React.FC<LauncherImportsProps> = ({ onConverted, o
                   {programName(d.name)} {d.version}
                 </span>
                 {` · ${mb(d.bytes)} · `}
-                <span className="lc-mono text-[12px] break-all">SHA-256 {d.sha256.slice(0, 16)}…</span>
+                <span className="lc-mono text-lc-caption break-all">SHA-256 {d.sha256.slice(0, 16)}…</span>
               </li>
             ))}
             <li className="lc-hint m-0">
@@ -898,9 +894,7 @@ export const LauncherImports: React.FC<LauncherImportsProps> = ({ onConverted, o
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-lc-chalk">{it.name}</span>
                           {it.path !== it.name ? (
-                            <span className="lc-mono truncate text-[12px] text-lc-slate" title={it.path}>
-                              {it.path}
-                            </span>
+                            <Clipped text={it.path} className="lc-mono truncate text-lc-caption text-lc-slate" />
                           ) : null}
                           {!it.available ? <span className="lc-hint">{tx("hintNoImporter")}</span> : null}
                         </span>
