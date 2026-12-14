@@ -1,13 +1,28 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import { Icon } from "@/components/ui/icons/Icon";
 import type { IconName } from "@/components/ui/icons/registry";
 import { KeyCap } from "@/components/ui/prompts/KeyCap";
 import { PadGlyph } from "@/components/ui/prompts/PadGlyph";
 import { PromptBar, type Prompt } from "@/components/ui/prompts/PromptBar";
-import { CHOSEN_PILL, CURSOR_PILL, cx, GROUP_CURSOR_INK, HOVER_PILL, MOTION, PRESSED_PILL } from "@/components/ui/styles";
+import { motionMode } from "@/components/ui/motion";
+import { useSlidingIndicator } from "@/components/ui/sliding-indicator";
+import {
+  CHOSEN_INK,
+  CHOSEN_MARK,
+  CHOSEN_PILL,
+  CURSOR_PILL,
+  cx,
+  DURATION_MS,
+  GROUP_CURSOR_INK,
+  HOVER_PILL,
+  MOTION,
+  PRESSED_PILL,
+  type DurationToken,
+} from "@/components/ui/styles";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { t } from "@/i18n/runtime";
 import type { UiSoundEvent } from "@/lib/audio/ui-sound-control";
 import { useInputMode } from "./input-mode";
@@ -17,6 +32,128 @@ import { focusables, focusOnHover, useMoveHandler, type Dir } from "./useFocusNa
  * The parts the two menu shells share (the title menu and the pause menu): the rail's rows, the one main action at
  * the top of a rail, the footer prompts, and the reading-order moves inside an open panel.
  */
+
+/**
+ * Whether the words in the element are cut short (a truncated line, a clamped paragraph), looked at again as it is laid
+ * out anew: a `Tooltip` gives the whole words only then, never repeating a line that is already whole. Pass the words,
+ * so new ones are measured.
+ */
+export function useCutText<T extends HTMLElement>(words: string | undefined): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !words) {
+      setCut(false);
+      return;
+    }
+    const check = () => setCut(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [words]);
+  return [ref, cut];
+}
+
+/**
+ * Words that may be cut short on their line or lines (truncate, line-clamp): cut, a pointer resting on them gets the
+ * whole words in a tip. `whole` is the tip's words when the line itself only sums them up ("A, B, C and 2 more"); then
+ * the tip is there whenever they differ from the line
+ */
+export function CutText({ as: Tag = "span", text, whole, className }: { as?: "span" | "h2"; text: string; whole?: string; className?: string }) {
+  const [ref, cut] = useCutText<HTMLElement>(text);
+  const tip = whole ?? text;
+  return (
+    <Tooltip content={cut || tip !== text ? tip : ""}>
+      <Tag ref={ref as React.Ref<never>} className={className}>
+        {text}
+      </Tag>
+    </Tooltip>
+  );
+}
+
+/** The house curve as the stylesheet has it (an element's own animation takes no var()) */
+function houseCurve(): string {
+  return getComputedStyle(document.documentElement).getPropertyValue("--ease-lc").trim() || "cubic-bezier(0.2, 0.8, 0.2, 1)";
+}
+
+export interface ArrivalOptions {
+  /** Where it comes from, mirrored right to left: px along the line (negative: from the start edge) */
+  x?: number;
+  /** And down the page: px or a percentage of its own height ("-100%": from above, its whole height) */
+  y?: string;
+  /** Fades in as it travels (a solid bar sliding in keeps its ink) */
+  fade?: boolean;
+  duration?: DurationToken;
+  /** Waits this long first (never a part that takes a press: the cursor never waits on a reveal) */
+  delay?: DurationToken;
+}
+
+/**
+ * A part of a screen's frame arriving: from a few px away, or from off its edge, as the screen comes up. On transform
+ * and opacity only, played on the element itself, so it takes a press from its first frame. Reduced motion fades it
+ * (a part that would only travel shows at once); iOS shows it at once.
+ */
+export function arrive(el: HTMLElement | null, { x = 0, y = "0px", fade = true, duration = "slow", delay }: ArrivalOptions): Animation | null {
+  const mode = motionMode();
+  if (!el || mode === "off" || typeof el.animate !== "function") return null;
+  if (mode === "reduce" && !fade) return null;
+  const flip = getComputedStyle(el).direction === "rtl" ? -1 : 1;
+  const from: Keyframe = mode === "full" ? { translate: `${x * flip}px ${y}` } : {};
+  const to: Keyframe = mode === "full" ? { translate: "0px 0px" } : {};
+  if (fade) {
+    from.opacity = 0;
+    to.opacity = 1;
+  }
+  return el.animate([from, to], {
+    duration: DURATION_MS[duration],
+    delay: delay ? DURATION_MS[delay] : 0,
+    easing: houseCurve(),
+    fill: "backwards",
+  });
+}
+
+/** `arrive` as the element mounts: the ref to put on it */
+export function useArrival<T extends HTMLElement>(options: ArrivalOptions): React.RefObject<T | null> {
+  const ref = useRef<T | null>(null);
+  const first = useRef(options);
+  useLayoutEffect(() => {
+    const run = arrive(ref.current, first.current);
+    return () => run?.cancel();
+  }, []);
+  return ref;
+}
+
+/**
+ * A rail whose chosen entry's fill is one marker sliding from entry to entry (useSlidingIndicator, finding the
+ * `data-rail-chosen` row): a press, or a change from outside the rail, glides it; a key or pad move in the rail lands it
+ * at once. The marker lives and dies with the rail, so a rail that comes back starts with it placed, never gliding in
+ * from where the last one was. Its rows take `marked` (the render prop's flag) and keep only their chalk ink over it.
+ */
+export function MarkedRail({
+  chosen,
+  itemsKey,
+  className,
+  children,
+  ...rest
+}: {
+  /** The chosen entry's id (changes whenever the choice does) */
+  chosen: string;
+  /** Changes whenever the entries do */
+  itemsKey: string;
+  className?: string;
+  children: (marked: boolean) => React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLElement>, "children" | "className">) {
+  const ref = useRef<HTMLElement | null>(null);
+  const { indicatorRef, ready } = useSlidingIndicator(ref, "[data-rail-chosen]", chosen, itemsKey);
+  return (
+    <nav ref={ref} className={cx("relative", className)} {...rest}>
+      <span ref={indicatorRef} aria-hidden className={cx("lc-indicator rounded-lc-row", CHOSEN_MARK, ready ? undefined : "invisible")} />
+      {children(ready)}
+    </nav>
+  );
+}
 
 export type RailRowSize = "lg" | "md" | "sm";
 
@@ -39,7 +176,7 @@ const ROW_SIZE: Record<RailRowSize, { box: string; label: string; icon: "lg" | "
   // The links under the title screen's grid
   sm: {
     box: "w-auto min-h-11 gap-2 rounded-lc-pill px-3",
-    label: "text-[13px] font-semibold",
+    label: "text-lc-ui-sm font-semibold",
     icon: "sm",
     top: "",
   },
@@ -55,6 +192,11 @@ export interface RailRowProps {
   size?: RailRowSize;
   /** Its panel is open: chosen (chalk on line) while the cursor is elsewhere, volt only under the cursor */
   chosen?: boolean;
+  /**
+   * The rail draws the chosen fill itself, as one marker that slides from entry to entry (useSlidingIndicator, found
+   * by `data-rail-chosen`): the chosen row keeps only its chalk ink, over the marker
+   */
+  marked?: boolean;
   /** `aria-expanded` for an entry that opens a panel (false while closed); absent for actions and links */
   expanded?: boolean;
   /** A link out, opened in a new tab, instead of an action */
@@ -87,6 +229,7 @@ export const RailRow: React.FC<RailRowProps> = ({
   icon,
   size = "md",
   chosen,
+  marked,
   expanded,
   href,
   onClick,
@@ -99,13 +242,20 @@ export const RailRow: React.FC<RailRowProps> = ({
   const tx = useTranslations("menu.shell");
   const s = ROW_SIZE[size];
   const top = align === "top";
+  // A label or detail line the rail cuts short (a long language, a long circuit name): its whole words in a tooltip,
+  // which a pad and a touch screen show too (a `title` never did)
+  const [labelRef, labelCut] = useCutText<HTMLSpanElement>(label);
+  const [detailRef, detailCut] = useCutText<HTMLSpanElement>(detail);
+  const tip = labelCut || detailCut ? [labelCut ? label : null, detailCut ? detail : null].filter(Boolean).join(" · ") : "";
   const classes = cx(
     "group flex min-w-0 cursor-pointer border-0 text-start no-underline",
     top ? "items-start" : "items-center",
     s.box,
     top ? s.top : undefined,
     MOTION,
-    chosen ? CHOSEN_PILL : cx("bg-transparent", tone === "slate" ? "text-lc-slate" : "text-lc-chalk", HOVER_PILL),
+    chosen ? (marked ? CHOSEN_INK : CHOSEN_PILL) : cx("bg-transparent", tone === "slate" ? "text-lc-slate" : "text-lc-chalk", HOVER_PILL),
+    // Over a rail's sliding marker (a positioned row paints after it)
+    marked !== undefined ? "relative" : undefined,
     PRESSED_PILL,
     CURSOR_PILL,
     className,
@@ -127,7 +277,7 @@ export const RailRow: React.FC<RailRowProps> = ({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {/* A badge that leaves the label no room goes under it ("Multiplayer" beside "Entered" in a long language) */}
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className={cx("min-w-0 truncate", s.label)} title={label}>
+          <span ref={labelRef} className={cx("min-w-0 truncate", s.label)}>
             {label}
           </span>
           {badge ? <span className="inline-flex shrink-0 not-italic">{badge}</span> : null}
@@ -135,8 +285,8 @@ export const RailRow: React.FC<RailRowProps> = ({
         {detail ? (
           // Up to two lines, never cut mid-number ("5.8…") or, right to left, from its start
           <span
+            ref={detailRef}
             className="line-clamp-2 text-lc-caption leading-snug break-words text-lc-slate group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-lc-micro"
-            title={detail}
           >
             {detail}
           </span>
@@ -149,31 +299,36 @@ export const RailRow: React.FC<RailRowProps> = ({
       ) : null}
     </>
   );
-  return href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-rail-id={id}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={focusOnHover}
-      onClick={onClick}
-      className={classes}
-    >
-      {inner}
-    </a>
-  ) : (
-    <button
-      type="button"
-      data-rail-id={id}
-      data-cursor={forceCursor ? "" : undefined}
-      onPointerEnter={focusOnHover}
-      onClick={onClick}
-      aria-expanded={expanded}
-      className={classes}
-    >
-      {inner}
-    </button>
+  return (
+    <Tooltip content={tip}>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-rail-id={id}
+          data-cursor={forceCursor ? "" : undefined}
+          onPointerEnter={focusOnHover}
+          onClick={onClick}
+          className={classes}
+        >
+          {inner}
+        </a>
+      ) : (
+        <button
+          type="button"
+          data-rail-id={id}
+          data-rail-chosen={chosen ? "" : undefined}
+          data-cursor={forceCursor ? "" : undefined}
+          onPointerEnter={focusOnHover}
+          onClick={onClick}
+          aria-expanded={expanded}
+          className={classes}
+        >
+          {inner}
+        </button>
+      )}
+    </Tooltip>
   );
 };
 
@@ -265,7 +420,7 @@ export const HeroAction: React.FC<{
       <span className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0.5">
         <span className={cx("lc-disp leading-none", s.label)}>{label}</span>
         {detail && s.detail ? (
-          <span className="truncate text-[14px] font-semibold text-lc-fog group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-[12px]">{detail}</span>
+          <span className="truncate text-lc-ui font-semibold text-lc-fog group-focus:text-lc-void/75 group-data-cursor:text-lc-void/75 phone:text-lc-caption">{detail}</span>
         ) : null}
       </span>
       {s.prompt ? (
