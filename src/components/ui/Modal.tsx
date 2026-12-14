@@ -4,7 +4,7 @@ import React, { useId } from "react";
 import { useTranslations } from "use-intl/react";
 import { IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
-import { Overlay } from "./Overlay";
+import { Overlay, type FieldEscape } from "./Overlay";
 import { cx } from "./styles";
 
 export interface ModalProps {
@@ -24,6 +24,8 @@ export interface ModalProps {
   footer?: React.ReactNode;
   /** Width preset: `md` (580 px) or `lg` (840 px, default for modal pages) */
   size?: "md" | "lg";
+  /** Esc in one of its text fields: `close` (default), `leave` an edit in progress first, or `clear` the field first (Overlay) */
+  fieldEscape?: FieldEscape;
   children: React.ReactNode;
 }
 
@@ -46,6 +48,7 @@ export function Modal({
   headerAction,
   footer,
   size = "lg",
+  fieldEscape,
   children,
 }: ModalProps) {
   const tx = useTranslations("common.dialog");
@@ -57,6 +60,7 @@ export function Modal({
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       initialFocus={MODAL_FIRST_FOCUS}
+      fieldEscape={fieldEscape}
       layerClassName={SAFE_PADDING}
       className={cx(
         "lc-glass flex max-h-full w-full [backdrop-filter:none] flex-col overflow-hidden rounded-lc-sheet text-lc-chalk shadow-lc-sheet",

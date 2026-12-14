@@ -1,7 +1,19 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Button, ConfirmDialog, NotificationCard, notify, Overlay, PromptPill, Sheet, type NotificationItem } from "@/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Modal,
+  NotificationCard,
+  notify,
+  Overlay,
+  PromptPill,
+  Sheet,
+  TextField,
+  type FieldEscape,
+  type NotificationItem,
+} from "@/components/ui";
 import { Icon } from "@/components/ui/icons/Icon";
 
 /*
@@ -222,6 +234,59 @@ function NonModalCard() {
   );
 }
 
+/* ---- Esc in a dialog's field ------------------------------------------------------------------------------------ */
+
+function FieldEscapeDemo() {
+  const [mode, setMode] = useState<FieldEscape | null>(null);
+  const [name, setName] = useState("Monza low drag");
+  const [search, setSearch] = useState("");
+  const [closed, setClosed] = useState(0);
+  return (
+    <Demo
+      name="field-escape"
+      title="Esc in a dialog's field"
+      hint="fieldEscape on Overlay and Modal. close (the default): Esc closes, as before. leave: an edit in progress is left first, onto the next control. clear: a field with text is emptied first. An untouched field still closes on the first Esc."
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {(["close", "leave", "clear"] as const).map((m) => (
+          <Button key={m} size="sm" variant={m === "close" ? "secondary" : "ghost"} data-kit-open={`field-${m}`} onClick={() => setMode(m)}>
+            fieldEscape=&quot;{m}&quot;
+          </Button>
+        ))}
+        <span className="lc-hint" data-kit-closed={closed}>
+          Closed {closed} times
+        </span>
+      </div>
+      <Modal
+        open={mode !== null}
+        onClose={() => {
+          setMode(null);
+          setClosed((n) => n + 1);
+        }}
+        title="Save setup"
+        size="md"
+        fieldEscape={mode ?? "close"}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setMode(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" variant="primary" data-kit-save="" onClick={() => setMode(null)}>
+              Save
+            </Button>
+          </div>
+        }
+      >
+        <TextField label="Setup name" value={name} onChange={setName} data-kit-field="name" />
+        <TextField label="Find a setup" value={search} onChange={setSearch} placeholder="Type to filter" data-kit-field="search" />
+        <p className="lc-hint m-0" data-kit-mode={mode ?? ""}>
+          Esc here: {mode}
+        </p>
+      </Modal>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -237,6 +302,7 @@ export function AdditionsSection() {
       <div className="grid gap-4 lg:grid-cols-2">
         <DrivingLines />
         <NonModalCard />
+        <FieldEscapeDemo />
       </div>
     </div>
   );

@@ -31,7 +31,7 @@ export { Disclosure, type DisclosureProps } from "./Disclosure";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { Modal, type ModalProps } from "./Modal";
 export { Presence, usePresence, type PresenceProps, type PresenceState, type PresenceTiming } from "./Presence";
-export { Overlay, type OverlayProps } from "./Overlay";
+export { Overlay, type FieldEscape, type OverlayProps } from "./Overlay";
 export { Popover, type PopoverProps, type PopoverCloseReason } from "./Popover";
 export { Tooltip, type TooltipProps } from "./Tooltip";
 export { InfoTip, type InfoTipProps } from "./InfoTip";
