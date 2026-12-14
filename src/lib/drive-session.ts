@@ -310,7 +310,9 @@ import { addContactShadow, seatContactShadow, setContactShadowUltra } from "@/li
 import {
   buildKeyLookup,
   HUD_TOGGLE_EVENT,
+  isMfdDialKey,
   keyLabel,
+  ORIGINAL_MFD_DIALS,
   PAD_BRAKE_BUTTON,
   PAD_PEDAL_LABELS,
   PAD_THROTTLE_BUTTON,
@@ -4813,17 +4815,26 @@ export class DriveSession {
         if (!replay.active) towKeysDown.add(code);
         return;
       }
-      // Prevent browser built-in shortcuts (F7 caret browsing; Space activating a focused HUD button or scrolling, Tab
-      // moving the focus, and arrows scrolling while actively driving — never intercepting ReplayBar, RaceResults, or
-      // open dialogs/menus)
+      // Prevent browser built-in shortcuts (F7 caret browsing; Space or Enter activating a focused HUD button, Space
+      // scrolling, Tab moving the focus, and arrows scrolling while actively driving — never intercepting ReplayBar,
+      // RaceResults, or open dialogs/menus)
       const inOverlayNav =
         e.target instanceof Element && e.target.closest('[role="dialog"], [role="listbox"], [role="menu"]') !== null;
       if (
         action === "freeCamera" ||
         /^F\d+$/.test(code) ||
-        (!replay.active && !coolDown.active && !inOverlayNav && (code === "Space" || code === "Tab" || code.startsWith("Arrow")))
+        (!replay.active &&
+          !coolDown.active &&
+          !inOverlayNav &&
+          (code === "Space" || code === "Tab" || code === "Enter" || code.startsWith("Arrow")))
       ) {
         e.preventDefault();
+      }
+      // The MFD's dials (#561): each press, its repeats too, steps the MFD as a held D-pad does. A dial's original key
+      // (− = , .) is the MFD's own to read, by the character typed (dialForCharacter in MultiPageMfd), as it always was
+      if (isMfdDialKey(action)) {
+        if (code !== ORIGINAL_MFD_DIALS[action].code) window.dispatchEvent(new Event(HUD_TOGGLE_EVENT[action]));
+        return;
       }
       // The camera key: a tap changes the view (on release), held it opens the seat panel (no seat panel during replay)
       if (action === "camera") {
@@ -4981,6 +4992,10 @@ export class DriveSession {
         // The HUD owns these panels
         case "mfd":
         case "mfdPage":
+        case "mfdUp":
+        case "mfdDown":
+        case "mfdPrev":
+        case "mfdNext":
         case "hud":
         case "board":
         case "gtSimList":

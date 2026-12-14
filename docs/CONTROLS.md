@@ -17,7 +17,7 @@ Open **Settings** from the title menu or the pause menu (`Esc`, or `Menu` / `Opt
 
 ## Keyboard
 
-Default bindings follow physical key position, so an AZERTY keyboard automatically displays `Z` where the table below lists `W`.
+Default bindings follow physical key position, so an AZERTY keyboard automatically displays `Z` where the table below lists `W`. The table is the **WASD and arrows** layout: both sets of keys drive, and the MFD sits on `-` `=` `,` `.`. **Controls > Keyboard** also offers a **WASD** layout and an **Arrows** layout (see [Key layouts](#key-layouts)).
 
 | Action | Default keys |
 | :-- | :-- |
@@ -37,9 +37,26 @@ Default bindings follow physical key position, so an AZERTY keyboard automatical
 | Pit speed limiter | `\` |
 | Show / hide HUD, open / close lap board | `H`, `J` |
 | Open / close MFD, next MFD tab (Car, Pit, Info) | `O`, `I` or `Insert` |
-| MFD: pick a row (`-` `=`), change it (`,` `.`); on Info, `,` `.` switch the sheet | `-` `=`, `,` `.` |
+| MFD: pick a row (down, up), change it (left, right); on Info, left and right switch the sheet | `-` `=`, `,` `.` |
 | Mute, next music track | `M`, `K` |
 | Pause menu | `Esc` |
+
+### Key layouts
+
+The **Key layout** row at the top of **Controls > Keyboard** (and in first-run setup) switches every key binding at once. It keeps the MFD under the hand that isn't steering:
+
+| Action | WASD and arrows (default) | WASD | Arrows |
+| :-- | :-- | :-- | :-- |
+| Throttle, brake | `W` or `↑`, `S` or `↓` | `W`, `S` | `↑`, `↓` |
+| Steer left, steer right | `A` or `←`, `D` or `→` | `A`, `D` | `←`, `→` |
+| MFD up, down, left, right | `=`, `-`, `,`, `.` | `↑`, `↓`, `←`, `→` | `W`, `S`, `A`, `D` |
+| Next MFD tab | `Insert` or `I` | `Enter` or `I` | `R` |
+| Open / close MFD | `O` | `O` | `3` |
+| Racing line | `R` | `R` | `I` |
+
+Every other key is the same in all three layouts: gears on `E` / `Q`, half throttle and half brake on `F` / `G`, boost on `Space` or either `Shift`, active aero on `X`, Overtake Mode on `Z`, and the handbrake on `Tab`. A layout replaces any keys you set yourself, so the game asks first when you have some; the row then reads **Custom layout** until you pick a layout again. **Reset** on the card returns to **WASD and arrows**.
+
+In the default layout the MFD reads `-` `=` `,` `.` as the characters typed, as it always has, so they work wherever your keyboard layout prints them, and `.` still tears off a visor strip too. Any other key you give the MFD works by its position, like every other binding. The MFD's key hints on the HUD always show your keys.
 
 ### Customizing keyboard driving
 
@@ -53,6 +70,7 @@ Default bindings follow physical key position, so an AZERTY keyboard automatical
   - **Tuning (Advanced, Mouse height):** **Pedal travel** sets the distance from centre to full pedal (default 70% of half screen height), **Centre dead zone** sets the neutral band around the middle (default 8% of travel), and **Invert pedals** swaps the axes (down for throttle, up for brake).
   - **Releasing:** Pedals release whenever you pause, open the seat panel, switch windows or tabs, resize the window, or move the cursor off the page. After a pause or window switch, mouse height stays disengaged until you return the cursor to the centre line (prompted on the HUD), so clicking **Resume** near the top never floors the throttle. Because mouse steering does not use pointer lock, play in fullscreen if the cursor drifts out of a windowed browser. Held mouse buttons release at the same triggers and re-engage on a fresh press.
 - **Mouse buttons shift:** When mouse steering is on and **Mouse pedals** is not set to **Buttons**, enable this to shift down with left-click and up with right-click.
+- **MFD keys:** The MFD's four directions, its next-tab key, and open / close are bindings like any other (**MFD up**, **MFD down**, **MFD left**, **MFD right**, **Next MFD page**, **Open / close MFD**).
 - **Fixed keys (Advanced):** Lists reserved built-in shortcuts, such as `Alt` + arrow keys to adjust cockpit seating.
 
 ![Controls > Keyboard, with the Key bindings card: two key slots for most actions, such as W and Up for Throttle, and an Add button on each empty slot](media/controls/keyboard.png)

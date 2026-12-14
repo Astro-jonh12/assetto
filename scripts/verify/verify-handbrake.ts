@@ -22,6 +22,8 @@ import {
   PAD_LAYOUT_IDS,
   RESERVED_CODES,
   buildKeyLookup,
+  isMfdDialKey,
+  MFD_DIAL_KEYS,
   matchPadLayout,
   rebindPadButton,
 } from '../../src/lib/input/bindings';
@@ -41,9 +43,12 @@ console.log('== Bindings');
 check('keyboard: Tab by default', DEFAULT_KEY_BINDINGS.handbrake.join() === 'Tab', DEFAULT_KEY_BINDINGS.handbrake.join());
 check('keyboard: a held control (let go on pause, held again after it)', isHeldKeyAction('handbrake') && HELD_KEYS.handbrake === 'handbrake');
 check('keyboard: Tab is no reserved key', !RESERVED_CODES.has('Tab'));
-const defaultCodes = KEY_ACTIONS.flatMap(({ id }) => DEFAULT_KEY_BINDINGS[id]);
-const twice = defaultCodes.filter((c, i) => defaultCodes.indexOf(c) !== i);
-check('keyboard: no key is the default of two actions', twice.length === 0, twice.join(', '));
+// An MFD dial on its original key is read by the character typed, beside whatever else the key does, as the MFD read
+// − = , . before they were bindings (#561): the "." it shares with the visor tear-off is the one key two defaults have
+const defaultCodes = KEY_ACTIONS.filter(({ id }) => !isMfdDialKey(id)).flatMap(({ id }) => DEFAULT_KEY_BINDINGS[id]);
+const dialCodes = MFD_DIAL_KEYS.flatMap((id) => DEFAULT_KEY_BINDINGS[id]);
+const twice = [...defaultCodes, ...dialCodes].filter((c, i, all) => all.indexOf(c) !== i);
+check('keyboard: no key is the default of two actions, but the "." the tear-off and an MFD dial share', twice.join() === 'Period', twice.join(', '));
 check('keyboard: Tab drives the handbrake', buildKeyLookup(DEFAULT_KEY_BINDINGS).get('Tab') === 'handbrake');
 check('keyboard: Tab still down after a menu holds it again', heldActionsOf(['Tab'], buildKeyLookup(DEFAULT_KEY_BINDINGS)).actions.join() === 'handbrake');
 {

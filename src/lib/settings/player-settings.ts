@@ -26,6 +26,8 @@ import {
   RETIRED_GT_STYLE_BUTTONS,
   DEFAULT_PAD_BUTTONS,
   KEY_ACTIONS,
+  isMfdDialKey,
+  ORIGINAL_MFD_DIALS,
   DEFAULT_PAD_PEDAL_SOURCES,
   PAD_ACTIONS,
   PAD_PEDALS,
@@ -1053,9 +1055,12 @@ function parseKeys(v: unknown): KeyBindings {
     out[id].forEach((c) => claimed.add(c));
     saved.add(id);
   }
-  // An action the save predates gets its default keys, minus any the player already uses for something else
+  // An action the save predates gets its default keys, minus any the player already uses for something else. The MFD's
+  // dials are the exception (#561): before they were bindings the MFD read − = , . itself, whatever else those keys
+  // did, so a save from then keeps them all, shared or not, and still read by the character typed (dialForCharacter)
   for (const { id } of KEY_ACTIONS) {
-    if (!saved.has(id)) out[id] = DEFAULT_KEY_BINDINGS[id].filter((c) => !claimed.has(c));
+    if (saved.has(id)) continue;
+    out[id] = isMfdDialKey(id) ? [ORIGINAL_MFD_DIALS[id].code] : DEFAULT_KEY_BINDINGS[id].filter((c) => !claimed.has(c));
   }
   return out;
 }

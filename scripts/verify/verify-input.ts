@@ -28,13 +28,22 @@ import {
   clearKey,
   clearPadButton,
   DEFAULT_KEY_BINDINGS,
+  dialForCharacter,
   BUMPER_SHIFT_BUTTONS,
   DEFAULT_PAD_BUTTONS,
   DEFAULT_PAD_PEDAL_SOURCES,
   freePedalButtons,
   HUD_TOGGLE_EVENT,
   KEY_ACTIONS,
+  KEY_LAYOUT_IDS,
+  KEY_LAYOUTS,
   keyLabel,
+  keyLayoutBindings,
+  matchKeyLayout,
+  MFD_DIAL_KEYS,
+  ORIGINAL_MFD_DIALS,
+  originalDialLabel,
+  RESERVED_CODES,
   padButtonLabel,
   matchPadLayout,
   matchPedalSet,
@@ -314,6 +323,153 @@ check('ACC-Like list key: \' by default, keyboard only, listed under Controls, a
   assert.deepEqual(parsePlayerSettings(JSON.parse(JSON.stringify({ keys: moved }))).keys.gtSimList, ['F9']);
   // The game loop hands the press to the HUD as its own event
   assert.equal(HUD_TOGGLE_EVENT.gtSimList, 'lc:toggle-gt-sim-list');
+});
+// #561: the key map every save held before the MFD's dials were bindings (the MFD read − = , . itself, by the character)
+const KEYS_BEFORE_561: Record<string, string[]> = {
+  throttle: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], steerLeft: ['KeyA', 'ArrowLeft'], steerRight: ['KeyD', 'ArrowRight'],
+  boostHold: ['Space', 'ShiftLeft', 'ShiftRight'], boostLatch: ['KeyB'], overtake: ['KeyZ'], aero: ['KeyX'], shiftUp: ['KeyE'],
+  shiftDown: ['KeyQ'], neutral: ['KeyN'], camera: ['KeyC'], freeCamera: ['F7'], tvCamera: ['F8'], racingLine: ['KeyR'],
+  mute: ['KeyM'], nextTrack: ['KeyK'], autopilot: ['KeyP'], mouseSteer: ['KeyV'], restart: ['Backspace'], flyingLap: ['KeyL'],
+  throttleHalf: ['KeyF'], brakeHalf: ['KeyG'], clutch: [], handbrake: ['Tab'], replay: ['KeyT'], mfdPage: ['Insert', 'KeyI'],
+  mfd: ['KeyO'], hud: ['KeyH'], board: ['KeyJ'], gtSimList: ['Quote'], headlights: ['KeyU'], headlightFlash: ['KeyY'],
+  pitLimiter: ['Backslash'], towToPit: ['Home'], tearOff: ['Period'], extraA: ['Digit1'], extraB: ['Digit2'], driveMode: ['Semicolon'],
+  mpsPresetCycle: [], mpsPreset1: [], mpsPreset2: [], mpsPreset3: [], mpsPreset4: [],
+};
+/** What the MFD's old listener did with a typed character (MultiPageMfd before #561) */
+const OLD_DIAL_OF_CHAR: Record<string, string> = { ',': 'mfdPrev', '<': 'mfdPrev', '.': 'mfdNext', '>': 'mfdNext', '-': 'mfdDown', '_': 'mfdDown', '=': 'mfdUp', '+': 'mfdUp' };
+
+check('#561 MFD dials are key bindings; a save from before keeps every key it had, the dials on − = , . read as typed', () => {
+  assert.deepEqual([...MFD_DIAL_KEYS], [...MFD_DIAL_ACTIONS], 'the same names as the pad\'s D-pad actions');
+  for (const dial of MFD_DIAL_KEYS) {
+    assert.ok(KEY_ACTIONS.some((a) => a.id === dial), `${dial} is listed with the other bindings`);
+    assert.ok(HUD_TOGGLE_EVENT[dial].startsWith('lc:mfd-'), `${dial} reaches the HUD as its D-pad event`);
+  }
+  assert.deepEqual(
+    MFD_DIAL_KEYS.map((d) => DEFAULT_KEY_BINDINGS[d]),
+    [['Equal'], ['Minus'], ['Comma'], ['Period']],
+    'a new player\'s dials are the keys the MFD always used',
+  );
+  // An old save, as stored: identical keys, every one of them the action it was, and it reads as the original layout
+  const old = parsePlayerSettings(JSON.parse(JSON.stringify({ ...DEFAULT_PLAYER_SETTINGS, keys: KEYS_BEFORE_561 }))).keys;
+  assert.deepEqual(old, DEFAULT_KEY_BINDINGS);
+  assert.equal(matchKeyLayout(old), 'both');
+  const before = buildKeyLookup(KEYS_BEFORE_561 as never);
+  const after = buildKeyLookup(old);
+  for (const [code, action] of before) assert.equal(after.get(code), action, `${code} still ${action}`);
+  // "." is still the tear-off for the drive, and every character the MFD read still steps the dial it stepped
+  assert.equal(after.get('Period'), 'tearOff');
+  for (const [char, dial] of Object.entries(OLD_DIAL_OF_CHAR)) {
+    const code = { ',': 'Comma', '<': 'Comma', '.': 'Period', '>': 'Period', '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal' }[char]!;
+    assert.equal(dialForCharacter(old, char, code), dial, `${char} on the US key`);
+  }
+  // ...wherever the player's layout prints them: QWERTZ's − (Slash) and + (BracketRight), AZERTY's , (KeyM, also Mute)
+  assert.equal(dialForCharacter(old, '-', 'Slash'), 'mfdDown');
+  assert.equal(dialForCharacter(old, '+', 'BracketRight'), 'mfdUp');
+  assert.equal(dialForCharacter(old, ',', 'KeyM'), 'mfdPrev');
+  assert.equal(after.get('KeyM'), 'mute', 'and Mute keeps its key, as both always acted');
+  assert.equal(dialForCharacter(old, 'w', 'KeyW'), null);
+  // A player's own binding on one of those keys stays theirs, and the MFD still reads the character beside it
+  const custom = parsePlayerSettings({ keys: { ...KEYS_BEFORE_561, shiftDown: ['KeyQ', 'Minus'] } }).keys;
+  assert.deepEqual(custom.shiftDown, ['KeyQ', 'Minus']);
+  assert.deepEqual(custom.mfdDown, ['Minus']);
+  assert.equal(buildKeyLookup(custom).get('Minus'), 'shiftDown');
+  assert.equal(dialForCharacter(custom, '-', 'Minus'), 'mfdDown');
+  assert.equal(matchKeyLayout(custom), null, 'custom keys read as Custom');
+  // The table and the HUD name an original dial key by its character, any other as printed
+  assert.equal(originalDialLabel('mfdDown', 'Minus'), '-');
+  assert.equal(originalDialLabel('mfdNext', 'Period'), '.');
+  assert.equal(originalDialLabel('mfdDown', 'ArrowDown'), undefined);
+  assert.equal(originalDialLabel('tearOff', 'Period'), undefined);
+});
+
+check('#561 the WASD and Arrows layouts: every action, no key twice, nothing the browser or the game keeps, the MFD under the free hand', () => {
+  const LEFT_HAND = new Set(['Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Tab', 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'CapsLock', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'Space']);
+  const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  const WASD = ['KeyW', 'KeyS', 'KeyA', 'KeyD'];
+  // Kept by the game (Esc, /, the FOV's [ ], the view nudges' − = Page Up / Down 0) or the browser's to act on
+  // (Ctrl + W closes the tab, Alt + a key moves the view, Meta)
+  const KEPT = /^(Escape|Slash|BracketLeft|BracketRight|PageUp|PageDown|Digit0|Minus|Equal|Control|Alt|Meta|OS|ContextMenu|CapsLock)/;
+  for (const id of ['wasd', 'arrows'] as const) {
+    const keys = KEY_LAYOUTS[id];
+    for (const { id: action } of KEY_ACTIONS) assert.ok(Array.isArray(keys[action]), `${id}: ${action} has its keys`);
+    const all = KEY_ACTIONS.flatMap(({ id: action }) => keys[action]);
+    assert.deepEqual(all.filter((c, i) => all.indexOf(c) !== i), [], `${id}: no key twice`);
+    for (const code of all) {
+      assert.ok(!RESERVED_CODES.has(code) && !KEPT.test(code), `${id}: ${code} is not one to bind`);
+      if (/^F\d+$/.test(code)) assert.ok(code === 'F7' || code === 'F8', `${id}: no new F-key (${code})`);
+    }
+    assert.equal(matchKeyLayout(keys), id);
+    assert.equal(matchKeyLayout(parsePlayerSettings(JSON.parse(JSON.stringify({ keys }))).keys), id, `${id} after a reload`);
+    // No dial is read by the character in a layout of its own: the keys there are positions, as every other
+    for (const char of Object.keys(OLD_DIAL_OF_CHAR)) assert.equal(dialForCharacter(keys, char, 'Comma'), null);
+  }
+  const { wasd, arrows } = KEY_LAYOUTS;
+  // W A S D: the left hand drives; the MFD is the right hand's: the arrows, Enter for its pages, O to open / close it
+  assert.deepEqual([wasd.throttle, wasd.brake, wasd.steerLeft, wasd.steerRight], WASD.map((c) => [c]));
+  assert.deepEqual(MFD_DIAL_KEYS.map((d) => wasd[d][0]), ARROWS);
+  for (const a of ['mfdPage', 'mfd'] as const) assert.ok(!LEFT_HAND.has(wasd[a][0]), `wasd: ${a} under the right hand`);
+  // Arrows: the right hand drives; the MFD is the left hand's: W A S D, R for its pages, 3 to open / close it
+  assert.deepEqual([arrows.throttle, arrows.brake, arrows.steerLeft, arrows.steerRight], ARROWS.map((c) => [c]));
+  assert.deepEqual(MFD_DIAL_KEYS.map((d) => arrows[d][0]), WASD);
+  for (const a of ['mfdPage', 'mfd'] as const) assert.ok(LEFT_HAND.has(arrows[a][0]), `arrows: ${a} under the left hand`);
+  // Gears, half throttle, half brake, DRS, boost and the handbrake stay under the left hand, off the driving keys,
+  // where they always were
+  for (const keys of [wasd, arrows]) {
+    for (const a of ['shiftUp', 'shiftDown', 'throttleHalf', 'brakeHalf', 'aero', 'overtake', 'boostHold', 'handbrake'] as const) {
+      assert.deepEqual(keys[a], DEFAULT_KEY_BINDINGS[a], a);
+      assert.ok(LEFT_HAND.has(keys[a][0]), `${a} under the left hand`);
+    }
+  }
+  // A layout applied is a copy: the player's own rebinding never changes the layout itself
+  const mine = keyLayoutBindings('wasd');
+  mine.throttle.push('KeyK');
+  assert.deepEqual(KEY_LAYOUTS.wasd.throttle, ['KeyW']);
+  // One, then the other, then the first again: the same keys as the first time; Reset is the original layout
+  let keys = keyLayoutBindings('both');
+  for (const id of ['wasd', 'arrows', 'wasd', 'both', 'arrows'] as const) {
+    keys = keyLayoutBindings(id);
+    assert.deepEqual(keys, KEY_LAYOUTS[id]);
+    assert.equal(matchKeyLayout(keys), id);
+  }
+  assert.deepEqual(KEY_LAYOUTS.both, DEFAULT_KEY_BINDINGS);
+  assert.deepEqual(KEY_LAYOUT_IDS, ['both', 'wasd', 'arrows']);
+});
+
+check('#561 an MFD key rebinds as any other: a key in use swaps, Esc and / stay reserved, the shared "." never doubles up', () => {
+  // A dial takes a key in use: the HUD's H moves here, the HUD takes the dial's arrow
+  const next = rebindKey(KEY_LAYOUTS.wasd, 'mfdUp', 0, 'KeyH');
+  assert.deepEqual(next.mfdUp, ['KeyH']);
+  assert.deepEqual(next.hud, ['ArrowUp']);
+  assert.equal(matchKeyLayout(next), null, 'rebound: Custom');
+  const lookup = buildKeyLookup(next);
+  assert.equal(lookup.get('KeyH'), 'mfdUp');
+  assert.equal(lookup.get('ArrowDown'), 'mfdDown');
+  assert.equal(rebindKey(KEY_LAYOUTS.arrows, 'mfdPrev', 0, 'Escape'), KEY_LAYOUTS.arrows);
+  assert.equal(rebindKey(KEY_LAYOUTS.arrows, 'mfdPrev', 0, 'Slash'), KEY_LAYOUTS.arrows);
+  assert.equal(buildKeyLookup(KEY_LAYOUTS.arrows).get('KeyW'), 'mfdUp');
+  assert.equal(buildKeyLookup(KEY_LAYOUTS.wasd).get('Enter'), 'mfdPage');
+  // The original layout's ".", the tear-off's and MFD right's: moving either one off it leaves the other on it, and the
+  // key it takes is not handed "." in its place (that would put two controls on one key)
+  const dialOff = rebindKey(DEFAULT_KEY_BINDINGS, 'mfdNext', 0, 'KeyK');
+  assert.deepEqual(dialOff.mfdNext, ['KeyK']);
+  assert.deepEqual(dialOff.tearOff, ['Period']);
+  assert.deepEqual(dialOff.nextTrack, []);
+  const tearOffMoved = rebindKey(DEFAULT_KEY_BINDINGS, 'tearOff', 0, 'KeyK');
+  assert.deepEqual(tearOffMoved.tearOff, ['KeyK']);
+  assert.deepEqual(tearOffMoved.mfdNext, ['Period']);
+  assert.deepEqual(tearOffMoved.nextTrack, []);
+  // Any other swap is still a swap
+  assert.deepEqual(rebindKey(DEFAULT_KEY_BINDINGS, 'mfdDown', 0, 'KeyJ').board, ['Minus']);
+  // A dial moved to the key another layout prints its character on is read there by position only: one step, not two
+  const azerty = rebindKey(DEFAULT_KEY_BINDINGS, 'mfdNext', 0, 'KeyM');
+  assert.equal(dialForCharacter(azerty, ',', 'KeyM'), null);
+  assert.equal(buildKeyLookup(azerty).get('KeyM'), 'mfdNext');
+  // A save made since keeps its dials as the player set them, an empty one included
+  const saved = parsePlayerSettings(JSON.parse(JSON.stringify({ keys: { ...KEY_LAYOUTS.arrows, mfdUp: [] } }))).keys;
+  assert.deepEqual(saved.mfdUp, []);
+  assert.deepEqual(saved.mfdDown, ['KeyS']);
+  // ORIGINAL_MFD_DIALS names the keys the original layout gives the dials
+  for (const d of MFD_DIAL_KEYS) assert.deepEqual(DEFAULT_KEY_BINDINGS[d], [ORIGINAL_MFD_DIALS[d].code]);
 });
 check('#171 keys held as the pause menu closes: held controls hold again, menu presses and one-shots do not', () => {
   const lookup = buildKeyLookup(DEFAULT_KEY_BINDINGS);

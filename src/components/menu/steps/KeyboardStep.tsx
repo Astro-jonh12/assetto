@@ -6,14 +6,21 @@ import {
   clearKey,
   DEFAULT_KEY_BINDINGS,
   KEY_ACTIONS,
+  KEY_LAYOUT_IDS,
   KEY_SLOTS,
   keyLabel,
+  keyLayoutBindings,
+  matchKeyLayout,
+  ORIGINAL_MFD_DIALS,
+  originalDialLabel,
   rebindKey,
   RESERVED_CODES,
   type KeyAction,
+  type KeyLayout,
+  type MfdDialKey,
 } from "@/lib/input/bindings";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
-import { Button, Disclosure, IconButton, SettingRow, Tooltip } from "@/components/ui";
+import { Button, ConfirmDialog, Disclosure, IconButton, OptionTile, OptionTileGroup, SettingRow, Tooltip } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { KeyCap } from "@/components/ui/prompts";
 import { useSettingsEnv } from "@/components/settings/env";
@@ -27,6 +34,69 @@ const ARROW_WORDS: Record<string, string> = { ArrowUp: "Up", ArrowDown: "Down", 
 
 /** A key's name as words (arrows by name, not by glyph) */
 export const keyWord = (code: string | undefined) => (code && ARROW_WORDS[code]) || keyLabel(code);
+
+/** A bound key's name in the table: an MFD dial's original key as the character the MFD reads it by (− = , .) */
+const boundWord = (action: KeyAction, code: string) => originalDialLabel(action, code) ?? keyWord(code);
+
+/** The MFD's original dial keys in the order they were always listed: − = , . */
+const ORIGINAL_DIAL_ORDER: readonly MfdDialKey[] = ["mfdDown", "mfdUp", "mfdPrev", "mfdNext"];
+
+/** The four keys that drive in the W A S D layout, as printed on this keyboard ("ZQSD" on AZERTY) */
+const wasdLetters = () => ["KeyW", "KeyA", "KeyS", "KeyD"].map(keyLabel).join("");
+
+/**
+ * The ready-made layouts (#561): W A S D and the arrows both driving (every player's until now), W A S D with the MFD on
+ * the arrows, or the arrows with the MFD on W A S D. A pick replaces every key binding: straight away from one layout
+ * to another (picking the first one again undoes it), after a question when the player has keys of their own. Not one
+ * of the card's rows, so the card's Reset and Delete on a row never go round the question.
+ */
+function KeyLayoutRow() {
+  const tx = useTranslations("setup.keyBindings");
+  const { settings, update } = useSettingsEnv();
+  const [asking, setAsking] = useState<KeyLayout | null>(null);
+  // The dialog is drawn as it last was while it goes
+  const [asked, setAsked] = useState<KeyLayout>("both");
+  const current = matchKeyLayout(settings.keys);
+  const letters = wasdLetters();
+  const title = (id: KeyLayout) => (id === "both" ? tx("layoutBoth", { keys: letters }) : id === "wasd" ? letters : tx("layoutArrows"));
+  // Where the MFD's dials are: the original ones in the order they were always listed (− = , .)
+  const mfdOn = (id: KeyLayout) =>
+    id === "wasd"
+      ? tx("layoutMfdOnArrows")
+      : tx("layoutMfdOn", { keys: id === "both" ? ORIGINAL_DIAL_ORDER.map((d) => ORIGINAL_MFD_DIALS[d].chars[0]).join(" ") : letters });
+  const apply = (id: KeyLayout) => update((s) => ({ ...s, keys: keyLayoutBindings(id) }));
+  const pick = (id: KeyLayout) => {
+    if (current !== null) {
+      apply(id);
+      return;
+    }
+    setAsked(id);
+    setAsking(id);
+  };
+  return (
+    <>
+      <SettingRow label={tx("layout")} hint={current === null ? tx("customLayout") : undefined} hintLive="polite" stacked>
+        <OptionTileGroup aria-label={tx("layout")} columns={3} className="w-full">
+          {KEY_LAYOUT_IDS.map((id) => (
+            <OptionTile key={id} checked={id === current} onSelect={() => pick(id)} title={title(id)} description={mfdOn(id)} />
+          ))}
+        </OptionTileGroup>
+      </SettingRow>
+      <ConfirmDialog
+        open={asking !== null}
+        title={tx("layoutConfirmTitle", { layout: title(asked) })}
+        confirmLabel={tx("layoutConfirm")}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking) apply(asking);
+          setAsking(null);
+        }}
+      >
+        {tx("layoutConfirmBody")}
+      </ConfirmDialog>
+    </>
+  );
+}
 
 /**
  * The keys a newcomer drives with, in the table's own order so they pair up in two columns (throttle and brake, steer
@@ -145,22 +215,22 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
                 ) : code ? (
                   <>
                     {/* A long key name is cut to the cap: the tooltip shows it whole, to the pointer, the cursor and a held touch */}
-                    <Tooltip content={keyWord(code).length > CAP_CHARS ? keyWord(code) : undefined}>
+                    <Tooltip content={boundWord(id, code).length > CAP_CHARS ? boundWord(id, code) : undefined}>
                       <Button
                         size="sm"
                         variant="secondary"
                         className={CAP}
-                        aria-label={tx("boundAria", { action: label, key: keyWord(code) })}
+                        aria-label={tx("boundAria", { action: label, key: boundWord(id, code) })}
                         data-nav-default={navDefault}
                         onClick={press}
                       >
-                        {keyWord(code)}
+                        {boundWord(id, code)}
                       </Button>
                     </Tooltip>
                     <IconButton
                       size="sm"
                       variant="ghost"
-                      aria-label={tx("unbind", { key: keyWord(code), action: label })}
+                      aria-label={tx("unbind", { key: boundWord(id, code), action: label })}
                       icon={<Icon name="close" />}
                       onClick={() => update((s) => ({ ...s, keys: clearKey(s.keys, id, slot) }))}
                     />
@@ -200,6 +270,7 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
       extraReset={{ changed, reset: () => update((s) => ({ ...s, keys: DEFAULT_KEY_BINDINGS })) }}
       resetWhat={tx("resetWhat")}
     >
+      <KeyLayoutRow />
       <div className={TABLE}>{shown.map(row)}</div>
       {more.length ? (
         // The rest of the table, opened in place above the button (no count: "(20)" would read as the total)
@@ -218,17 +289,17 @@ export function KeyBindingsCard({ first, essentials }: { first?: boolean; essent
   );
 }
 
-type FixedKey = "pause" | "moveView" | "viewHeight" | "mfdDials" | "boostChat" | "switchTabs";
+type FixedKey = "pause" | "moveView" | "viewHeight" | "boostChat" | "switchTabs";
 
 /**
  * Keys the game keeps for itself, listed so they can be found (S137). The view and tab keys are physical positions
- * (KeyboardEvent.code), named as printed on this keyboard; the MFD and chat keys are the characters typed (event.key)
+ * (KeyboardEvent.code), named as printed on this keyboard; the chat key is the character typed (event.key). The MFD's
+ * dials were here until they became bindings (#561)
  */
 const fixedKeys = (arrows: string): { id: FixedKey; keys: string[] }[] => [
   { id: "pause", keys: ["Esc"] },
   { id: "moveView", keys: ["Alt", arrows] },
   { id: "viewHeight", keys: ["Minus", "Equal", "BracketLeft", "BracketRight"].map(keyLabel) },
-  { id: "mfdDials", keys: [",", ".", "-", "="] },
   { id: "boostChat", keys: ["/"] },
   { id: "switchTabs", keys: ["KeyQ", "KeyE"].map(keyLabel) },
 ];
