@@ -645,7 +645,8 @@ export const PauseMenu: React.FC<PauseMenuProps> = (props) => {
   const phonePrompts = prompts.filter((p) => p.action !== "move" && p.action !== "tabs");
 
   // A prompt in the notification centre's bottom slot (a seat or stall tip waits for the pause) sits over the menu's
-  // foot: the menu keeps clear of it, the slot's pill and its margin, while one shows
+  // foot: the menu keeps clear of it, the slot's pill and its margin, while one shows. On a narrow screen the pill wraps
+  // its actions under its words, about twice as tall
   const notices = useNotifications();
   const promptBelow = notices.items.some((n) => n.place === "bottom" && n.status === "shown");
 
@@ -656,7 +657,9 @@ export const PauseMenu: React.FC<PauseMenuProps> = (props) => {
       className={cx(
         // The menu's own scrim (dim and blur) fades up with it, on its own surface
         "lc-menu-screen lc-ui-zoom lc-scrim-menu lc-motion-fade pointer-events-auto fixed inset-0 z-(--z-lc-shell) flex flex-col overflow-y-auto [scrollbar-gutter:stable_both-edges] pt-[max(1.5rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(2.5rem,env(safe-area-inset-right))] sm:pl-[max(2.5rem,env(safe-area-inset-left))] short:pt-[max(0.75rem,env(safe-area-inset-top))]",
-        promptBelow ? "pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))]" : "pb-[max(1.125rem,env(safe-area-inset-bottom))]",
+        promptBelow
+          ? "pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] max-sm:pb-[max(9rem,calc(env(safe-area-inset-bottom)+8rem))]"
+          : "pb-[max(1.125rem,env(safe-area-inset-bottom))]",
         // A phone on its side: the menu fits the screen, tighter side padding reclaims width, and each column scrolls on its own
         "pointer-coarse:short:overflow-hidden pointer-coarse:short:pr-[max(1rem,env(safe-area-inset-right))] pointer-coarse:short:pl-[max(1rem,env(safe-area-inset-left))]",
         props.covered && "lc-menu-covered",
