@@ -803,7 +803,8 @@
     "copy": "Sao chép",
     "copied": "Đã sao chép",
     "saveFile": "Lưu tệp",
-    "saved": "Đã lưu"
+    "saved": "Đã lưu",
+    "copyLoad": "Sao chép báo cáo tải"
   },
   "qualityNotice": {
     "lowered": "Đã tự động hạ đồ họa",

@@ -803,7 +803,8 @@
     "copy": "复制",
     "copied": "已复制",
     "saveFile": "储存文件",
-    "saved": "已储存"
+    "saved": "已储存",
+    "copyLoad": "复制加载报告"
   },
   "qualityNotice": {
     "lowered": "已自动调降画质",

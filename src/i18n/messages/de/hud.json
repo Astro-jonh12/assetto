@@ -803,7 +803,8 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "saveFile": "Datei speichern",
-    "saved": "Gespeichert"
+    "saved": "Gespeichert",
+    "copyLoad": "Ladebericht kopieren"
   },
   "qualityNotice": {
     "lowered": "Grafik herunterskaliert",

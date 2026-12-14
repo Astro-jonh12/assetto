@@ -803,7 +803,8 @@
     "copy": "Salin",
     "copied": "Disalin",
     "saveFile": "Simpan file",
-    "saved": "Tersimpan"
+    "saved": "Tersimpan",
+    "copyLoad": "Salin laporan pemuatan"
   },
   "qualityNotice": {
     "lowered": "Grafis diturunkan",
