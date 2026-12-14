@@ -68,7 +68,7 @@ export const LapConditionBadges: React.FC<LapConditionBadgesProps> = ({ assists,
   const r = REALISM_PILL[realism];
   const a = ASSIST_PILL[assists];
   return (
-    <span className={`inline-flex shrink-0 flex-wrap items-center gap-1 ${className}`}>
+    <span className={`inline-flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
       {/* What each pill means, in the kit's tooltip (a Badge passes a title on natively, so each sits in a span) */}
       <Tooltip content={t(r.title)}>
         <span className="inline-flex">
