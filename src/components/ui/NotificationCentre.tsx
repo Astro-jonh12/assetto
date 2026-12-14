@@ -959,6 +959,12 @@ export interface NotificationSlotProps {
   max?: number;
   /** Its name for screen readers (default "Messages on this screen") */
   label?: string;
+  /**
+   * How its box is positioned (default `relative`, as it always was). `absolute`, `fixed` or `sticky` with the
+   * placing classes in `className` (`inset-x-0 bottom-4`), since `cx` joins classes without merging them; `null` sets
+   * none, for a `className` that positions it by itself
+   */
+  position?: "relative" | "absolute" | "fixed" | "sticky" | "static" | null;
   className?: string;
 }
 
@@ -967,7 +973,7 @@ export interface NotificationSlotProps {
  * and no zoom of its own (it takes the host's). Its messages come through `notify({ slot })`, and wait unseen while no
  * slot of that name is mounted.
  */
-export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, label, className }: NotificationSlotProps) {
+export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, label, position = "relative", className }: NotificationSlotProps) {
   const tx = useTranslations("common.notifications");
   const snap = useNotifications(store);
   useEffect(() => {
@@ -978,7 +984,7 @@ export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", 
   const items = useMemo(() => shownIn(snap, slot), [snap, slot]);
   const own = useMemo(() => snap.items.filter((i) => i.place === slot), [snap, slot]);
   return (
-    <div className={cx("pointer-events-none relative flex w-full justify-center", className)}>
+    <div className={cx("pointer-events-none", position ?? undefined, "flex w-full justify-center", className)}>
       <NotificationAnnouncer items={own} quiet={snap.quiet} />
       <NotificationStack
         items={items}

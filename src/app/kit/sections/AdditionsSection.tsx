@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   Modal,
   NotificationCard,
+  NotificationSlot,
   notify,
   Overlay,
   PromptPill,
@@ -287,6 +288,33 @@ function FieldEscapeDemo() {
   );
 }
 
+/* ---- A slot the screen places ----------------------------------------------------------------------------------- */
+
+function SlotPosition() {
+  return (
+    <Demo
+      name="slot-position"
+      title="NotificationSlot, placed by the screen"
+      hint="position takes the slot's box out of the flow (absolute, fixed, sticky; null for none) and className places it, since cx does not merge classes. Default relative, as before."
+    >
+      <div data-kit-slot-host="" className="relative h-44 overflow-hidden rounded-lc-tile border border-white/9 bg-lc-well p-4">
+        <p className="lc-hint m-0">A screen&apos;s own panel. Its messages sit along its foot, over the content.</p>
+        <NotificationSlot slot="kit-placed" edge="bottom" position="absolute" className="inset-x-0 bottom-3 px-3" label="Messages on this panel" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          data-kit-fire="placed"
+          onClick={() => notify({ slot: "kit-placed", tone: "success", title: "Setup saved", id: "kit-placed-1" })}
+        >
+          A message in the panel
+        </Button>
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -303,6 +331,7 @@ export function AdditionsSection() {
         <DrivingLines />
         <NonModalCard />
         <FieldEscapeDemo />
+        <SlotPosition />
       </div>
     </div>
   );
