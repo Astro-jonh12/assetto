@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} متصل",
       "connecting": "جارٍ الاتصال",
+      "reconnecting": "جارٍ إعادة الاتصال",
+      "waiting": "بانتظار اللاعبين",
       "notConnected": "غير متصل",
       "title": "غرفة خاصة",
       "codeAria": "رمز الغرفة {code}",

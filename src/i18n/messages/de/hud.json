@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} verbunden",
       "connecting": "Verbindung wird aufgebaut",
+      "reconnecting": "Wird neu verbunden",
+      "waiting": "Wartet auf Spieler",
       "notConnected": "Nicht verbunden",
       "title": "Privater Raum",
       "codeAria": "Raumcode {code}",

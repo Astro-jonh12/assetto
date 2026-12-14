@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count}명 연결됨",
       "connecting": "연결 중",
+      "reconnecting": "재연결 중",
+      "waiting": "플레이어 대기 중",
       "notConnected": "연결 안 됨",
       "title": "비공개 방",
       "codeAria": "방 코드 {code}",

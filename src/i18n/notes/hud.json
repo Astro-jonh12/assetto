@@ -184,6 +184,8 @@
   "multiplayerPanel.drivers.keepPlayer": "Cancel button: don't remove the player.",
   "multiplayerPanel.room.connected": "Connection badge: how many other players you are connected to.",
   "multiplayerPanel.room.connecting": "Connection badge: the connection to the room is being set up.",
+  "multiplayerPanel.room.reconnecting": "Connection badge: the connection to the room dropped and the game is setting it up again by itself. Short, like the other badges.",
+  "multiplayerPanel.room.waiting": "Connection badge: the room the player hosts is open and nobody has joined yet. Short, like the other badges.",
   "multiplayerPanel.room.title": "Card title: a room you host or join with a code, for racing friends.",
   "multiplayerPanel.room.codeAria": "Screen-reader text for the room's code. {code}: e.g. K7Q2XD.",
   "multiplayerPanel.room.codeCaption": "Caption under the big room code.",

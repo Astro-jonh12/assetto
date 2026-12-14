@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} connessi",
       "connecting": "Connessione",
+      "reconnecting": "Riconnessione",
+      "waiting": "In attesa di giocatori",
       "notConnected": "Non connesso",
       "title": "Stanza privata",
       "codeAria": "Codice stanza {code}",

@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} terhubung",
       "connecting": "Menghubungkan",
+      "reconnecting": "Menghubungkan ulang",
+      "waiting": "Menunggu pemain",
       "notConnected": "Tidak terhubung",
       "title": "Ruang pribadi",
       "codeAria": "Kode ruang {code}",
