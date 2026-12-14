@@ -97,6 +97,8 @@ A phone or short-screen step down stays a variant on the same element (`text-lc-
 
 Menu text takes a role class or a size role, not an arbitrary `text-[Npx]`; `npm run check-ui` lists the ones left. The HUD keeps its own sizes.
 
+Scripts the UI fonts do not draw (Chinese, Korean, Arabic) keep the display font upright, and Arabic takes no tracking, since its letters join: inside any element in Arabic, not only when the whole page is (`:lang(ar)`), so a part marked `lang="ar"` before `<html lang>` is set is drawn as it will be.
+
 Size floors: nothing below 11 px in menus or pages, and nothing below 9 px in the HUD. Because Geist has no true italic, never italicise Geist copy. Write copy in sentence case; display classes apply capitals rather than typing in uppercase. The wordmark's letters are outlined paths (`src/components/ui/logo/geometry.ts`), not a font.
 
 ## 4. Shape

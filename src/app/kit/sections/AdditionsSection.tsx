@@ -632,6 +632,31 @@ function MotionHelpers() {
   );
 }
 
+/* ---- An Arabic part on a page in another language ---------------------------------------------------------------- */
+
+function ArabicPart() {
+  return (
+    <Demo
+      name="arabic-part"
+      title="An Arabic part on a page in another language"
+      hint="Arabic letters join, so tracking comes off inside anything marked lang=ar, not only when the whole page is in Arabic. The same tracked label in English keeps its spacing beside it."
+    >
+      <div className="grid grid-cols-2 gap-4">
+        <div lang="ar" dir="rtl" data-kit-ar="" className="lc-lbl rounded-lc-tile bg-white/4 px-4 py-3">
+          <span data-kit-ar-inner="" className="lc-chip-text">
+            جارٍ تحميل الحلبة
+          </span>
+        </div>
+        <div data-kit-en="" className="lc-lbl rounded-lc-tile bg-white/4 px-4 py-3">
+          <span data-kit-en-inner="" className="lc-chip-text">
+            Loading the circuit
+          </span>
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -655,6 +680,7 @@ export function AdditionsSection() {
         <StaggerOnce />
         <LateTrack />
         <MotionHelpers />
+        <ArabicPart />
       </div>
     </div>
   );

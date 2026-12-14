@@ -131,11 +131,17 @@
  * reads badly in Chinese, Korean and Arabic, so the display font's italic stays upright there. Arabic letters join, and
  * letter-spacing pulls them apart. Korean breaks lines between words, not inside them. These sit outside the Tailwind
  * layers so they win over the tracking utilities.
+ *
+ * The tracking comes off everything inside an Arabic element and off an Arabic element itself, so a part marked
+ * lang="ar" (the loading screen, before <html lang> is set) is drawn as the page in Arabic is. Over a page in Arabic it
+ * matches what `html:lang(ar) *` did, at the same weight (one pseudo-class, one type: `:not(html)`), so a part in
+ * another language there (release notes in English) keeps losing its tracking as before.
  */
 :lang(zh), :lang(ko), :lang(ar) {
   font-synthesis-style: none;
 }
-html:lang(ar) * {
+:lang(ar) :not(html),
+:lang(ar):not(html) {
   letter-spacing: normal;
 }
 :lang(ko) {
