@@ -25,8 +25,10 @@ import {
 import type { CareerKeepRacing, CareerSummary } from "./career-screen-types";
 import { keepRacingTarget } from "./career-view";
 import { KeepRacingLinks } from "./KeepRacingLinks";
+import { useLatched } from "./use-latched";
 import { focusOnHover } from "@/components/menu/useFocusNav";
-import { Button, Card, MediaTile, Modal, Overlay, Well, cx } from "@/components/ui";
+import { AchievementTile, Button, Card, CountingNumber, MedalBadge, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
+import type { IconName } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
 import { Icon } from "@/components/ui/icons";
@@ -50,7 +52,21 @@ import {
 
 type SeasonOutcomeKind = "promoted" | "complete" | "retry" | "over";
 
+/** Each season objective's icon, as an achievement */
+const OBJECTIVE_ICON: Partial<Record<string, IconName>> = {
+  poleThreat: "grid",
+  qualifyPro: "lapTimes",
+  podiumThreat: "podium",
+  consistent: "racingLine",
+  cleanRacer: "trackLimits",
+  leadTheCharge: "chequered",
+  putInTheWork: "drive",
+  fastestLap: "lapTimes",
+};
+
 const SeasonDebriefModal: React.FC<{
+  /** Shown; false keeps it drawn through its exit */
+  open?: boolean;
   record: SeasonRecord;
   outcome: SeasonOutcomeKind;
   parts: SeasonScoreParts | null;
@@ -66,6 +82,7 @@ const SeasonDebriefModal: React.FC<{
   onKeepRacing?: (target: CareerKeepRacing) => void;
   onContinue: () => void;
 }> = ({
+  open = true,
   record,
   outcome,
   parts,
@@ -166,7 +183,7 @@ const SeasonDebriefModal: React.FC<{
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onContinue}
       size="lg"
       title={isArchive ? seriesLabel : tx(`seasonOutcome.${outcome}`)}
@@ -206,24 +223,28 @@ const SeasonDebriefModal: React.FC<{
             <SeriesCarThumb carId={record.car} />
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="lc-body m-0 text-lc-chalk">{heroLine}</p>
+            {/* A podium season earns its medal: it springs in once as the season ends (still, opened from the history) */}
+            <div className="flex min-w-0 items-center gap-3">
+              {record.position >= 1 && record.position <= 3 && outcome !== "over" ? (
+                <MedalBadge place={record.position as 1 | 2 | 3} size="md" fresh={!isArchive} />
+              ) : null}
+              <p className="lc-body m-0 min-w-0 text-lc-chalk">{heroLine}</p>
+            </div>
             {promotedDrivers.length > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="lc-hint me-1">{tx("promotedAlongsideTitle")}</span>
                 {promotedDrivers.map((d) => (
-                  <span
-                    key={d.who}
-                    title={d.number !== null ? `#${d.number} ${d.code}` : d.code}
-                    className="inline-flex items-center gap-1.5 rounded-lc-row border border-lc-line bg-lc-carbon px-2 py-0.5 text-[12px] font-semibold text-lc-fog"
-                  >
-                    <span
-                      aria-hidden
-                      className="h-3 w-1 shrink-0 rounded-full bg-lc-slate"
-                      style={d.color ? { backgroundColor: d.color } : undefined}
-                    />
-                    {d.rank !== null ? <span className="lc-mono text-[11px] text-lc-slate">P{d.rank}</span> : null}
-                    {d.name}
-                  </span>
+                  <Tooltip key={d.who} content={d.number !== null ? `#${d.number} ${d.code}` : d.code}>
+                    <span className="inline-flex items-center gap-1.5 rounded-lc-row border border-lc-line bg-lc-carbon px-2 py-0.5 text-lc-caption font-semibold text-lc-fog">
+                      <span
+                        aria-hidden
+                        className="h-3 w-1 shrink-0 rounded-full bg-lc-slate"
+                        style={d.color ? { backgroundColor: d.color } : undefined}
+                      />
+                      {d.rank !== null ? <span className="lc-mono text-lc-micro text-lc-slate">P{d.rank}</span> : null}
+                      {d.name}
+                    </span>
+                  </Tooltip>
                 ))}
               </div>
             ) : null}
@@ -231,7 +252,11 @@ const SeasonDebriefModal: React.FC<{
         </div>
         <div className="flex shrink-0 flex-col items-start gap-0.5 sm:items-end">
           <span className="lc-hint">{tx("seasonScoreTotal")}</span>
-          <span className="lc-data text-[26px] leading-none text-lc-chalk">{format.number(record.score)}</span>
+          {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
+          <span className="lc-data text-[26px] leading-none text-lc-chalk">
+            {/* The season's total counts up once as it ends (the dialog's own pace: Continue never waits on it) */}
+            {isArchive ? format.number(record.score) : <CountingNumber value={record.score} from={0} duration="scene" />}
+          </span>
         </div>
       </Well>
 
@@ -267,14 +292,14 @@ const SeasonDebriefModal: React.FC<{
                     idx % 2 === 0 ? "bg-lc-well/80" : "bg-transparent",
                   )}
                 >
-                  <span className="lc-mono text-[12px] font-bold text-lc-slate">
+                  <span className="lc-mono text-lc-caption font-bold text-lc-slate">
                     {tx("roundTag", { round: idx + 1 })}
                   </span>
-                  <span className="min-w-0 truncate text-[13px] font-semibold text-lc-chalk">{info.name}</span>
+                  <span className="min-w-0 truncate text-lc-ui-sm font-semibold text-lc-chalk">{info.name}</span>
                   <div className="flex items-center justify-center gap-1">
                     {r ? (
                       <>
-                        <span className="lc-mono text-[12px] text-lc-slate">P{r.grid}</span>
+                        <span className="lc-mono text-lc-caption text-lc-slate">P{r.grid}</span>
                         <Icon name="next" size="xs" className="text-lc-dim" />
                         {r.dnf ? (
                           <Badge tone="bad" size="sm">
@@ -285,13 +310,13 @@ const SeasonDebriefModal: React.FC<{
                         )}
                       </>
                     ) : (
-                      <span className="lc-mono text-[12px] text-lc-slate">{tx("unranked")}</span>
+                      <span className="lc-mono text-lc-caption text-lc-slate">{tx("unranked")}</span>
                     )}
                   </div>
-                  <span className="lc-data text-end text-[13px] text-lc-fog phone:hidden">
+                  <span className="lc-data text-end text-lc-ui-sm text-lc-fog phone:hidden">
                     {r ? <bdi>+{r.points}</bdi> : tx("unranked")}
                   </span>
-                  <span className="lc-data text-end text-[13px] text-lc-chalk">
+                  <span className="lc-data text-end text-lc-ui-sm text-lc-chalk">
                     {r ? format.number(r.score) : tx("unranked")}
                   </span>
                 </div>
@@ -320,21 +345,26 @@ const SeasonDebriefModal: React.FC<{
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={tx("seasonObjectivesTitle")}>
             {archive && archive.objectives.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
+              // The season's objectives as achievements: one met wears its medal, one missed stays a silhouette (the
+              // words say which, for a screen reader too)
+              <div className="grid grid-cols-1 gap-2">
                 {archive.objectives.map((obj) => (
-                  <Well key={obj.kind} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className={cx("min-w-0 text-[13px] font-medium", obj.done ? "text-lc-chalk" : "text-lc-slate")}>
-                      {tx(`objective.${obj.kind}`, { target: obj.target })}
-                    </span>
-                    <Badge
-                      tone={obj.done ? "good" : "bad"}
-                      variant={obj.done ? "solid" : "soft"}
-                      size="sm"
-                      icon={obj.done ? "success" : "error"}
-                    >
-                      {obj.done ? tx("objectiveDone") : tx("objectiveFailed")}
-                    </Badge>
-                  </Well>
+                  <AchievementTile
+                    key={obj.kind}
+                    icon={OBJECTIVE_ICON[obj.kind] ?? "challenge"}
+                    title={tx(`objective.${obj.kind}`, { target: obj.target })}
+                    unlocked={obj.done}
+                    detail={tx("objectiveDone")}
+                    description={
+                      obj.done ? undefined : (
+                        <span className="inline-flex items-center gap-1 font-medium text-lc-loss">
+                          <Icon name="error" size="xs" />
+                          {tx("objectiveFailed")}
+                        </span>
+                      )
+                    }
+                    className="p-2.5"
+                  />
                 ))}
               </div>
             ) : (
@@ -353,12 +383,12 @@ const SeasonDebriefModal: React.FC<{
             <Card title={tx("seasonScoreTitle")}>
               <div className="flex flex-col gap-1">
                 {scoreLines.map((line) => (
-                  <div key={line.label} className="flex items-center justify-between gap-2 py-0.5 text-[13px]">
+                  <div key={line.label} className="flex items-center justify-between gap-2 py-0.5 text-lc-ui-sm">
                     <span className="text-lc-fog">{line.label}</span>
                     <span className="lc-data text-lc-chalk">{format.number(line.value)}</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between gap-2 border-t border-lc-line pt-1.5 text-[13px]">
+                <div className="flex items-center justify-between gap-2 border-t border-lc-line pt-1.5 text-lc-ui-sm">
                   <span className="text-lc-slate">{tx("seasonScoreMult")}</span>
                   <span className="lc-data text-lc-fog">
                     <bdi>× {parts.mult}</bdi>
@@ -366,6 +396,7 @@ const SeasonDebriefModal: React.FC<{
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="lc-row-label">{tx("seasonScoreTotal")}</span>
+                  {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
                   <span className="lc-data text-[20px] text-lc-chalk">{format.number(parts.score)}</span>
                 </div>
               </div>
@@ -378,6 +409,7 @@ const SeasonDebriefModal: React.FC<{
 };
 
 export const SeasonSummaryModal: React.FC<{
+  open?: boolean;
   summary: Extract<CareerSummary, { kind: "season" }>;
   run: CareerRun | undefined;
   content?: CareerContent;
@@ -385,8 +417,9 @@ export const SeasonSummaryModal: React.FC<{
   playerCode: string;
   onContinue: () => void;
   onKeepRacing?: (target: CareerKeepRacing) => void;
-}> = ({ summary, run, content, playerName, playerCode, onContinue, onKeepRacing }) => (
+}> = ({ open, summary, run, content, playerName, playerCode, onContinue, onKeepRacing }) => (
   <SeasonDebriefModal
+    open={open}
     record={summary.end.record}
     outcome={summary.end.outcome}
     parts={summary.end.parts}
@@ -402,13 +435,14 @@ export const SeasonSummaryModal: React.FC<{
 );
 
 export const SeasonArchiveModal: React.FC<{
+  open?: boolean;
   record: SeasonRecord;
   seasonNumber: number;
   run: CareerRun;
   playerName: string;
   playerCode: string;
   onClose: () => void;
-}> = ({ record, seasonNumber, run, playerName, playerCode, onClose }) => {
+}> = ({ open, record, seasonNumber, run, playerName, playerCode, onClose }) => {
   const series = seriesById(record.seriesId);
   // The series raced next (the season after this one), or the one under way
   const nextId = run.history[seasonNumber]?.seriesId ?? (seasonNumber === run.history.length ? run.season?.seriesId : undefined);
@@ -423,6 +457,7 @@ export const SeasonArchiveModal: React.FC<{
 
   return (
     <SeasonDebriefModal
+      open={open}
       record={record}
       outcome={outcome}
       parts={record.archive?.parts ?? null}
@@ -434,6 +469,29 @@ export const SeasonArchiveModal: React.FC<{
       isArchive
       promotedTo={next ? [next] : undefined}
       onContinue={onClose}
+    />
+  );
+};
+
+/** A season opened from a list: `view` null closes it, and the last season stays drawn while it leaves */
+export const SeasonArchiveDialog: React.FC<{
+  view: { record: SeasonRecord; seasonNumber: number; run?: CareerRun } | null;
+  run: CareerRun;
+  playerName: string;
+  playerCode: string;
+  onClose: () => void;
+}> = ({ view, run, playerName, playerCode, onClose }) => {
+  const shown = useLatched(view);
+  if (!shown) return null;
+  return (
+    <SeasonArchiveModal
+      open={view !== null}
+      record={shown.record}
+      seasonNumber={shown.seasonNumber}
+      run={shown.run ?? run}
+      playerName={playerName}
+      playerCode={playerCode}
+      onClose={onClose}
     />
   );
 };
@@ -486,6 +544,7 @@ export const StartSeasonConfirmModal: React.FC<{
         <div className="flex flex-col gap-0.5 py-2.5">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="lc-field-label">{tx("statRounds")}</dt>
+            {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
             <dd className="lc-data m-0 text-[15px] text-lc-chalk">
               {tx("roundsCount", { count: season.settings.circuits.length })}
             </dd>
@@ -496,12 +555,14 @@ export const StartSeasonConfirmModal: React.FC<{
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2.5">
           <dt className="lc-field-label">{tx("statPromotion")}</dt>
+          {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
           <dd className="lc-data m-0 text-[15px] text-lc-chalk">
             {tx("topN", { place: promo })} · <span className="lc-hint font-normal">{tx("carsCount", { count: season.race.gridSize })}</span>
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2.5">
           <dt className="lc-field-label">{tx("mulligans")}</dt>
+          {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
           <dd className="lc-data m-0 text-[15px] text-lc-chalk">
             {season.settings.mulligans} ·{" "}
             <span className="lc-hint font-normal">
@@ -565,10 +626,10 @@ export const ObjectivesRevealModal: React.FC<{
         </li>
         {season.objectives.map((obj) => (
           <li key={obj.kind} className="flex items-center justify-between gap-3 py-3">
-            <span className="text-[14px] font-medium text-lc-chalk">
+            <span className="text-lc-ui font-medium text-lc-chalk">
               {tx(`objective.${obj.kind}`, { target: obj.target })}
             </span>
-            <span className="lc-data shrink-0 text-[13px] text-lc-info">
+            <span className="lc-data shrink-0 text-lc-ui-sm text-lc-info">
               {tx("objectivesRevealBonus", { points: format.number(2000) })}
             </span>
           </li>
@@ -699,6 +760,7 @@ export const UnfinishedRoundDialog: React.FC<{
           <Icon name="warning" />
         </span>
         <div className="flex min-w-0 flex-col gap-2">
+          {/* ui-allow: text-arbitrary a dialog's question at the size of the kit's ConfirmDialog title */}
           <h2 id={titleId} className="lc-h3 text-[20px]">
             {tx("unfinishedTitle")}
           </h2>
@@ -822,7 +884,7 @@ export const CircuitPickerModal: React.FC<{
                 ) : null}
               </div>
               <div className="mt-auto flex items-center justify-between gap-2">
-                <span className="lc-mono text-[12px] text-lc-slate"><bdi>{(info.lengthM / 1000).toFixed(2)} km</bdi></span>
+                <span className="lc-mono text-lc-caption text-lc-slate"><bdi>{(info.lengthM / 1000).toFixed(2)} km</bdi></span>
                 <CareerCircuitOutline trackId={trackId} className="h-9 w-16 shrink-0" strokeClassName={chosen ? "stroke-lc-chalk" : "stroke-lc-slate"} />
               </div>
             </button>
@@ -954,7 +1016,7 @@ export const SeriesDetailContent: React.FC<{
         <Well role="note" className="flex items-start gap-2.5 px-3.5 py-3">
           <Icon name="time" size="sm" className="mt-0.5 shrink-0 text-lc-slate" />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[14px] font-semibold text-lc-chalk">{tx("notInThisVersion")}</span>
+            <span className="text-lc-ui font-semibold text-lc-chalk">{tx("notInThisVersion")}</span>
             <span className="lc-hint">{tx("seriesUnavailableBody")}</span>
           </span>
         </Well>
@@ -998,7 +1060,7 @@ export const SeriesDetailContent: React.FC<{
           <Well className="flex items-center justify-between gap-2 px-3 py-2">
             <span className="lc-hint">{tx("ladderMulligans")}</span>
             <div className="flex items-center gap-1.5">
-              <span className="lc-mono text-[12px] font-bold text-lc-chalk">
+              <span className="lc-mono text-lc-caption font-bold text-lc-chalk">
                 {liveStats.mulligansLeft}/{liveStats.mulligansTotal}
               </span>
               {liveStats.mulligansTotal > 0 ? (
@@ -1054,7 +1116,7 @@ export const SeriesDetailContent: React.FC<{
               <SeriesCarThumb carId={historyMatch.record.car} />
             </div>
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] font-semibold text-lc-chalk">{carTitle(historyMatch.record.car)}</span>
+              <span className="truncate text-lc-ui-sm font-semibold text-lc-chalk">{carTitle(historyMatch.record.car)}</span>
               <span className="lc-hint">
                 {tx("seasonNumber", { season: historyMatch.seasonNumber })} · {tx("historyObjectives", { done: historyMatch.record.objectivesDone, total: historyMatch.record.objectivesTotal })}
               </span>
@@ -1089,7 +1151,7 @@ export const SeriesDetailContent: React.FC<{
               <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lc-nub bg-lc-carbon">
                 <SeriesCarThumb carId={carId} />
               </div>
-              <span className="lc-row-label min-w-0 truncate text-[14px]">{carTitle(carId)}</span>
+              <span className="lc-row-label min-w-0 truncate text-lc-ui">{carTitle(carId)}</span>
             </Well>
           ))}
         </div>
@@ -1101,12 +1163,12 @@ export const SeriesDetailContent: React.FC<{
             {resolved.calendar.map((trackId, idx) => {
               const info = trackLabel(trackId);
               return (
-                <div key={trackId} className="flex items-center justify-between gap-2 py-0.5 text-[13px]">
+                <div key={trackId} className="flex items-center justify-between gap-2 py-0.5 text-lc-ui-sm">
                   <span className="min-w-0 truncate text-lc-chalk">
                     <span className="lc-mono me-2 text-lc-slate">{idx + 1}.</span>
                     {info.full}
                   </span>
-                  <span className="lc-mono shrink-0 text-[12px] text-lc-slate"><bdi>{(info.lengthM / 1000).toFixed(2)} km</bdi></span>
+                  <span className="lc-mono shrink-0 text-lc-caption text-lc-slate"><bdi>{(info.lengthM / 1000).toFixed(2)} km</bdi></span>
                 </div>
               );
             })}
@@ -1158,14 +1220,16 @@ export const SeriesDetailModal: React.FC<{
   onChoose: (seriesId: string) => void;
   onOpenRecord?: (record: SeasonRecord, seasonNumber: number) => void;
   onClose: () => void;
-}> = ({ series, content, run, canChoose, isSwitch, onChoose, onOpenRecord, onClose }) => {
+}> = ({ series: asked, content, run, canChoose, isSwitch, onChoose, onOpenRecord, onClose }) => {
   const tx = useTranslations("menu.career");
+  // Drawn as it was while it leaves
+  const series = useLatched(asked);
 
   if (!series) return null;
 
   return (
     <Modal
-      open
+      open={asked !== null}
       onClose={onClose}
       size="lg"
       title={seriesName(series, tx)}

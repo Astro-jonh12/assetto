@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl/react";
 import { Button, Card, Disclosure, Segmented, Select, SettingRow, TextField, Toggle } from "@/components/ui";
 import { Icon } from "@/components/ui/icons";
 import { CURSOR_ROW, cx, MOTION } from "@/components/ui/styles";
+import { Clipped } from "@/components/board/Clipped";
 import { focusOnHover } from "@/components/menu/useFocusNav";
 import { errorLogCopy, errorLogText, type LogEntry } from "@/lib/diagnostics/error-log";
 import {
@@ -417,9 +418,7 @@ const AddedRow: React.FC<{ label: string; value: string; locked?: boolean; on: b
   const cells = (
     <>
       <span className="text-lc-slate">{label}</span>
-      <span className={cx("line-clamp-2 min-w-0 break-words", on ? "text-lc-fog" : "text-lc-dim line-through")} title={value}>
-        {value}
-      </span>
+      <Clipped text={value} className={cx("line-clamp-2 min-w-0 break-words", on ? "text-lc-fog" : "text-lc-dim line-through")} />
     </>
   );
   const tx = useTranslations("menu.feedback");
@@ -700,6 +699,7 @@ export const RequestPanel: React.FC<{
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-7 text-lc-chalk">
       <div className="flex min-w-0 flex-col gap-4">
         {heading ? <h2 className="lc-h2">{tx("heading")}</h2> : null}
+        {/* ui-allow: text-arbitrary a page lead at the reading size (16 px, DESIGN section 3) */}
         <p className="m-0 text-[16px] leading-snug text-lc-fog">{copy.intro}</p>
         {content ? (
           <p className="lc-body m-0">{tx.rich("contentRules", { em: (chunks) => <span className="text-lc-chalk">{chunks}</span> })}</p>

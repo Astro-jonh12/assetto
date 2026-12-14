@@ -322,6 +322,8 @@
     "room": {
       "connected": "已连接 {count} 人",
       "connecting": "连接中",
+      "reconnecting": "重新连接中",
+      "waiting": "等待玩家加入",
       "notConnected": "未连接",
       "title": "私人房间",
       "codeAria": "房间代码 {code}",

@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} connecté(s)",
       "connecting": "Connexion",
+      "reconnecting": "Reconnexion",
+      "waiting": "En attente de joueurs",
       "notConnected": "Non connecté",
       "title": "Salon privé",
       "codeAria": "Code du salon {code}",

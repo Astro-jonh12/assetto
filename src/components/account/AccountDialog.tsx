@@ -123,6 +123,7 @@ export function AccountDialog({
       )}
     >
       <div ref={bodyRef} className="flex min-w-0 flex-col gap-2.5">
+        {/* ui-allow: text-arbitrary a dialog's question at the size of the kit's ConfirmDialog title */}
         <h2 id={titleId} className="lc-h3 text-[20px] text-balance">
           {title}
         </h2>

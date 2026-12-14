@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} bağlı",
       "connecting": "Bağlanılıyor",
+      "reconnecting": "Yeniden bağlanılıyor",
+      "waiting": "Oyuncular bekleniyor",
       "notConnected": "Bağlı değil",
       "title": "Özel oda",
       "codeAria": "Oda kodu {code}",

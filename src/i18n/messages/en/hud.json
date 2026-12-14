@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} connected",
       "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
+      "waiting": "Waiting for players",
       "notConnected": "Not connected",
       "title": "Private room",
       "codeAria": "Room code {code}",

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "use-intl/react";
 import { t as tr } from "@/i18n/runtime";
+import { text as libText } from "@/lib/text";
 import {
   hasTurnServer,
   loadUserTurnServer,
@@ -39,11 +40,12 @@ import { RACE_START_MODE_HINTS, RACE_START_MODE_LABELS, RACE_START_MODES, type R
 import { CARS, carClass, carClassesInUse } from "@/lib/cars/car-registry";
 import { getTrackInfo, TRACKS } from "@/lib/track-registry";
 import { roomTrackStatus } from "@/lib/mods/room-content";
-import { Button, Card, ConfirmDialog, Disclosure, Segmented, Select, SettingRow, Slider, Stepper, TextField, Toggle, Well } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Disclosure, Segmented, Select, SettingRow, Slider, Stepper, TextField, Toggle, Tooltip, Well } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { BadgeLegend, DriverBadges } from "@/components/ui/DriverBadges";
 import { AiTag, PlayerTag, SessionBadge } from "@/components/ui/badges";
 import { Icon } from "@/components/ui/icons";
+import { Clipped } from "@/components/board/Clipped";
 import { TrackQualityBadge } from "@/components/menu/menu-content-ui";
 import { useRaceDistance } from "@/components/menu/RaceRules";
 import { fetchBadges, roomNameBadges, type BadgeContext, type DriverBadge } from "@/lib/net/awards";
@@ -241,7 +243,7 @@ type ManualSdp =
 const pingTone = (ms: number) => (ms < 80 ? "good" : ms < 160 ? "warn" : "bad");
 
 function ReadValue({ children }: { children: React.ReactNode }) {
-  return <span className="text-[15px] leading-tight font-semibold text-lc-chalk">{children}</span>;
+  return <span className="lc-row-label">{children}</span>;
 }
 
 /** A sub-section of "More ways to connect": a plain heading and one line on what it is for */
@@ -263,9 +265,13 @@ function NetBadge({ stats }: { stats?: PeerNetStats }) {
   return (
     <>
       {stats.relayed ? (
-        <Badge size="sm" tone="info" icon="relay" title={tx("relayedTitle")}>
-          {tx("relayed")}
-        </Badge>
+        <Tooltip content={tx("relayedTitle")}>
+          <span className="inline-flex">
+            <Badge size="sm" tone="info" icon="relay">
+              {tx("relayed")}
+            </Badge>
+          </span>
+        </Tooltip>
       ) : null}
       {stats.rttMs == null ? (
         <Badge size="sm" variant="outline">
@@ -296,7 +302,7 @@ interface LobbyRow {
 function ReadRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-4 border-b border-white/5 py-1.5 last:border-b-0">
-      <dt className="shrink-0 text-[13px] font-medium text-lc-slate">{label}</dt>
+      <dt className="shrink-0 text-lc-ui-sm font-medium text-lc-slate">{label}</dt>
       <dd className="m-0 flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-end text-lc-ui leading-tight font-semibold text-lc-chalk">
         {children}
       </dd>
@@ -1090,14 +1096,12 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                 <div className="flex min-w-0 flex-[1_1_120px] flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     {p.number && !p.spectator ? (
-                      <span className="lc-data shrink-0 text-[13px] font-bold text-lc-chalk" title={tx("drivers.numberTitle", { number: p.number })}>
-                        #{p.number}
-                      </span>
+                      <Tooltip content={tx("drivers.numberTitle", { number: p.number })}>
+                        <span className="lc-data shrink-0 text-lc-ui-sm font-bold text-lc-chalk">#{p.number}</span>
+                      </Tooltip>
                     ) : null}
-                    <span className="lc-mono shrink-0 text-[12px] font-bold tracking-[0.08em] text-lc-slate">{p.code}</span>
-                    <span className="truncate text-[14px] font-semibold text-lc-chalk" title={p.name}>
-                      {p.name}
-                    </span>
+                    <span className="lc-mono shrink-0 text-lc-caption font-bold tracking-[0.08em] text-lc-slate">{p.code}</span>
+                    <Clipped text={p.name} className="truncate text-lc-ui font-semibold text-lc-chalk" />
                     <DriverBadges
                       badges={Object.hasOwn(driverBadges, driverNameKey(p.name)) ? driverBadges[driverNameKey(p.name)] : []}
                       compact
@@ -1107,10 +1111,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     />
                     {isMe ? <PlayerTag size="sm" /> : null}
                   </span>
-                  <span className="lc-hint truncate" title={p.team ? `${carName} · ${p.team}` : carName}>
-                    {carName}
-                    {p.team ? ` · ${p.team}` : ""}
-                  </span>
+                  <Clipped text={p.team ? `${carName} · ${p.team}` : carName} className="lc-hint truncate" />
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {qualifyingActive ? (
@@ -1130,45 +1131,51 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                     </Badge>
                   ) : null}
                   {p.sr !== undefined ? (
-                    <Badge size="sm" variant="outline" className="lc-mono" title={tx("drivers.safetyRatingTitle", { rating: p.sr.toFixed(1) })}>
-                      {tx("drivers.safetyRating", { grade: safetyGrade(p.sr) })}
-                    </Badge>
+                    <Tooltip content={tx("drivers.safetyRatingTitle", { rating: p.sr.toFixed(1) })}>
+                      <span className="inline-flex">
+                        <Badge size="sm" variant="outline" className="lc-mono">
+                          {tx("drivers.safetyRating", { grade: safetyGrade(p.sr) })}
+                        </Badge>
+                      </span>
+                    </Tooltip>
                   ) : null}
                   {outOfClass(p.vehicle) ? (
-                    <Badge size="sm" tone="warn" icon="warning" title={tx("drivers.wrongClassTitle", { class: requiredLabel })}>
-                      {tx("drivers.wrongClass")}
-                    </Badge>
+                    <Tooltip content={tx("drivers.wrongClassTitle", { class: requiredLabel })}>
+                      <span className="inline-flex">
+                        <Badge size="sm" tone="warn" icon="warning">
+                          {tx("drivers.wrongClass")}
+                        </Badge>
+                      </span>
+                    </Tooltip>
                   ) : null}
                   {!isMe ? <NetBadge stats={peerStats?.find((s) => s.peerId === p.peerId)} /> : null}
                   {isPrivate && raceRunning && raceDirector && !p.spectator ? (
-                    <Button size="sm" variant="ghost" title={tx("raceDirector.openTitle", { name: p.name })} onClick={() => setDirecting({ peerId: p.peerId, code: p.code, name: p.name })}>
-                      {tx("raceDirector.open")}
-                    </Button>
+                    <Tooltip content={tx("raceDirector.openTitle", { name: p.name })}>
+                      <Button size="sm" variant="ghost" onClick={() => setDirecting({ peerId: p.peerId, code: p.code, name: p.name })}>
+                        {tx("raceDirector.open")}
+                      </Button>
+                    </Tooltip>
                   ) : null}
                   {isHost && isPrivate && !isMe && !isHostPlayer(p) && onSetDirector ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title={p.director ? tx("drivers.unmakeDirectorTitle", { name: p.name }) : tx("drivers.makeDirectorTitle", { name: p.name })}
-                      onClick={() => onSetDirector(p.peerId, !p.director)}
-                    >
-                      {p.director ? tx("drivers.unmakeDirector") : tx("drivers.makeDirector")}
-                    </Button>
+                    <Tooltip content={p.director ? tx("drivers.unmakeDirectorTitle", { name: p.name }) : tx("drivers.makeDirectorTitle", { name: p.name })}>
+                      <Button size="sm" variant="ghost" onClick={() => onSetDirector(p.peerId, !p.director)}>
+                        {p.director ? tx("drivers.unmakeDirector") : tx("drivers.makeDirector")}
+                      </Button>
+                    </Tooltip>
                   ) : null}
                   {isHost && isPrivate && !raceRunning && onSetEntry ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title={tx("drivers.entryTitle", { name: p.name })}
-                      onClick={() => setEntryTarget({ peerId: p.peerId, name: p.name, number: p.number, team: p.team })}
-                    >
-                      {tx("drivers.entry")}
-                    </Button>
+                    <Tooltip content={tx("drivers.entryTitle", { name: p.name })}>
+                      <Button size="sm" variant="ghost" onClick={() => setEntryTarget({ peerId: p.peerId, name: p.name, number: p.number, team: p.team })}>
+                        {tx("drivers.entry")}
+                      </Button>
+                    </Tooltip>
                   ) : null}
                   {isHost && isPrivate && !isMe && !isHostPlayer(p) && onKickPlayer ? (
-                    <Button size="sm" variant="ghost" title={tx("drivers.kickTitle", { name: p.name })} onClick={() => setKickTarget({ peerId: p.peerId, name: p.name })}>
-                      {tx("drivers.kick")}
-                    </Button>
+                    <Tooltip content={tx("drivers.kickTitle", { name: p.name })}>
+                      <Button size="sm" variant="ghost" onClick={() => setKickTarget({ peerId: p.peerId, name: p.name })}>
+                        {tx("drivers.kick")}
+                      </Button>
+                    </Tooltip>
                   ) : null}
                   {!qualifyingActive && !p.spectator ? (
                     p.ready ? (
@@ -1195,15 +1202,15 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                 <span aria-hidden className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: a.color }} />
                 <div className="flex min-w-0 flex-[1_1_120px] flex-col">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="lc-mono shrink-0 text-[12px] font-bold tracking-[0.08em] text-lc-slate">{a.code}</span>
-                    <span className="truncate text-[14px] font-semibold text-lc-chalk" title={a.name}>
-                      {a.name}
-                    </span>
-                    <AiTag size="sm" title={tx("drivers.aiTitle")} />
+                    <span className="lc-mono shrink-0 text-lc-caption font-bold tracking-[0.08em] text-lc-slate">{a.code}</span>
+                    <Clipped text={a.name} className="truncate text-lc-ui font-semibold text-lc-chalk" />
+                    <Tooltip content={tx("drivers.aiTitle")}>
+                      <span className="inline-flex">
+                        <AiTag size="sm" />
+                      </span>
+                    </Tooltip>
                   </span>
-                  <span className="lc-hint truncate" title={carName}>
-                    {carName}
-                  </span>
+                  <Clipped text={carName} className="lc-hint truncate" />
                 </div>
                 {qualifyingActive ? (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1294,7 +1301,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
               </Button>
             ) : null}
             {!raceRunning && !qualifyingActive && effectiveStartBlocked ? (
-              <p className="m-0 text-center text-[12px] font-medium text-lc-caution">{effectiveStartBlocked}</p>
+              <p className="m-0 text-center text-lc-caption font-medium text-lc-caution">{effectiveStartBlocked}</p>
             ) : null}
           </div>
         ) : (
@@ -1367,15 +1374,30 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
     );
   };
 
+  // "Signaling" is several things: an open room with nobody in it yet waits, a dropped one reconnects, the rest
+  // connects. The connection's own line tells them apart (in the same words, from the same runtime)
+  const statusRoom = p2pStatus?.roomCode ?? "";
+  const linking: "waiting" | "reconnecting" | "connecting" | null =
+    p2pState !== "signaling"
+      ? null
+      : statusRoom && p2pStatus?.statusText === libText("game.connection.roomOpen", { code: statusRoom })
+        ? "waiting"
+        : statusRoom && p2pStatus?.statusText === libText("game.connection.reconnectingRoom", { code: statusRoom })
+          ? "reconnecting"
+          : "connecting";
   const roomStatus =
     hostedCode || connected > 0 || p2pState !== "idle" ? (
       p2pState === "connected" ? (
         <Badge tone="good" dot>
           {tx("room.connected", { count: connected })}
         </Badge>
-      ) : p2pState === "signaling" ? (
+      ) : linking === "waiting" ? (
+        <Badge tone="info" dot>
+          {tx("room.waiting")}
+        </Badge>
+      ) : linking ? (
         <Badge tone="warn" dot>
-          {tx("room.connecting")}
+          {tx(linking === "reconnecting" ? "room.reconnecting" : "room.connecting")}
         </Badge>
       ) : p2pState === "error" ? (
         <Badge tone="bad" icon="error">
@@ -1395,7 +1417,15 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
       {/* The connection the player waits on, read out as it changes (the badge on the room card says it on screen;
           an error is also an alert under the field or the room) */}
       <span className="sr-only" aria-live="polite">
-        {p2pState === "connected" ? tx("room.connected", { count: connected }) : p2pState === "signaling" ? tx("room.connecting") : ""}
+        {p2pState === "connected"
+          ? tx("room.connected", { count: connected })
+          : linking === "waiting"
+            ? tx("room.waiting")
+            : linking === "reconnecting"
+              ? tx("room.reconnecting")
+              : linking
+                ? tx("room.connecting")
+                : ""}
       </span>
       {/* The last online race's replay, until the next race starts */}
       {lastRaceReplay ? (
@@ -1419,6 +1449,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
             <>
               <Well className="flex flex-col gap-1 px-4 py-3">
                 <span
+                  // ui-allow: text-arbitrary a code to read out and type, at display size
                   className="lc-mono text-[40px] leading-none font-bold tracking-[0.14em] break-all text-lc-chalk sm:text-[46px]"
                   aria-label={streamer ? tx("room.codeHiddenAria") : tx("room.codeAria", { code: hostedCode })}
                 >
@@ -1580,8 +1611,8 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
           <Well className="flex min-h-11 min-w-0 items-center gap-2.5 py-1 pe-1 ps-3.5" aria-label={tx("room.racingAs", { name: profile.name })}>
             {/* The driver's own colour: data */}
             <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: profile.color }} />
-            <span className="lc-mono text-[12px] font-bold tracking-[0.08em] text-lc-slate">{profile.code}</span>
-            <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{profile.name}</span>
+            <span className="lc-mono text-lc-caption font-bold tracking-[0.08em] text-lc-slate">{profile.code}</span>
+            <span className="min-w-0 flex-1 truncate text-lc-ui font-semibold">{profile.name}</span>
             {onOpenProfile ? (
               <Button size="sm" variant="ghost" icon={<Icon name="edit" />} onClick={onOpenProfile}>
                 {tx("room.edit")}
@@ -1670,7 +1701,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
                   error={sdpError || undefined}
                 />
                 {sdp.stage === "accepted" ? (
-                  <p className="m-0 flex items-center gap-2 text-[13px] font-medium text-lc-gain">
+                  <p className="m-0 flex items-center gap-2 text-lc-ui-sm font-medium text-lc-gain">
                     <Icon name="success" size="xs" />
                     {tx("connect.answerAccepted")}
                   </p>

@@ -36,6 +36,7 @@ import { PositionBadge } from "@/components/ui/badges/PositionBadge";
 import { Icon } from "@/components/ui/icons";
 import type { IconName } from "@/components/ui/icons/registry";
 import { cx } from "@/components/ui/styles";
+import { Clipped } from "./Clipped";
 import { BoardError, BoardSkeleton } from "./board-table";
 
 export interface HallOfFameProps {
@@ -78,12 +79,10 @@ const PodiumRow: React.FC<{ place: PodiumPlace; mine: boolean }> = ({ place, min
         <Badge size="sm" tone={m.tone} variant={m.variant} icon={m.icon} aria-label={tx("medal", { place: m.place })}>
           {tx("medalShort", { place: m.place })}
         </Badge>
-        <span dir="auto" className={`truncate text-[14px] font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} title={place.name}>
-          {place.name}
-        </span>
+        <Clipped dir="auto" text={place.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
       </span>
       {place.lapTimeMs !== null ? (
-        <span className="lc-mono shrink-0 text-[13px] font-bold text-lc-fog">{formatLapTime(place.lapTimeMs)}</span>
+        <span className="lc-mono shrink-0 text-lc-ui-sm font-bold text-lc-fog">{formatLapTime(place.lapTimeMs)}</span>
       ) : null}
     </li>
   );
@@ -101,11 +100,11 @@ const EventBlock: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {/* "2026-W47" left to right, or a right-to-left page shows "W47-2026" */}
-          <span dir="ltr" className="lc-mono text-[13px] font-bold text-lc-chalk">
+          <span dir="ltr" className="lc-mono text-lc-ui-sm font-bold text-lc-chalk">
             {event.event}
           </span>
-          {circuitLabel ? <span className="text-[14px] font-semibold text-lc-chalk">{circuitLabel}</span> : null}
-          {carLabel ? <span className="text-[13px] text-lc-fog">{carLabel}</span> : null}
+          {circuitLabel ? <span className="text-lc-ui font-semibold text-lc-chalk">{circuitLabel}</span> : null}
+          {carLabel ? <span className="text-lc-ui-sm text-lc-fog">{carLabel}</span> : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <Badge size="sm" tone={event.physics === "v2" ? "info" : "neutral"} variant="outline">
@@ -161,7 +160,7 @@ const RecordHoldersCard: React.FC<{
             aria-pressed={activeClass === "all"}
             onClick={() => setSelectedClass("all")}
             className={cx(
-              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lc-nub border px-2.5 text-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-lc-volt focus-visible:outline-none",
+              "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lc-nub border px-2.5 text-lc-caption font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-lc-volt focus-visible:outline-none",
               activeClass === "all"
                 ? "border-white/15 bg-white/12 text-lc-chalk"
                 : "border-white/7 bg-lc-void/40 text-lc-fog hover:border-white/12 hover:text-lc-chalk",
@@ -179,7 +178,7 @@ const RecordHoldersCard: React.FC<{
                 aria-pressed={active}
                 onClick={() => setSelectedClass(classId)}
                 className={cx(
-                  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lc-nub border px-2.5 text-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-lc-volt focus-visible:outline-none",
+                  "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lc-nub border px-2.5 text-lc-caption font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-lc-volt focus-visible:outline-none",
                   active
                     ? badgeToneClass({ color: meta.color }, "soft")
                     : "border-white/7 bg-lc-void/40 text-lc-fog hover:border-white/12 hover:text-lc-chalk",
@@ -212,14 +211,8 @@ const RecordHoldersCard: React.FC<{
               <span className="flex min-w-0 items-center gap-2.5">
                 <PositionBadge position={i + 1} player={mine} size="sm" className="min-w-10" />
                 <span className="flex min-w-0 flex-col">
-                  <span dir="auto" className={`truncate text-[14px] font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} title={h.name}>
-                    {h.name}
-                  </span>
-                  {summary ? (
-                    <span className="lc-hint truncate" title={summary}>
-                      {summary}
-                    </span>
-                  ) : null}
+                  <Clipped dir="auto" text={h.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
+                  {summary ? <Clipped text={summary} className="lc-hint truncate" /> : null}
                 </span>
               </span>
               <DriverBadges
@@ -328,9 +321,7 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <PositionBadge position={i + 1} player={mine} size="sm" className="min-w-10" />
-                    <span dir="auto" className={`truncate text-[14px] font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} title={d.name}>
-                      {d.name}
-                    </span>
+                    <Clipped dir="auto" text={d.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
                     {goats.has(d.nameKey) ? <DriverBadges badges={GOAT_BADGES} compact /> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">

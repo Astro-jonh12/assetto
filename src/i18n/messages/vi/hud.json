@@ -322,6 +322,8 @@
     "room": {
       "connected": "{count} đã kết nối",
       "connecting": "Đang kết nối",
+      "reconnecting": "Đang kết nối lại",
+      "waiting": "Đang chờ người chơi",
       "notConnected": "Chưa kết nối",
       "title": "Phòng riêng",
       "codeAria": "Mã phòng {code}",

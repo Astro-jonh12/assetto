@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useFormatter, useTranslations } from "use-intl/react";
 import type { CareerSeries } from "@/lib/career/ladder";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/lib/career/career-state";
 import { Card, cx } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
-import { ObjectiveRow, StandingsTable, StatTile, aiLevelLabel, seriesName, trackLabel } from "./career-ui";
+import { CountedText, ObjectiveRow, StandingsTable, StatTile, aiLevelLabel, seriesName, trackLabel } from "./career-ui";
 import { ScoreBreakdown } from "./ScoreBreakdown";
 import { roundAiOf, roundScoreView, seasonUpTo } from "./career-view";
 
@@ -21,6 +21,9 @@ import { roundAiOf, roundScoreView, seasonUpTo } from "./career-view";
  * line (its multiplier and score the stored ones), the objectives as the round left them. The race-done state of the
  * Next race card (with Advance and Retry in `actions`) and a past round opened from the Schedule or Scoring view
  */
+/** Race-done pages whose totals have counted up, by career and round: once each while the game is open */
+const COUNTED = new Set<string>();
+
 export const RoundDebrief: React.FC<{
   run: CareerRun | undefined;
   series: CareerSeries | undefined;
@@ -62,6 +65,15 @@ export const RoundDebrief: React.FC<{
   const curr = useMemo(() => (season ? seasonUpTo(season, roundIndex) : null), [season, roundIndex]);
   const prev = useMemo(() => (season && roundIndex > 0 ? seasonUpTo(season, roundIndex - 1) : null), [season, roundIndex]);
   const seasonRaceScore = curr ? curr.rounds.reduce((a, r) => a + (r?.score ?? 0), 0) : null;
+  // The race-done page (Advance among its actions), not a past round opened later
+  const raceDone = Boolean(actions);
+  // Its season totals count up the first time it shows, not again on a return from another tab (nor in the copy a tab
+  // change leaves behind for a moment)
+  const countKey = `${run?.id ?? ""}:${series?.id ?? ""}:${roundIndex}`;
+  const countUp = raceDone && !COUNTED.has(countKey);
+  useEffect(() => {
+    if (raceDone) COUNTED.add(countKey);
+  }, [raceDone, countKey]);
 
   const myIdx = after.findIndex((r) => r.who === "me");
   const myPlace = myIdx >= 0 ? myIdx + 1 : after.length;
@@ -91,6 +103,7 @@ export const RoundDebrief: React.FC<{
     <div className="flex min-w-0 flex-col gap-3 short:gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-1.5">
+          {/* ui-allow: text-arbitrary a display heading stepped down for a short screen or a long name */}
           {!hideTitle ? <h2 className="lc-h2 m-0 text-lc-chalk short:text-[22px]">{track.name}</h2> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="info" size="sm">
@@ -126,7 +139,7 @@ export const RoundDebrief: React.FC<{
             <span className="inline-flex items-baseline gap-1.5">
               <span>P{myPlace}</span>
               {moved !== 0 ? (
-                <span className={cx("lc-mono text-[12px] font-bold", moved > 0 ? "text-lc-gain" : "text-lc-loss")}>
+                <span className={cx("lc-mono text-lc-caption font-bold", moved > 0 ? "text-lc-gain" : "text-lc-loss")}>
                   {moved > 0 ? tx("placesGained", { count: moved }) : tx("placesLost", { count: -moved })}
                 </span>
               ) : null}
@@ -137,12 +150,27 @@ export const RoundDebrief: React.FC<{
         <StatTile
           label={tx("raceSummaryPoints")}
           value={tx("schedulePoints", { points: result.points })}
-          sub={myRow ? tx("raceSummarySeasonPoints", { points: format.number(myRow.points) }) : undefined}
+          sub={
+            myRow ? (
+              // Just raced (the race-done page): the season's points count up from what they were before it, once
+              raceDone ? (
+                <CountedText text={(points) => tx("raceSummarySeasonPoints", { points })} value={myRow.points} from={countUp ? before.find((r) => r.who === "me")?.points : undefined} duration="scene" />
+              ) : (
+                tx("raceSummarySeasonPoints", { points: format.number(myRow.points) })
+              )
+            ) : undefined
+          }
         />
         <StatTile
           label={tx("scoreTotal")}
           value={`+${format.number(result.score)}`}
-          sub={seasonRaceScore !== null ? tx("raceSummarySeasonTotal", { score: format.number(seasonRaceScore) }) : undefined}
+          sub={
+            seasonRaceScore === null ? undefined : raceDone ? (
+              <CountedText text={(score) => tx("raceSummarySeasonTotal", { score })} value={seasonRaceScore} from={countUp ? seasonRaceScore - result.score : undefined} duration="scene" />
+            ) : (
+              tx("raceSummarySeasonTotal", { score: format.number(seasonRaceScore) })
+            )
+          }
         />
       </div>
 
