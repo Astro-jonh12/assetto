@@ -2,6 +2,7 @@
 
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { t as tr } from "@/i18n/runtime";
+import { CATALOGS, resolveLocale, SOURCE_LOCALE } from "@/i18n/catalogs";
 import { RenderProfiler } from "@/components/dev/RenderProfiler";
 import { HOSTED_ORIGIN } from "@/lib/hosted-content";
 import { registerAssetCache } from "@/lib/service-worker";
@@ -35,6 +36,10 @@ const loadBootModules = () =>
 const perfRequested = () => new URLSearchParams(window.location.search).getAll("perf").includes("1");
 const loadProfiler = () => import("@/lib/render/load-profiler");
 import { Button, notifications, notify, useNotifications } from "@/components/ui";
+import { LIGHTS, LOADING_ROOT, LoadingShell } from "@/components/menu/LoadingShell";
+import { centreFrame, ultrawideFrame, type UiFrame } from "@/lib/display/ui-frame";
+import { tripleFits } from "@/lib/display/screen-layout";
+import { useSavedInterfaceSettings } from "@/lib/settings/ui-prefs";
 import {
   beginTrackLoad,
   browserStore,
@@ -166,6 +171,57 @@ function pageStartAdvice(store: Store, gpu: GpuClass, touch: boolean): PageStart
   return browser ? { kind: "browser", browser } : null;
 }
 
+/**
+ * The loading screen's first frame (the route's placeholder, LoadingShell) while the circuit's data and the simulator's
+ * code arrive: the simulator's own loading screen then takes over with nothing on the screen moving. On three screens
+ * (or a 32:9 one) in the frame the simulator keeps its UI to (LibreCorsaSimulator.tsx `uiFrameRect`), as its loading
+ * screen will be
+ */
+const WaitingShell: React.FC = () => {
+  const shell = (
+    <div className={LOADING_ROOT} {...waitingLanguage()}>
+      <LoadingShell
+        value={0}
+        percent={0}
+        lit={0}
+        lightsOut={false}
+        lightsLabel={tr("menu.loading.lights", { lit: "0", total: String(LIGHTS) })}
+        stage={tr("menu.loading.startingUp")}
+      />
+    </div>
+  );
+  const frame = waitingFrame();
+  return frame ? (
+    <div className="absolute inset-y-0" style={{ left: frame.x, width: frame.w, containerType: "size", contain: "layout paint" }}>
+      {shell}
+    </div>
+  ) : (
+    shell
+  );
+};
+
+/**
+ * The language and direction the page is about to take (the i18n runtime sets them on <html> once the language's
+ * messages are in, as applyLanguage chooses it): the shell lays itself out and picks its fonts that way from its first
+ * frame, so a right-to-left language does not flip it under the player
+ */
+function waitingLanguage(): { lang?: string; dir?: "rtl" } {
+  if (typeof window === "undefined") return {};
+  const link = new URLSearchParams(window.location.search).get("lang");
+  const browser = navigator.languages?.length ? navigator.languages : [navigator.language];
+  const target = link && (link in CATALOGS || link === SOURCE_LOCALE) ? link : resolveLocale(loadPlayerSettings().ui.language, browser);
+  const catalog = CATALOGS[target];
+  return catalog ? { lang: target, dir: catalog.dir === "rtl" ? "rtl" : undefined } : {};
+}
+
+/** The simulator's UI frame as it will start: the centre screen of three (the saved screens setting), or 32:9's */
+function waitingFrame(): UiFrame | null {
+  if (typeof window === "undefined") return null;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return loadPlayerSettings().screens.mode === "triple" && tripleFits(w, h) ? centreFrame(w, h) : ultrawideFrame(w, h);
+}
+
 /** Checked once per page load so React StrictMode's doubled mount effect sees the same crash-guard result */
 let crashedLoadChecked = false;
 let crashedLoadResult: TrackLoadGuard | null = null;
@@ -194,6 +250,9 @@ function StartAdvice({ advice, onDismiss }: { advice: PageStartAdvice | null; on
 export const TrackGate: React.FC = () => {
   // The live count on the title screen: a heartbeat a minute while this page is in view, across circuit reloads
   useLiveHeartbeat();
+  // The saved interface size (and units, palette) before the simulator reads its save: the loading screen's first frame
+  // below is drawn at the size the simulator's own will be
+  useSavedInterfaceSettings();
   const [trackId, setTrackId] = useState<string | null>(null);
   /** The circuit the simulator is mounted on (null before the first load lands) */
   const trackIdRef = useRef<string | null>(null);
@@ -424,11 +483,11 @@ export const TrackGate: React.FC = () => {
       </NoCircuit>
     );
   }
-  if (!trackId) return null;
+  if (!trackId) return <WaitingShell />;
   return (
     <>
       <RenderProfiler id="sim">
-        <Suspense fallback={null}>
+        <Suspense fallback={<WaitingShell />}>
           <LibreCorsaSimulator key={`${trackId}:${mount}`} trackId={trackId} onSelectTrack={select} onRestart={restart} />
         </Suspense>
       </RenderProfiler>

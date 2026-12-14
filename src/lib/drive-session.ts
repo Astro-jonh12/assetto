@@ -1335,8 +1335,9 @@ export class DriveSession {
     this.setPhase = (phase) => {
       appPhaseNow = phase;
       // Back behind the loading screen (a drive asked for before the circuit was ready): its warm-up may run now;
-      // arriving on the title screen may start the non-blocking background circuit warm-up
-      if (phase === "loading" || phase === "title") recheckAssets();
+      // arriving on the title screen or the first-run setup (the garage behind both) may start the non-blocking
+      // background circuit warm-up
+      if (phase === "loading" || phase === "title" || phase === "wizard") recheckAssets();
     };
     this.setPreferMenu = (prefer) => {
       if (preferMenuNow === prefer) return;
@@ -6200,23 +6201,29 @@ export class DriveSession {
             if (!disposed) {
               menuWarmupSettled = true;
               setMenuReady(true);
+              // An early circuit's parse waited for this (checkAssets)
+              if (builtCircuit.modelBytesEarly) recheckAssets();
             }
           });
       });
     };
     /**
-     * Background circuit warm-up while the player is in the showroom (`appPhase === "title"`): compiles the circuit's
-     * shaders/pipelines in tiny non-blocking slices and trickle-uploads its textures so clicking Drive hits a warm
-     * cache without hitching showroom frames. Stops immediately if the player hits Drive or leaves the title screen.
+     * Background circuit warm-up while the player is in the showroom (`appPhase === "title"`, or the first-run setup
+     * over the same garage: Drive's first press goes there, and its end brought a cold second loading screen):
+     * compiles the circuit's shaders/pipelines in tiny non-blocking slices and trickle-uploads its textures so clicking
+     * Drive hits a warm cache without hitching showroom frames. Stops immediately if the player hits Drive or leaves
+     * the garage.
      */
     const BG_UPLOAD_BYTES = 4 * 1024 * 1024;
     let bgWarmupStarted = false;
     const bgUploadedTextures = new WeakSet<THREE.Texture>();
+    /** The garage is up behind the menus (the title screen, the first-run setup): the background warm-up may run */
+    const inGarage = () => appPhaseNow === "title" || appPhaseNow === "wizard";
     const startBackgroundCircuitWarmup = () => {
       if (bgWarmupStarted || warmupStarted || warmupSettled || disposed || gpuLost) return;
       bgWarmupStarted = true;
-      noteLoadStep("title: circuit warm-up in the background");
-      const bgStop = () => disposed || gpuLost || warmupStarted || warmupSettled || appPhaseNow !== "title";
+      noteLoadStep(`${appPhaseNow}: circuit warm-up in the background`);
+      const bgStop = () => disposed || gpuLost || warmupStarted || warmupSettled || !inGarage();
       void (async () => {
         await afterPaint();
         await afterPaint();
@@ -6313,7 +6320,7 @@ export class DriveSession {
         } catch (err) {
           console.warn("[gpu] background circuit warm-up stopped early (Drive will finish it)", err);
         } finally {
-          if (!warmupStarted && !warmupSettled && appPhaseNow !== "title") bgWarmupStarted = false;
+          if (!warmupStarted && !warmupSettled && !inGarage()) bgWarmupStarted = false;
         }
       })();
     };
@@ -6367,16 +6374,23 @@ export class DriveSession {
     const checkAssets = () => {
       if (disposed) return;
       const tasks = assetProgress.get().tasks;
+      // Early circuit bytes (modelBytesEarly) once the car's own are in: at low priority through the car's parse and the
+      // garage's warm-up, never beside the car's download, which keeps the bandwidth to itself (2116269d7). A length
+      // the server did not give waits for the car to settle
+      const carBytesIn = tasks.some((t) => t.id === "car" && (settledTask(t) || (t.totalBytes > 0 && t.loadedBytes >= t.totalBytes)));
+      if (builtCircuit.modelBytesEarly && carBytesIn) builtCircuit.startModelBytes();
       if (tasks.filter((t) => t.id === "car").every(settledTask)) {
-        triggerTrackLoad();
+        // Early bytes already coming in: heading for the menus, the circuit's parse waits for the garage's warm-up so the
+        // two never share the main thread; else (or a drive waiting for it) it goes now, as the deferred download does
+        if (!builtCircuit.modelBytesEarly || menuWarmupSettled || !preferMenuNow) triggerTrackLoad();
         if (!menuWarmupStarted) startMenuWarmup();
       }
       if (warmupStarted) return;
       const settled = tasks.filter((t) => t.id !== "shaders").every(settledTask);
       if (!settled) return;
-      // Already in the showroom/title screen: trickle-compile the circuit and upload its textures in the background
-      // without stalling the showroom, so clicking Drive later hits a warm cache.
-      if (appPhaseNow === "title") {
+      // Already in the showroom (the title screen, or the first-run setup over it): trickle-compile the circuit and
+      // upload its textures in the background without stalling the showroom, so clicking Drive later hits a warm cache.
+      if (inGarage()) {
         startBackgroundCircuitWarmup();
         return;
       }

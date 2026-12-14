@@ -217,6 +217,7 @@ Append query parameters to `https://librecorsa.org/play` (or `http://localhost:3
 | `lang` | `?lang=tr`, `?lang=en-XA` | Overrides UI language (`en-XA` enables bracketed pseudo-localisation for translation checks) |
 | `perf` | `?perf=1` | Enables the 10-second session **Performance report** recorder and the load report in Pause > Quick settings (see [Measuring load time](#measuring-load-time)) |
 | `scenario` | `?perf=1&scenario=cold` | Labels the load report (letters, digits, spaces, `_`, `.` and `-`, up to 40 characters) |
+| `earlycircuit` | `?earlycircuit=0` | The circuit's download waits for the car to be set up, as before; by default (menus first, a browser that takes fetch priority, not a phone or Xbox) it starts at low priority once the car's bytes are in. To compare the two orders in the load report |
 | `mods` | `?mods=off` | Safe mode (desktop app and dev server): lists installed mod packages in the Mods panel without loading their content |
 | `colliders` | `?colliders=1` | Renders physics collider surfaces overlaid on the 3D circuit |
 | `profile` | `?profile` | Enables the on-screen render profiler overlay |

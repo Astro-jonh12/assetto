@@ -4556,26 +4556,29 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
         text={tx("soundOnFirstInput")}
       />
 
-      {loadingVisible ? (
-        // Under the GPU notice it takes no press: the notice's own buttons would start it too
-        <LoadingScreen
-          track={track}
-          carId={carId}
-          // Ready once the circuit is, or (nothing waiting to go out on it) once the car is in: the menus then show in the
-          // garage while the circuit finishes loading behind them. Over a renderer swap (swapCover), only once the new
-          // session's circuit is warmed up: the menus' early offer would show its empty canvas while the shaders build
-          ready={
-            !gpuNoticeKind &&
-            (swapCover === null ? assetsReady || offerMenu : assetsReady && session !== null && session !== swapCover.from)
-          }
-          cameraKey={settings.keys.camera[0]}
-          freeCameraKey={settings.keys.freeCamera[0]}
-          tvCameraKey={settings.keys.tvCamera[0]}
-          lineKey={settings.keys.racingLine[0]}
-          onStart={handleLoadingStart}
-          onDone={handleLoadingDone}
-        />
-      ) : null}
+      {/* Under the GPU notice it takes no press: the notice's own buttons would start it too. Taken down, it fades out
+          over the session in its own time */}
+      <LoadingScreen
+        visible={loadingVisible}
+        // What it waits for: the menus while nothing waits to go out on the circuit (its words), else the track
+        waitingFor={preferMenu ? "menus" : "track"}
+        newSession={swapCover !== null}
+        track={track}
+        carId={carId}
+        // Ready once the circuit is, or (nothing waiting to go out on it) once the car is in: the menus then show in the
+        // garage while the circuit finishes loading behind them. Over a renderer swap (swapCover), only once the new
+        // session's circuit is warmed up: the menus' early offer would show its empty canvas while the shaders build
+        ready={
+          !gpuNoticeKind &&
+          (swapCover === null ? assetsReady || offerMenu : assetsReady && session !== null && session !== swapCover.from)
+        }
+        cameraKey={settings.keys.camera[0]}
+        freeCameraKey={settings.keys.freeCamera[0]}
+        tvCameraKey={settings.keys.tvCamera[0]}
+        lineKey={settings.keys.racingLine[0]}
+        onStart={handleLoadingStart}
+        onDone={handleLoadingDone}
+      />
 
       {/* A broadcast feed: nothing over the race but its own graphics, the card between races */}
       {broadcast ? null : (
