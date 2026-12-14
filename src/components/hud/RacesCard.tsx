@@ -12,6 +12,8 @@ import {
   type ScheduledRaceInfo,
   type WeekStanding,
 } from "@/lib/net/race-results";
+import { hasSupporterBadge } from "@/lib/net/awards";
+import { badgesFor, useDriverBadges } from "@/components/board/board-table";
 import { challengeAt } from "@/lib/net/weekly-challenge";
 import { startTypeForClass, vehicleClassOf } from "@/lib/net/wire";
 import { raceStartSuffix } from "@/lib/sim/race-setup";
@@ -410,6 +412,7 @@ function useRaceResults(driverName: string | undefined, entryState: ScheduledRac
 /** This week's top five by wins then podiums, and the player's record in one line */
 const RaceResultsLines: React.FC<{ standings: WeekStanding[]; record: DriverRecord | null }> = ({ standings, record }) => {
   const tx = useTranslations("hud.racesCard");
+  const badges = useDriverBadges(standings.slice(0, 5).map((s) => s.name));
   return (
     <div className="flex flex-col gap-2 border-t border-lc-line pt-4">
       {standings.length === 0 ? null : (
@@ -420,7 +423,7 @@ const RaceResultsLines: React.FC<{ standings: WeekStanding[]; record: DriverReco
             <li key={`${s.name}-${i}`} className="flex h-9 items-center justify-between gap-3 border-b border-white/5 last:border-b-0">
               <span className="flex min-w-0 items-center gap-2.5">
                 <PositionBadge position={i + 1} size="sm" className="min-w-10" />
-                <Clipped text={s.name} className="truncate text-lc-ui font-semibold" />
+                <Clipped text={s.name} className={`truncate text-lc-ui font-semibold ${hasSupporterBadge(badgesFor(badges, s.name)) ? "text-lc-green" : ""}`} />
               </span>
               <span className="lc-mono shrink-0 text-lc-caption font-bold text-lc-fog">
                 {tx("winsPodiums", { wins: s.wins, podiums: s.podiums })}

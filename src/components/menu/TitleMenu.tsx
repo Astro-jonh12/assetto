@@ -393,7 +393,7 @@ const CreditSupporters: React.FC = () => {
       <p className="lc-body m-0 max-w-[70ch]">{tx("supportersBody")}</p>
       <ul className="m-0 mt-1 flex list-none flex-wrap gap-x-5 gap-y-1 p-0">
         {names.map((n) => (
-          <li key={n} className="lc-body text-lc-chalk">
+          <li key={n} className="lc-body font-semibold text-lc-green">
             <bdi>{n}</bdi>
           </li>
         ))}

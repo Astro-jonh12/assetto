@@ -10,6 +10,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import {
   fetchHallOfFame,
+  hasSupporterBadge,
   physicsName,
   type BadgeContext,
   type DriverBadge,
@@ -37,7 +38,7 @@ import { Icon } from "@/components/ui/icons";
 import type { IconName } from "@/components/ui/icons/registry";
 import { cx } from "@/components/ui/styles";
 import { Clipped } from "./Clipped";
-import { BoardError, BoardSkeleton } from "./board-table";
+import { badgesFor, BoardError, BoardSkeleton, useDriverBadges } from "./board-table";
 
 export interface HallOfFameProps {
   /** Human-readable circuit name for a track id */
@@ -66,7 +67,7 @@ const MEDAL_STYLE: Record<1 | 2 | 3, { place: string; icon: IconName; tone: Badg
   3: { place: "third", icon: "medal", tone: { color: "amber" }, variant: "outline" },
 };
 
-const PodiumRow: React.FC<{ place: PodiumPlace; mine: boolean }> = ({ place, mine }) => {
+const PodiumRow: React.FC<{ place: PodiumPlace; mine: boolean; supporter?: boolean }> = ({ place, mine, supporter = false }) => {
   const tx = useTranslations("board.hallOfFame");
   const m = MEDAL_STYLE[place.place];
   return (
@@ -79,7 +80,7 @@ const PodiumRow: React.FC<{ place: PodiumPlace; mine: boolean }> = ({ place, min
         <Badge size="sm" tone={m.tone} variant={m.variant} icon={m.icon} aria-label={tx("medal", { place: m.place })}>
           {tx("medalShort", { place: m.place })}
         </Badge>
-        <Clipped dir="auto" text={place.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
+        <Clipped dir="auto" text={place.name} className={`truncate text-lc-ui font-semibold ${supporter ? "text-lc-green" : mine ? "text-lc-volt" : "text-lc-chalk"}`} />
       </span>
       {place.lapTimeMs !== null ? (
         <span className="lc-mono shrink-0 text-lc-ui-sm font-bold text-lc-fog">{formatLapTime(place.lapTimeMs)}</span>
@@ -93,7 +94,8 @@ const EventBlock: React.FC<{
   circuitLabel: string;
   carLabel: string;
   myKey: string;
-}> = ({ event, circuitLabel, carLabel, myKey }) => {
+  isSupporter: (name: string) => boolean;
+}> = ({ event, circuitLabel, carLabel, myKey, isSupporter }) => {
   const tx = useTranslations("board.hallOfFame");
   return (
     <div className="flex flex-col gap-2 rounded-lc-tile border border-white/7 bg-lc-void/40 p-3">
@@ -119,7 +121,7 @@ const EventBlock: React.FC<{
       </div>
       <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label={tx("podium", { event: event.event, version: physicsName(event.physics) })}>
         {event.podium.map((p) => (
-          <PodiumRow key={`${p.place}-${p.nameKey}`} place={p} mine={myKey !== "" && p.nameKey === myKey} />
+          <PodiumRow key={`${p.place}-${p.nameKey}`} place={p} mine={myKey !== "" && p.nameKey === myKey} supporter={isSupporter(p.name)} />
         ))}
       </ol>
     </div>
@@ -136,9 +138,10 @@ function holderSummary(h: RecordHolder): string {
 const RecordHoldersCard: React.FC<{
   recordHolders: HallOfFameRecordHolders;
   myKey: string;
+  isSupporter: (name: string) => boolean;
   formatCircuit: (id: string) => string;
   onOpenBoard?: (trackId: string, vehicle: VehicleModelId) => void;
-}> = ({ recordHolders, myKey, formatCircuit, onOpenBoard }) => {
+}> = ({ recordHolders, myKey, isSupporter, formatCircuit, onOpenBoard }) => {
   const tx = useTranslations("board.hallOfFame");
   const [selectedClass, setSelectedClass] = useState<"all" | VehicleClassId>("all");
   const availableClasses = VEHICLE_CLASS_IDS.filter((c) => (recordHolders.byClass[c]?.length ?? 0) > 0);
@@ -199,6 +202,7 @@ const RecordHoldersCard: React.FC<{
       >
         {holders.map((h, i) => {
           const mine = myKey !== "" && h.nameKey === myKey;
+          const supporter = isSupporter(h.name);
           const syntheticBadges: DriverBadge[] = [{ type: "track_record", count: h.count, boards: h.boards }];
           const summary = holderSummary(h);
           return (
@@ -211,7 +215,7 @@ const RecordHoldersCard: React.FC<{
               <span className="flex min-w-0 items-center gap-2.5">
                 <PositionBadge position={i + 1} player={mine} size="sm" className="min-w-10" />
                 <span className="flex min-w-0 flex-col">
-                  <Clipped dir="auto" text={h.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
+                  <Clipped dir="auto" text={h.name} className={`truncate text-lc-ui font-semibold ${supporter ? "text-lc-green" : mine ? "text-lc-volt" : "text-lc-chalk"}`} />
                   {summary ? <Clipped text={summary} className="lc-hint truncate" /> : null}
                 </span>
               </span>
@@ -256,6 +260,17 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
   const myKey = driverName ? driverNameKey(driverName) : "";
   const formatCircuit = (id: string) => (id ? (circuitName ? circuitName(id) : humanize(id)) : "");
   const formatCar = (id: string, eventId?: string) => (id ? (carName ? carName(id, eventId) : humanize(id)) : "");
+
+  const hallNames = state.data
+    ? [
+        ...state.data.recordHolders.overall.map((h) => h.name),
+        ...Object.values(state.data.recordHolders.byClass).flatMap((list) => (list ?? []).map((h) => h.name)),
+        ...state.data.mostDecorated.map((d) => d.name),
+        ...state.data.events.flatMap((e) => e.podium.map((p) => p.name)),
+      ]
+    : [];
+  const fetchedBadges = useDriverBadges(hallNames);
+  const isSupporter = (name: string) => hasSupporterBadge(badgesFor(fetchedBadges, name));
 
   if (state.loading && !state.data) {
     return (
@@ -302,6 +317,7 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
         <RecordHoldersCard
           recordHolders={data.recordHolders}
           myKey={myKey}
+          isSupporter={isSupporter}
           formatCircuit={formatCircuit}
           onOpenBoard={onOpenBoard}
         />
@@ -312,6 +328,7 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
           <ol className="m-0 flex list-none flex-col divide-y divide-white/5 p-0" aria-label={tx("mostDecoratedDrivers")}>
             {data.mostDecorated.map((d, i) => {
               const mine = myKey !== "" && d.nameKey === myKey;
+              const supporter = isSupporter(d.name);
               return (
                 <li
                   key={d.nameKey}
@@ -321,7 +338,7 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <PositionBadge position={i + 1} player={mine} size="sm" className="min-w-10" />
-                    <Clipped dir="auto" text={d.name} className={`truncate text-lc-ui font-semibold ${mine ? "text-lc-volt" : "text-lc-chalk"}`} />
+                    <Clipped dir="auto" text={d.name} className={`truncate text-lc-ui font-semibold ${supporter ? "text-lc-green" : mine ? "text-lc-volt" : "text-lc-chalk"}`} />
                     {goats.has(d.nameKey) ? <DriverBadges badges={GOAT_BADGES} compact /> : null}
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
@@ -374,6 +391,7 @@ export const HallOfFame: React.FC<HallOfFameProps> = ({ circuitName, carName, dr
               circuitLabel={formatCircuit(e.trackId)}
               carLabel={formatCar(e.vehicle, e.event)}
               myKey={myKey}
+              isSupporter={isSupporter}
             />
           ))}
         </Card>

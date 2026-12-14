@@ -8,7 +8,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import type { VehicleModelId } from "@/types/f1";
-import { fetchBadges, type DriverBadge } from "@/lib/net/awards";
+import { fetchBadges, hasSupporterBadge, type DriverBadge } from "@/lib/net/awards";
 import { driverNameKey, formatCount } from "@/lib/net/board-client";
 import { fetchDriverProfile, lapBoardPercentile, type DriverProfile, type DriverProfileLap } from "@/lib/net/driver-profile";
 import { fetchDriverRecord, type DriverRecord } from "@/lib/net/race-results";
@@ -464,7 +464,7 @@ export const DriverProfileModal: React.FC<DriverProfileModalProps> = ({
           {code ? (
             <span className="lc-mono shrink-0 text-lc-ui font-bold tracking-[0.08em] text-lc-slate">{code.slice(0, 3)}</span>
           ) : null}
-          <Clipped dir="auto" text={displayName} className="min-w-0 truncate" />
+          <Clipped dir="auto" text={displayName} className={`min-w-0 truncate ${hasSupporterBadge(badges) ? "text-lc-green" : ""}`} />
           {isMe ? <PlayerTag size="sm" /> : null}
         </span>
       }

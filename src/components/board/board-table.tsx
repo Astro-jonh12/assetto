@@ -15,7 +15,7 @@ import { PlayerTag } from "@/components/ui/badges/PlayerTag";
 import { PositionBadge } from "@/components/ui/badges/PositionBadge";
 import { Icon } from "@/components/ui/icons/Icon";
 import { formatLapTime, formatSectorTime } from "@/components/hud/hud-format";
-import { fetchBadges, type BadgeContext, type DriverBadge } from "@/lib/net/awards";
+import { fetchBadges, hasSupporterBadge, type BadgeContext, type DriverBadge } from "@/lib/net/awards";
 import type { LapInput } from "@/lib/sim/lap-types";
 import type { AssistPreset, VehicleModelId } from "@/types/f1";
 import { InputIcon } from "./InputIcon";
@@ -225,7 +225,10 @@ export const BoardTable: React.FC<{
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {rows.map((r) => {
+            const rowBadges = showBadges ? badgesOf(r) : [];
+            const supporter = showBadges && hasSupporterBadge(rowBadges);
+            return (
             <React.Fragment key={r.key}>
               {r.gapBefore ? (
                 <tr className="border-b border-white/5">
@@ -256,7 +259,9 @@ export const BoardTable: React.FC<{
                           dir="auto"
                           onClick={() => onSelectDriver(r.title)}
                           aria-haspopup="dialog"
-                          className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-lc-fast ease-lc hover:underline pointer-coarse:py-2.5"
+                          className={`min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-lc-ui font-semibold underline-offset-4 transition-colors duration-lc-fast ease-lc hover:underline pointer-coarse:py-2.5 ${
+                            supporter ? "text-lc-green decoration-lc-green/70" : "text-lc-chalk decoration-lc-slate/70"
+                          }`}
                         >
                           {r.title}
                         </button>
@@ -264,7 +269,7 @@ export const BoardTable: React.FC<{
                     ) : (
                       // The whole name, over one cut short
                       <Tooltip content={r.title} describe={false}>
-                        <span dir="auto" className="truncate text-lc-ui font-semibold text-lc-chalk">
+                        <span dir="auto" className={`truncate text-lc-ui font-semibold ${supporter ? "text-lc-green" : "text-lc-chalk"}`}>
                           {r.title}
                         </span>
                       </Tooltip>
@@ -273,7 +278,7 @@ export const BoardTable: React.FC<{
                     <LapFlagIcons damage={r.damage} assists={r.assists} className="text-lc-fog" />
                     {showBadges ? (
                       <DriverBadges
-                        badges={badgesOf(r)}
+                        badges={rowBadges}
                         compact
                         context={badgeContext}
                         driverName={r.title}
@@ -317,7 +322,8 @@ export const BoardTable: React.FC<{
                 </tr>
               ) : null}
             </React.Fragment>
-          ))}
+            );
+          })}
         </tbody>
       </table>
       <BadgeLegend badges={shownBadges} context={badgeContext} className="px-2 pt-3 pb-1" />

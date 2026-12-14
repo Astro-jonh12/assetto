@@ -382,7 +382,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
   };
   const offset = shown?.offset ?? (page - 1) * BOARD_PAGE_SIZE;
   // Fetched here rather than in the table, so the key to them can sit in the filter row
-  const fetchedBadges = useDriverBadges((shown?.entries ?? []).map((e) => e.name));
+  const fetchedBadges = useDriverBadges([...(shown?.entries ?? []).map((e) => e.name), ...(me ? [me.entry.name] : [])]);
   const rows: BoardRow[] = (shown?.entries ?? []).map((e, i) => {
     const pos = offset + i + 1;
     const tag = car === ALL_CARS ? carTag(e.vehicle) : null;
@@ -441,7 +441,8 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
       : (myCar?.label ?? carPicker?.cars.find((c) => c.id === car)?.label ?? car);
   const boardName = `${carName} · ${circuitName}${event ? ` · ${event.id}` : realism !== "full" ? ` · ${tc(realism)}` : ""}${older ? ` · ${versionName}` : ""}`;
   const badgeContext: BadgeContext = car === ALL_CARS ? { scope: "all" } : { scope: "vehicle", vehicle: car };
-  const pageBadges = rows.flatMap((r) => r.badges ?? []);
+  const mePinned = Boolean(me && !rows.some((r) => r.mine));
+  const pageBadges = [...rows.flatMap((r) => r.badges ?? []), ...(mePinned && me ? badgesFor(fetchedBadges, me.entry.name) : [])];
   const visiblePageBadges = filterBadgesForContext(pageBadges, badgeContext);
   const handleOpenRecordBoard: ((trackId: string, vehicle: VehicleModelId) => void) | undefined = onOpenRecordBoard
     ? onOpenRecordBoard

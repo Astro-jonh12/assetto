@@ -43,11 +43,12 @@ import {
   type CareerBoardRead,
   type CareerSubmitResult,
 } from "@/lib/career/board-client";
+import { hasSupporterBadge } from "@/lib/net/awards";
 import { driverNameKey } from "@/lib/net/board-client";
 import { TRACKS } from "@/lib/track-registry";
 import { seriesName, trackLabel } from "./career-ui";
 import { useLatched } from "./use-latched";
-import { bringRowIntoView } from "@/components/board/board-table";
+import { badgesFor, bringRowIntoView, useDriverBadges } from "@/components/board/board-table";
 
 const PAGE = 20;
 
@@ -200,6 +201,9 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
   // Its own id: the board can be drawn twice for a moment while a tab change slides
   const titleId = useId();
   const meInList = view.kind === "ready" && me !== null && view.page.rows.some((r) => r.careerId === me.careerId);
+  const badgeNames = source === NETWORK && view.kind === "ready" ? [...view.page.rows.map((r) => r.name), ...(me ? [me.name] : [])] : [];
+  const fetchedBadges = useDriverBadges(badgeNames);
+  const isSupporter = (driverName: string) => hasSupporterBadge(badgesFor(fetchedBadges, driverName));
   // The player's row, in the list, brought into sight once a discipline's board arrives (never again on "more")
   const shownMine = useRef<string | null>(null);
   const ready = view.kind === "ready";
@@ -271,7 +275,7 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
           ) : (
             <div ref={list} role="list" aria-label={tx("listLabel", { discipline: disciplineName(discipline) })} className="flex flex-col gap-1.5">
               {view.page.rows.map((r, i) => (
-                <BoardRow key={`${r.careerId}-${r.rank}`} row={r} mine={isMine(r)} navDefault={i === 0} onOpen={() => setOpen(r)} />
+                <BoardRow key={`${r.careerId}-${r.rank}`} row={r} mine={isMine(r)} supporter={isSupporter(r.name)} navDefault={i === 0} onOpen={() => setOpen(r)} />
               ))}
             </div>
           )}
@@ -284,20 +288,20 @@ export const CareerBoard: React.FC<CareerBoardProps> = ({ driver, initialDiscipl
           ) : null}
           {me && !meInList ? (
             <div className="sticky bottom-0 z-1 bg-lc-carbon pt-1.5 pb-0.5 shadow-[0_-12px_12px_-6px_var(--color-lc-carbon)]">
-              <BoardRow row={me} mine onOpen={() => setOpen(me)} />
+              <BoardRow row={me} mine supporter={isSupporter(me.name)} onOpen={() => setOpen(me)} />
             </div>
           ) : null}
         </>
       ) : null}
 
-      <CareerDetailDialog row={open} mine={open ? isMine(open) : false} source={source} format={format} onClose={() => setOpen(null)} />
+      <CareerDetailDialog row={open} mine={open ? isMine(open) : false} supporter={open ? isSupporter(open.name) : false} source={source} format={format} onClose={() => setOpen(null)} />
     </section>
   );
 };
 
 const STATUS_TONE: Record<CareerBoardStatus, "info" | "best" | "neutral"> = { active: "info", complete: "best", over: "neutral" };
 
-const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; navDefault?: boolean; onOpen: () => void }> = ({ row, mine, navDefault, onOpen }) => {
+const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; supporter?: boolean; navDefault?: boolean; onOpen: () => void }> = ({ row, mine, supporter = false, navDefault, onOpen }) => {
   const tx = useTranslations("board.career");
   const txCareer = useTranslations("menu.career");
   const format = useFormatter();
@@ -323,7 +327,7 @@ const BoardRow: React.FC<{ row: CareerBoardRow; mine: boolean; navDefault?: bool
       <PositionBadge position={row.rank} player={mine} size="sm" className="min-w-10 shrink-0" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-lc-ui font-semibold text-lc-chalk">{row.name}</span>
+          <span className={`min-w-0 truncate text-lc-ui font-semibold ${supporter ? "text-lc-green" : "text-lc-chalk"}`}>{row.name}</span>
           <span className="lc-mono shrink-0 text-lc-micro font-bold text-lc-slate">{row.code}</span>
           {mine ? <PlayerTag size="sm" /> : null}
         </span>
@@ -357,10 +361,11 @@ const CareerDetail: React.FC<{
   row: CareerBoardRow;
   open: boolean;
   mine: boolean;
+  supporter?: boolean;
   source: CareerBoardSource;
   format: ReturnType<typeof useFormatter>;
   onClose: () => void;
-}> = ({ row, open, mine, source, format, onClose }) => {
+}> = ({ row, open, mine, supporter = false, source, format, onClose }) => {
   const tx = useTranslations("board.career.detail");
   const txBoard = useTranslations("board.career");
   const txCareer = useTranslations("menu.career");
@@ -387,7 +392,8 @@ const CareerDetail: React.FC<{
       open={open}
       onClose={onClose}
       size="lg"
-      title={row.name}
+      ariaLabel={row.name}
+      title={<span className={supporter ? "text-lc-green" : undefined}>{row.name}</span>}
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
           <PositionBadge position={row.rank} player={mine} size="sm" />
