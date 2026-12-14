@@ -70,10 +70,13 @@ export function Slider({
   const decimals = Math.max(decimalsOf(step), decimalsOf(min));
   const text = format ? format(value) : `${value.toFixed(decimals)}${unit}`;
   // The stops the slider can really land on between its ends (0 to 1 by 0.3: 0.3, 0.6 and 0.9), a tick on each while
-  // there are few; the epsilon keeps a stop that float error puts a hair short of a whole step
+  // there are few; the epsilon keeps a stop that float error puts a hair short of a whole step. Worked out only for a
+  // range that shows them: a fine one (thousands of steps) builds nothing, and a step of 0 (no steps) draws no ticks
   const steps = Math.floor(span / step + 1e-9);
-  const stops = Array.from({ length: steps }, (_, i) => Number((min + (i + 1) * step).toFixed(decimals))).filter((v) => v < max - step * 1e-9);
-  const ticks = stops.length >= 1 && steps <= MAX_TICKS ? stops : [];
+  const ticks =
+    steps >= 1 && steps <= MAX_TICKS
+      ? Array.from({ length: steps }, (_, i) => Number((min + (i + 1) * step).toFixed(decimals))).filter((v) => v < max - step * 1e-9)
+      : [];
   const fraction = (Math.min(max, Math.max(min, value)) - min) / span;
 
   const commit = (next: number) => {
