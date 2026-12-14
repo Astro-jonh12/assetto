@@ -22,7 +22,7 @@ import {
 } from "../third-party-data";
 import { useDisplayLap, useSessionClock } from "./third-party-parts";
 import { anchor, type HudDesignProps, type HudStyleOptions } from "./hud-style-parts";
-import { fastestLap, onFinalLap } from "./game-style-parts";
+import { FINAL_LAP_TONE, fastestLap, onFinalLap } from "./game-style-parts";
 import { EDGE, HAIR, LBL, PLATE, TAG, inkOn, useEnduranceWords, type EnduranceWords } from "./EnduranceWords";
 import { EnduranceMap } from "./EnduranceMap";
 import { EndurancePages } from "./EndurancePages";
@@ -158,7 +158,7 @@ const Order: React.FC<{ t: CarTelemetry; gaps: "interval" | "leader"; w: Enduran
     <section aria-label={w.order} className={`border-t-[3px] border-lc-chalk ${PLATE}`}>
       <div className={`${head} border-b ${HAIR}`}>
         <span className="lc-disp min-w-0 truncate text-[18px] leading-none text-lc-chalk">{w.race}</span>
-        <span className="lc-data text-[14px] leading-none text-lc-chalk uppercase">{race.totalLaps ? w.lapOf(Math.max(1, race.lap), race.totalLaps) : w.lap(Math.max(1, race.lap))}</span>
+        <span className={`lc-data text-[14px] leading-none uppercase ${onFinalLap(t) ? FINAL_LAP_TONE : "text-lc-chalk"}`}>{race.totalLaps ? w.lapOf(Math.max(1, race.lap), race.totalLaps) : w.lap(Math.max(1, race.lap))}</span>
         <FlagState t={t} race={race} w={w} />
         {/* (a timed race: the time left) */}
         <span className="lc-data text-[14px] leading-none text-lc-fog">{raceClockText(race) ?? formatClock(clock)}</span>
