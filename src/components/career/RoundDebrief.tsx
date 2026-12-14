@@ -68,8 +68,9 @@ export const RoundDebrief: React.FC<{
   // The race-done page (Advance among its actions), not a past round opened later
   const raceDone = Boolean(actions);
   // Its season totals count up the first time it shows, not again on a return from another tab (nor in the copy a tab
-  // change leaves behind for a moment)
-  const countKey = `${run?.id ?? ""}:${series?.id ?? ""}:${roundIndex}`;
+  // change leaves behind for a moment). A new result for the round is a new page: the season's attempt (the series
+  // again) and the mulligans spent (a Retry spends one) are in the key
+  const countKey = `${run?.id ?? ""}:${series?.id ?? ""}:${season?.attempt ?? ""}:${season?.mulligansUsed ?? ""}:${roundIndex}`;
   const countUp = raceDone && !COUNTED.has(countKey);
   useEffect(() => {
     if (raceDone) COUNTED.add(countKey);
