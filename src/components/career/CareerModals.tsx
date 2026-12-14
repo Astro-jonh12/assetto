@@ -27,7 +27,8 @@ import { keepRacingTarget } from "./career-view";
 import { KeepRacingLinks } from "./KeepRacingLinks";
 import { useLatched } from "./use-latched";
 import { focusOnHover } from "@/components/menu/useFocusNav";
-import { Button, Card, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
+import { AchievementTile, Button, Card, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
+import type { IconName } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
 import { Icon } from "@/components/ui/icons";
@@ -50,6 +51,18 @@ import {
 // ---- Season Summary Modal (live season end & archived History season drill-down)
 
 type SeasonOutcomeKind = "promoted" | "complete" | "retry" | "over";
+
+/** Each season objective's icon, as an achievement */
+const OBJECTIVE_ICON: Partial<Record<string, IconName>> = {
+  poleThreat: "grid",
+  qualifyPro: "lapTimes",
+  podiumThreat: "podium",
+  consistent: "racingLine",
+  cleanRacer: "trackLimits",
+  leadTheCharge: "chequered",
+  putInTheWork: "drive",
+  fastestLap: "lapTimes",
+};
 
 const SeasonDebriefModal: React.FC<{
   /** Shown; false keeps it drawn through its exit */
@@ -323,21 +336,19 @@ const SeasonDebriefModal: React.FC<{
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={tx("seasonObjectivesTitle")}>
             {archive && archive.objectives.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
+              // The season's objectives as achievements: one met wears its medal, one missed stays a silhouette (the
+              // words say which, for a screen reader too)
+              <div className="grid grid-cols-1 gap-2">
                 {archive.objectives.map((obj) => (
-                  <Well key={obj.kind} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className={cx("min-w-0 text-lc-ui-sm font-medium", obj.done ? "text-lc-chalk" : "text-lc-slate")}>
-                      {tx(`objective.${obj.kind}`, { target: obj.target })}
-                    </span>
-                    <Badge
-                      tone={obj.done ? "good" : "bad"}
-                      variant={obj.done ? "solid" : "soft"}
-                      size="sm"
-                      icon={obj.done ? "success" : "error"}
-                    >
-                      {obj.done ? tx("objectiveDone") : tx("objectiveFailed")}
-                    </Badge>
-                  </Well>
+                  <AchievementTile
+                    key={obj.kind}
+                    icon={OBJECTIVE_ICON[obj.kind] ?? "challenge"}
+                    title={tx(`objective.${obj.kind}`, { target: obj.target })}
+                    unlocked={obj.done}
+                    detail={tx("objectiveDone")}
+                    description={obj.done ? undefined : tx("objectiveFailed")}
+                    className="p-2.5"
+                  />
                 ))}
               </div>
             ) : (

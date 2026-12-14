@@ -188,7 +188,7 @@ export const BoardTable: React.FC<{
   return (
     <div className="@container min-w-0">
       <table
-        className={`w-full border-collapse transition-opacity duration-200 ease-lc ${stale ? "opacity-55" : ""}`}
+        className={`w-full border-collapse transition-opacity duration-lc-base ease-lc ${stale ? "opacity-55" : ""}`}
         aria-label={label}
         aria-busy={stale || undefined}
       >
@@ -249,7 +249,7 @@ export const BoardTable: React.FC<{
                           dir="auto"
                           onClick={() => onSelectDriver(r.title)}
                           aria-haspopup="dialog"
-                          className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-150 ease-lc hover:underline pointer-coarse:py-2.5"
+                          className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-1.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-lc-fast ease-lc hover:underline pointer-coarse:py-2.5"
                         >
                           {r.title}
                         </button>

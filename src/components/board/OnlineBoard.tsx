@@ -540,7 +540,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
                 icon={
                   <Icon
                     name="expand"
-                    className={`transition-transform duration-200 ease-lc motion-reduce:transition-none ${filtersOpen ? "rotate-180" : ""}`}
+                    className={`transition-transform duration-lc-base ease-lc motion-reduce:transition-none ${filtersOpen ? "rotate-180" : ""}`}
                   />
                 }
                 aria-expanded={filtersOpen}

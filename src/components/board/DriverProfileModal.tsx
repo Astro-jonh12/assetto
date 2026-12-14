@@ -298,7 +298,7 @@ export const DriverProfileBody: React.FC<DriverProfileBodyProps> = ({
                               type="button"
                               onClick={() => onOpenBoard(lap.trackId, lap.vehicle)}
                               title={tx("openBoard", { circuit: trackLabel, car: tag.label })}
-                              className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-0.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-150 ease-lc hover:underline"
+                              className="min-w-0 cursor-pointer truncate rounded-lc-nub border-0 bg-transparent px-1 -mx-1 py-0.5 text-start text-lc-ui font-semibold text-lc-chalk decoration-lc-slate/70 underline-offset-4 transition-colors duration-lc-fast ease-lc hover:underline"
                             >
                               {trackLabel}
                             </button>
