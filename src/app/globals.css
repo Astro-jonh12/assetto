@@ -1160,6 +1160,25 @@ body {
 .lc-st-layer[data-state="enter"][data-stagger] > :focus-within {
   transition: none;
 }
+/*
+ * Glass content (ScreenTransition `glass`). A backdrop blur reads only what lies behind it inside the nearest box with
+ * opacity under 1, so a layer that fades shows its glass unblurred (sharp, then blurred with a jump) for the length of
+ * the fade. Here the layer only moves and each direct child (the glass sheet) fades on its own: an element's own
+ * opacity keeps its blur. Unlayered, as the rules above are, so it outranks them.
+ */
+.lc-st-layer[data-glass][data-state="exit"] {
+  opacity: 1;
+}
+.lc-st-layer[data-glass][data-state="enter"]:not([data-stagger]) > *,
+.lc-st-layer[data-glass][data-state="exit"] > * {
+  transition-property: opacity;
+  transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-st-layer[data-glass][data-state="exit"] > * {
+  opacity: 0;
+  transition-duration: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+}
 @starting-style {
   .lc-st-layer[data-state="enter"]:not([data-stagger]),
   .lc-st-layer[data-state="enter"][data-stagger] > * {
@@ -1168,6 +1187,13 @@ body {
       calc(var(--lc-st-x) * var(--lc-st-sign) * var(--lc-motion-travel)),
       calc(var(--lc-st-y) * var(--lc-motion-travel))
     );
+  }
+  /* Glass: the layer moves in at full opacity, its children fade */
+  .lc-st-layer[data-state="enter"][data-glass]:not([data-stagger]) {
+    opacity: 1;
+  }
+  .lc-st-layer[data-state="enter"][data-glass]:not([data-stagger]) > * {
+    opacity: 0;
   }
 }
 

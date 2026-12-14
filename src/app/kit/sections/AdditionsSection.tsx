@@ -12,8 +12,10 @@ import {
   notify,
   Overlay,
   PromptPill,
+  ScreenTransition,
   Sheet,
   TextField,
+  Toggle,
   Tooltip,
   type FieldEscape,
   type NotificationItem,
@@ -440,6 +442,44 @@ function TileDemo() {
   );
 }
 
+/* ---- Glass through a fade ---------------------------------------------------------------------------------------- */
+
+const GLASS_STEPS = ["Lap times", "Sectors", "Tyres"] as const;
+
+function GlassFade() {
+  const [step, setStep] = useState(0);
+  const [glass, setGlass] = useState(true);
+  return (
+    <Demo
+      name="glass-fade"
+      title="Glass through a screen change"
+      hint="A blur reads only what is behind it inside the nearest box under full opacity, so a fading layer shows its glass sharp until the fade ends. ScreenTransition glass: the layer only moves and the glass sheet fades itself, keeping its blur."
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="secondary" data-kit-glass-next="" onClick={() => setStep((n) => (n + 1) % GLASS_STEPS.length)}>
+          Next
+        </Button>
+        <label className="flex items-center gap-2.5" data-kit-glass-toggle="">
+          <span className="lc-row-label">glass</span>
+          <Toggle aria-label="glass" checked={glass} onChange={setGlass} hideState />
+        </label>
+      </div>
+      <div
+        data-kit-glass-stage=""
+        className="relative overflow-hidden rounded-lc-tile p-6 [background:repeating-linear-gradient(90deg,var(--color-lc-chalk)_0_3px,var(--color-lc-void)_3px_8px)]"
+      >
+        <ScreenTransition id={step} direction="forward" index={step} glass={glass} className="min-h-40">
+          {/* lc-glass's own blur reaches only Safari (globals.css, see DESIGN.md's to-do), so the sheet names its blur */}
+          <div data-kit-glass-sheet="" className="lc-glass flex h-40 backdrop-blur-[20px] flex-col justify-end gap-1 rounded-lc-card p-5">
+            <span className="lc-h3">{GLASS_STEPS[step]}</span>
+            <span className="lc-hint">The stripes stay soft behind the glass all through the change.</span>
+          </div>
+        </ScreenTransition>
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -459,6 +499,7 @@ export function AdditionsSection() {
         <SlotPosition />
         <DisplayRoles />
         <TileDemo />
+        <GlassFade />
       </div>
     </div>
   );
