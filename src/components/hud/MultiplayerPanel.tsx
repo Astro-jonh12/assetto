@@ -814,7 +814,7 @@ function LeftDialog({ left, onClose }: { left: LeftNotice | undefined; onClose: 
         </div>
       }
     >
-      <div className="flex flex-col gap-3 text-[14px] leading-snug text-lc-chalk">
+      <div className="flex flex-col gap-3 text-lc-ui leading-snug text-lc-chalk">
         <p className="m-0">{words?.body}</p>
         <p className="m-0 text-lc-slate">{words?.todo}</p>
       </div>
@@ -1447,7 +1447,7 @@ export const MultiplayerPanel: React.FC<MultiplayerPanelProps> = ({
         {startingInS !== null && !raceRunning ? (
           <Well className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3.5 py-2.5">
             <span role="status" aria-live="polite" className="flex flex-col gap-0.5">
-              <span className="text-[15px] leading-tight font-semibold text-lc-chalk">
+              <span className="lc-row-label">
                 {tx(startsQualifying ? "drivers.qualifyingStarting" : "drivers.raceStarting", { seconds: startingInS })}
               </span>
               <span className="lc-hint">{isHost ? tx("drivers.startingHostHint") : tx("drivers.startingGuestHint")}</span>

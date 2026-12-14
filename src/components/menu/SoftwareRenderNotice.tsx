@@ -51,7 +51,7 @@ export function SoftwareRenderNotice({ spot, className }: { spot: SoftwareRender
   const body = (
     <>
       <p className="lc-body m-0">{tx("softwareBody")}</p>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] leading-snug text-lc-fog">
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-lc-ui-sm leading-snug text-lc-fog">
         <li>{tx("softwareChromium", { chrome: ADDRESS.chrome, edge: ADDRESS.edge })}</li>
         <li>{tx("softwareFirefox", { firefox: ADDRESS.firefox, support: ADDRESS.support })}</li>
       </ul>
