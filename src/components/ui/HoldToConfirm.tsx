@@ -6,6 +6,7 @@ import { connectedPads } from "@/lib/input/menu-gamepad";
 import { Button, type ButtonSize } from "./Button";
 import { LiveRegion } from "./LiveRegion";
 import { planRing, RingArcs, type RingPlan } from "./Progress";
+import { queueUiSound } from "./sound/useUiSound";
 import { cx } from "./styles";
 
 /*
@@ -16,6 +17,11 @@ import { cx } from "./styles";
  * The other way, for anyone who cannot hold (a switch, a screen reader's double tap, a short tap): a short press arms
  * it ("Press again to confirm", announced), and a second press within ARMED_MS confirms. The second press must come
  * a moment after the first, so a double click never confirms by accident.
+ *
+ * Its sound is its own (docs/DESIGN.md §12): the button is `data-sound="none"`, so the page's listener plays no
+ * `confirm` for its press, and the hold plays `holdProgress` at each quarter (rising, one note of the set's four per
+ * quarter) and `holdDone` when it completes, through the listener's queue (queueUiSound): nothing while the sound is
+ * off or nothing listens (driving), and the confirmation's cue outranks whatever it brings about (a dialog closing).
  */
 
 export type HoldFeedback = "start" | "cancel" | "arm" | "confirm";
@@ -47,6 +53,8 @@ const ARMED_MS = 4000;
 const SECOND_PRESS_MS = 400;
 /** A full drain takes this long; a partial one its share */
 const DRAIN_MS = 400;
+/** The hold sounds a step at each of these shares of the way (then `holdDone` at the end) */
+const STEPS = 4;
 
 type Phase = "idle" | "holding" | "draining" | "armed" | "done";
 type Source = "pointer" | "key" | "pad";
@@ -95,6 +103,9 @@ export function HoldToConfirm({
   const pressedAt = useRef(0);
   const armedAt = useRef(0);
   const timer = useRef<number | null>(null);
+  /** The hold's steps still to sound, cleared whenever the hold stops filling */
+  const steps = useRef<number[]>([]);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const raf = useRef(0);
   const phaseRef = useRef<Phase>("idle");
   phaseRef.current = phase;
@@ -118,9 +129,28 @@ export function HoldToConfirm({
     cancelAnimationFrame(raf.current);
     raf.current = 0;
   };
+  const clearSteps = () => {
+    for (const t of steps.current) window.clearTimeout(t);
+    steps.current = [];
+  };
+  /**
+   * The steps ahead of `from` (0..1), each at its quarter of the hold: the first at once on a fresh press, a resumed one
+   * only from the next quarter up. Step n of four plays at n / 3, so the four climb the set's four notes
+   */
+  const soundSteps = (from: number, holdMs: number) => {
+    clearSteps();
+    for (let n = 0; n < STEPS; n++) {
+      const at = n / STEPS;
+      if (at < from - 1e-6) continue;
+      const play = () => queueUiSound("holdProgress", { value: n / (STEPS - 1), el: buttonRef.current });
+      if (at <= from + 1e-6) play();
+      else steps.current.push(window.setTimeout(play, (at - from) * holdMs));
+    }
+  };
   useEffect(
     () => () => {
       clearTimer();
+      clearSteps();
       stopPadWatch();
     },
     [],
@@ -128,11 +158,14 @@ export function HoldToConfirm({
 
   const confirm = useCallback(() => {
     clearTimer();
+    clearSteps();
     // Turned off meanwhile (a choice that no longer applies): it never fires
     if (latest.current.disabled) return;
     setRun({ from: 1, at: performance.now(), dir: 0 });
     setPhase("done");
     setSaid("");
+    // The confirmation's cue speaks for the press: what it brings about (a dialog closing) gives way to it
+    queueUiSound("holdDone", { el: buttonRef.current, explicit: true });
     latest.current.onFeedback?.("confirm");
     latest.current.onConfirm();
   }, []);
@@ -141,6 +174,7 @@ export function HoldToConfirm({
   const drain = useCallback(() => {
     setSaid("");
     clearTimer();
+    clearSteps();
     const now = performance.now();
     const p = progressAt(now);
     setRun({ from: p, at: now, dir: p > 0 ? -1 : 0 });
@@ -150,6 +184,7 @@ export function HoldToConfirm({
 
   const arm = useCallback(() => {
     clearTimer();
+    clearSteps();
     const now = performance.now();
     const p = progressAt(now);
     armedAt.current = now;
@@ -183,6 +218,7 @@ export function HoldToConfirm({
       setRun({ from: p, at: now, dir: 1 });
       setPhase("holding");
       latest.current.onFeedback?.("start");
+      soundSteps(p, latest.current.holdMs);
       timer.current = window.setTimeout(confirm, (1 - p) * latest.current.holdMs);
     },
     [disabled, confirm, progressAt],
@@ -194,6 +230,7 @@ export function HoldToConfirm({
       if (source.current !== from) return;
       source.current = null;
       stopPadWatch();
+      clearSteps();
       const ph = phaseRef.current;
       if (ph === "done") {
         // Let go after it fired: rest again, ready for another time
@@ -248,12 +285,15 @@ export function HoldToConfirm({
   return (
     <>
       <Button
+        ref={buttonRef}
         variant={variant}
         size={size}
         block={block}
         disabled={disabled}
         aria-describedby={hintId}
         data-hold={phase}
+        // Its press plays its own cues (the steps, then holdDone), never the listener's confirm
+        data-sound="none"
         icon={
           appearance === "ring" ? (
             // Heavier than a progress ring: it sits on the button's own colour (dark ink on a filled button), so a

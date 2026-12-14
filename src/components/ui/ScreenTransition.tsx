@@ -24,6 +24,12 @@ export interface ScreenTransitionProps {
    * child to order it yourself). The child holding the focus shows at once.
    */
   stagger?: boolean;
+  /**
+   * The content is glass (a sheet with a backdrop blur, `lc-glass`): the layer only moves and each direct child fades
+   * on its own, since a fading layer round a glass sheet shows it unblurred for the length of the fade. Make the glass
+   * sheet a direct child of the content
+   */
+  glass?: boolean;
   /** Classes of the box round both contents (kept `position: relative`, unless you make it absolute) */
   className?: string;
   /** Classes of each content's own box: its layout (`flex flex-col gap-4`) */
@@ -75,6 +81,7 @@ export function ScreenTransition({
   direction = "fade",
   index,
   stagger = false,
+  glass = false,
   className,
   layerClassName,
   children,
@@ -154,6 +161,7 @@ export function ScreenTransition({
         data-state={entering ? "enter" : "open"}
         data-in={entering ? (shown.from ?? undefined) : undefined}
         data-stagger={stagger && entering ? "" : undefined}
+        data-glass={glass ? "" : undefined}
       >
         {children}
       </div>
@@ -163,6 +171,7 @@ export function ScreenTransition({
           className={cx("lc-st-layer", layerClassName)}
           data-state="exit"
           data-out={leaving.to}
+          data-glass={glass ? "" : undefined}
           inert
           aria-hidden
         >

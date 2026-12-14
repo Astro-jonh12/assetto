@@ -6,6 +6,7 @@ import { IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
 import { LiveRegion, type LivePoliteness } from "./LiveRegion";
 import { cx } from "./styles";
+import { Tooltip } from "./Tooltip";
 import { useChangedSinceMount } from "./use-changed";
 
 /**
@@ -170,10 +171,13 @@ export function SettingRow({
               {label}
             </label>
             {changed ? (
-              <span className="inline-flex shrink-0 items-center" title={tx("changed")}>
-                <span aria-hidden className={cx("size-1.5 rounded-full bg-lc-cyan", freshChange ? "lc-pop-spring" : undefined)} />
-                <span className="sr-only">{tx("changed")}</span>
-              </span>
+              // Its word under the pointer or a held finger (its own text says it to a screen reader)
+              <Tooltip content={tx("changed")} describe={false}>
+                <span className="inline-flex shrink-0 items-center">
+                  <span aria-hidden className={cx("size-1.5 rounded-full bg-lc-cyan", freshChange ? "lc-pop-spring" : undefined)} />
+                  <span className="sr-only">{tx("changed")}</span>
+                </span>
+              </Tooltip>
             ) : null}
           </span>
           {hintLive ? (

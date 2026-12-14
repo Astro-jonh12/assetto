@@ -22,7 +22,7 @@ import { isMenuNavSuspended } from "@/components/menu/useMenuNav";
 import { connectedPads } from "@/lib/input/menu-gamepad";
 import { Button, IconButton } from "./Button";
 import { Icon } from "./icons/Icon";
-import { inheritsZoom, isTopLayer, LAYER_ATTR, openLayerCount, pushLayer, useLayerRoot } from "./layers";
+import { foreignModals, holdingLayerCount, inheritsZoom, isTopLayer, pushLayer, useLayerRoot } from "./layers";
 import { LiveRegion } from "./LiveRegion";
 import { exitDelay } from "./motion";
 import {
@@ -187,6 +187,25 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
   const rich = !quiet && (item.detail !== null || item.progress !== null || actions.length > 1);
   const icon = item.icon ?? NOTIFICATION_ICON[item.tone];
   const run = (a: NotificationAction) => (onAction ? onAction(a) : a.onPress());
+  // Driving, a title too long for one line wraps to two (line-clamp): measured, so the pill can take the tile's corners
+  const quietTitleRef = useRef<HTMLSpanElement>(null);
+  const [quietWraps, setQuietWraps] = useState(false);
+  useLayoutEffect(() => {
+    const el = quietTitleRef.current;
+    if (!quiet || !el) {
+      setQuietWraps(false);
+      return;
+    }
+    const check = () => {
+      const line = parseFloat(getComputedStyle(el).lineHeight) || 18;
+      setQuietWraps(el.offsetHeight > line * 1.5);
+    };
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [quiet, item.title, item.detail]);
   const buttons =
     extra || actions.length || close ? (
       <span className={cx("lc-n-body flex shrink-0 items-center gap-1", rich ? "justify-end" : "ms-1")}>
@@ -203,12 +222,37 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
     ) : null;
 
   if (quiet) {
+    // A second line (the detail, or a title too long for one) opens the pill into the tile's corners
+    const tall = item.detail !== null || quietWraps;
+    const title = (
+      <span
+        ref={quietTitleRef}
+        className={cx(
+          "min-w-0 line-clamp-2 text-lc-ui-sm leading-snug font-semibold text-lc-chalk",
+          item.detail === null ? "lc-n-body" : undefined,
+        )}
+      >
+        {item.title}
+      </span>
+    );
     return (
-      <div className="lc-n-surface relative flex min-h-9 max-w-full items-center gap-2 rounded-lc-action bg-lc-void/88 py-1 ps-3 pe-4 shadow-lc-pop inset-ring inset-ring-white/10">
+      <div
+        className={cx(
+          "lc-n-surface relative flex min-h-9 max-w-full items-center gap-2 bg-lc-void/88 ps-3 pe-4 shadow-lc-pop inset-ring inset-ring-white/10",
+          tall ? "rounded-lc-tile py-1.5" : "rounded-lc-action py-1",
+        )}
+      >
         <span aria-hidden className={cx("inline-flex shrink-0 [&_svg]:size-4", TONE_TEXT[tone])}>
           {icon}
         </span>
-        <span className="lc-n-body min-w-0 truncate text-lc-ui-sm leading-snug font-semibold text-lc-chalk">{item.title}</span>
+        {item.detail === null ? (
+          title
+        ) : (
+          <span className="lc-n-body flex min-w-0 flex-col">
+            {title}
+            <span className="truncate text-lc-caption text-lc-fog">{item.detail}</span>
+          </span>
+        )}
         {item.hint ? <InputHint {...item.hint} className="lc-n-body" /> : null}
         {item.count > 1 ? <Count n={item.count} /> : null}
       </div>
@@ -330,6 +374,11 @@ export interface NotificationStackProps {
   jumpId?: string | null;
   /** Its messages apply `.lc-ui-zoom` themselves (a portal into an unzoomed root) */
   zoom?: boolean;
+  /**
+   * The tier of the screen it is drawn over (the centre's `over`): a modal dialog outside the kit at or under it is that
+   * screen, so it never takes the Esc of a message holding the cursor
+   */
+  over?: string | null;
   label?: string;
   className?: string;
 }
@@ -345,7 +394,20 @@ const keyboardCursor = (el: Element | null): boolean => {
  * smaller; the pointer or the cursor on it lays them out one under another. Every place is a transform worked out from
  * the messages' measured sizes (layout px, so the menus' zoom divides out), and the stack reflows by transitions on it.
  */
-export function NotificationStack({ items, edge, store, swipe = "x", place, quiet = false, render, jumpId = null, zoom = false, label, className }: NotificationStackProps) {
+export function NotificationStack({
+  items,
+  edge,
+  store,
+  swipe = "x",
+  place,
+  quiet = false,
+  render,
+  jumpId = null,
+  zoom = false,
+  over = null,
+  label,
+  className,
+}: NotificationStackProps) {
   const entries = useEntries(items);
   const listRef = useRef<HTMLOListElement>(null);
   const els = useRef(new Map<string, HTMLLIElement>());
@@ -484,11 +546,13 @@ export function NotificationStack({ items, edge, store, swipe = "x", place, quie
     return true;
   });
   const token = useRef({}).current;
+  const overNow = useRef(over);
+  overNow.current = over;
   useEffect(() => {
     if (!owned) return;
     const pop = pushLayer(token, listRef.current);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !isTopLayer(token, listRef.current)) return;
+      if (e.key !== "Escape" || !isTopLayer(token, listRef.current, overNow.current)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       dismissFocused();
@@ -915,6 +979,12 @@ export interface NotificationSlotProps {
   max?: number;
   /** Its name for screen readers (default "Messages on this screen") */
   label?: string;
+  /**
+   * How its box is positioned (default `relative`, as it always was). `absolute`, `fixed` or `sticky` with the
+   * placing classes in `className` (`inset-x-0 bottom-4`), since `cx` joins classes without merging them; `null` sets
+   * none, for a `className` that positions it by itself
+   */
+  position?: "relative" | "absolute" | "fixed" | "sticky" | "static" | null;
   className?: string;
 }
 
@@ -923,7 +993,7 @@ export interface NotificationSlotProps {
  * and no zoom of its own (it takes the host's). Its messages come through `notify({ slot })`, and wait unseen while no
  * slot of that name is mounted.
  */
-export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, label, className }: NotificationSlotProps) {
+export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", max, label, position = "relative", className }: NotificationSlotProps) {
   const tx = useTranslations("common.notifications");
   const snap = useNotifications(store);
   useEffect(() => {
@@ -934,7 +1004,7 @@ export function NotificationSlot({ slot, store = defaultStore, edge = "bottom", 
   const items = useMemo(() => shownIn(snap, slot), [snap, slot]);
   const own = useMemo(() => snap.items.filter((i) => i.place === slot), [snap, slot]);
   return (
-    <div className={cx("pointer-events-none relative flex w-full justify-center", className)}>
+    <div className={cx("pointer-events-none", position ?? undefined, "flex w-full justify-center", className)}>
       <NotificationAnnouncer items={own} quiet={snap.quiet} />
       <NotificationStack
         items={items}
@@ -999,6 +1069,8 @@ export function NotificationCentre({
   const { mounted } = usePresence(top.length + bottom.length > 0, { enter: "base", exit: "fast", appear: false });
   const root = useLayerRoot(mounted, () => null);
   const registry = useRef(new Map<string, StackHandle>()).current;
+  const overNow = useRef(over);
+  overNow.current = over;
 
   // The newest message with a choice, which the jump key reaches (none while driving)
   const jumpTarget = useMemo(() => {
@@ -1025,9 +1097,11 @@ export function NotificationCentre({
     () =>
       [...registry.values()].some((h) => h.hasFocus()) ||
       (!isMenuNavSuspended() &&
-        openLayerCount() === 0 &&
+        holdingLayerCount() === 0 &&
         !isTextEntry(document.activeElement) &&
-        !document.querySelector(`[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`)),
+        // A modal dialog drawn outside the kit holds the page, unless it is the screen the centre was told it sits
+        // over (`over`: Settings and the career screen call themselves modal dialogs, on the menu tier)
+        foreignModals(overNow.current).length === 0),
     [registry],
   );
 
@@ -1089,6 +1163,7 @@ export function NotificationCentre({
                   place="top"
                   quiet={snap.quiet}
                   zoom={zoom}
+                  over={over}
                   jumpId={jumpTarget?.place === "top" ? jumpTarget.id : null}
                   label={tx("region")}
                   className="w-full max-w-[30rem]"
@@ -1120,12 +1195,14 @@ export function NotificationCentre({
                   place="bottom"
                   quiet={snap.quiet}
                   zoom={zoom}
+                  over={over}
                   jumpId={jumpTarget?.place === "bottom" ? jumpTarget.id : null}
                   label={tx("promptsRegion")}
                   className="w-full max-w-[44rem]"
                   render={(item, ctx) => (
                     <PromptPill
                       icon={item.icon ?? undefined}
+                      detail={item.detail}
                       tone={item.tone}
                       hint={item.hint}
                       actions={item.actions}

@@ -11,7 +11,8 @@ import { cx, TONE_FILL, TONE_TEXT, type Tone } from "./styles";
  * Compositor only: the bar slides its fill by `translate`, the ring turns two clipped half rings by `rotate`. No
  * animation as it mounts (it shows where the work is); a new value eases there from wherever the drawing is now, and
  * the drawing never goes back while it stays mounted (a new task takes a new `key`). Between updates the bar creeps on a
- * little, slower and slower, so a long gap never looks stuck. Reduced motion jumps to each value; nothing loops.
+ * little, slower and slower, so a long gap never looks stuck. Reduced motion jumps to each value; nothing loops, unless
+ * the bar is asked to `pulse` (its leading edge glows and dims, opacity only).
  */
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -35,6 +36,12 @@ export interface ProgressBarProps {
   valueText?: string;
   /** Creeps on between updates (default true) */
   creep?: boolean;
+  /**
+   * A slow glow on the leading edge (opacity only, on the compositor), so the bar shows it is alive where nothing else
+   * moves: under reduced motion and on iOS, where the creep and the band's sweep are still, and on a main thread too
+   * busy to draw (a loading screen). Indeterminate, the still band breathes the same way. Off by default
+   */
+  pulse?: boolean;
   className?: string;
 }
 
@@ -66,7 +73,17 @@ export function progressRun(drawn: number, value: number, creep: boolean): { fro
  * A progress bar: an 8 px (or 4 px) groove, the fill in its tone with a lit leading edge, right to left mirrored.
  * Indeterminate, a short band sweeps across it (a still, dimmed fill under reduced motion).
  */
-export function ProgressBar({ value, label, labelledBy, tone = "neutral", size = "md", valueText, creep = true, className }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  label,
+  labelledBy,
+  tone = "neutral",
+  size = "md",
+  valueText,
+  creep = true,
+  pulse = false,
+  className,
+}: ProgressBarProps) {
   const indeterminate = value === "indeterminate";
   const v = indeterminate ? 0 : clamp01(value);
   const fillRef = useRef<HTMLSpanElement>(null);
@@ -103,7 +120,11 @@ export function ProgressBar({ value, label, labelledBy, tone = "neutral", size =
       )}
     >
       {indeterminate ? (
-        <span aria-hidden className={cx("lc-progress-band absolute inset-y-0 start-0 rounded-lc-nub", TONE_FILL[tone])} />
+        <span
+          aria-hidden
+          data-pulse={pulse ? "" : undefined}
+          className={cx("lc-progress-band absolute inset-y-0 start-0 rounded-lc-nub", TONE_FILL[tone])}
+        />
       ) : (
         <span
           ref={fillRef}
@@ -112,11 +133,14 @@ export function ProgressBar({ value, label, labelledBy, tone = "neutral", size =
           className={cx(
             "lc-progress-fill absolute inset-0 rounded-lc-nub",
             TONE_FILL[tone],
-            // The leading edge (the track mirrors right to left, so its right is always the end)
-            run.to > 0 && run.to < 1 ? "after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:bg-white/45" : undefined,
+            // The leading edge (the track mirrors right to left, so its right is always the end); a pulsing one is its own
+            // element just ahead of the fill, so at 0 % it still shows at the track's start
+            !pulse && run.to > 0 && run.to < 1 ? "after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:bg-white/45" : undefined,
           )}
           style={{ "--lc-p-from": run.from, "--lc-p-to": run.to, "--lc-p-creep": run.creep } as React.CSSProperties}
-        />
+        >
+          {pulse && run.to < 1 ? <span data-pulse="" className="lc-progress-pulse absolute inset-y-0 -right-0.5 w-0.5 bg-white" /> : null}
+        </span>
       )}
     </span>
   );

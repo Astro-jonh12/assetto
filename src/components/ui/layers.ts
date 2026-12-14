@@ -13,16 +13,28 @@ import { onUiViewportChange, UI_FRAME_ID, uiFrame } from "@/lib/display/ui-frame
  * also the pause key, drive-session.ts). Listeners fire in the order they were added, so the layer underneath hears a
  * key first: it lets the key pass on to the newest. A modal dialog drawn outside the kit (AccountDialog, the career
  * screen) is not in the stack; a layer also lets a key pass while one of those sits after it in the page, as Modal did.
- * A panel that only calls itself a dialog without being modal (the browser advice notice, the seat panel, the lap
- * summary) never holds a layer's keys.
+ * A panel that only calls itself a dialog without being modal (the seat panel, the lap summary) never holds a layer's
+ * keys.
+ *
+ * A passive layer (Overlay's `modal={false}`: a card such as the browser advice notice) is in the stack but does not
+ * hold the page: it takes Esc while it holds the cursor, or while no layer that does hold the page is open; never Tab,
+ * and never a press outside it. A dialog or a list open with the cursor in it stays the top layer however many passive
+ * cards came after it.
  */
 
 const stack: object[] = [];
 const surfaces = new WeakMap<object, Element>();
+const passive = new WeakSet<object>();
+
+export interface LayerOptions {
+  /** It does not hold the page (a non-modal card): see the note above */
+  passive?: boolean;
+}
 
 /** Puts a layer on top, with its surface; the function returned takes it off */
-export function pushLayer(token: object, surface?: Element | null): () => void {
+export function pushLayer(token: object, surface?: Element | null, options: LayerOptions = {}): () => void {
   stack.push(token);
+  if (options.passive) passive.add(token);
   if (surface) surfaces.set(token, surface);
   tellLayers("open", surface ?? null);
   return () => {
@@ -53,23 +65,73 @@ function tellLayers(change: "open" | "close", surface: Element | null): void {
   }
 }
 
-/** The surface of the newest open layer, if any: what a layer opened with nothing focused was opened over */
+/**
+ * The layer that takes the keys now: a passive one holding the cursor; else the newest that holds the page; else
+ * (only passive ones open) the newest. With no passive layer open this is simply the newest
+ */
+function topToken(): object | undefined {
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (active && active !== document.body) {
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const s = surfaces.get(stack[i]);
+      if (!s?.contains(active)) continue;
+      if (passive.has(stack[i])) return stack[i];
+      break;
+    }
+  }
+  for (let i = stack.length - 1; i >= 0; i--) if (!passive.has(stack[i])) return stack[i];
+  return stack[stack.length - 1];
+}
+
+/** The surface of the top layer, if any: what a layer opened with nothing focused was opened over */
 export const topLayerSurface = (): Element | null => {
-  const top = stack[stack.length - 1];
+  const top = topToken();
   return (top && surfaces.get(top)) ?? null;
 };
 
 /** Marks a layer's surface, so the layers know each other from dialogs drawn outside the kit */
 export const LAYER_ATTR = "data-lc-layer";
 
-/** The layer is the newest open one, and no modal dialog outside the kit has opened over `el` */
-export function isTopLayer(token: object, el: Element | null): boolean {
-  if (stack[stack.length - 1] !== token) return false;
+/** Modal dialogs drawn outside the kit (Settings, the career screen, AccountDialog) */
+const FOREIGN_MODAL = `[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`;
+
+/** What a tier's token (`--z-lc-menu`) comes to now, or null where there is no page to ask */
+export function tierZ(tier: string): number | null {
+  if (typeof document === "undefined") return null;
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--z-lc-${tier}`));
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Where a fixed layer sits in the page's stacking: the highest z-index on it or round it (0 with none) */
+function pageZ(el: Element): number {
+  let z = -Infinity;
+  for (let a: Element | null = el; a && a !== document.documentElement; a = a.parentElement) {
+    const v = parseInt(getComputedStyle(a).zIndex, 10);
+    if (Number.isFinite(v) && v > z) z = v;
+  }
+  return z === -Infinity ? 0 : z;
+}
+
+/**
+ * The modal dialogs drawn outside the kit open now. With `screensAt` (a tier name), one drawn at or under that tier
+ * is a screen the caller has been told it sits over (the notification centre's `over`: Settings and the career screen
+ * on `menu` call themselves modal dialogs), not a dialog over it, and is left out. The real dialogs stay on `notice`
+ */
+export function foreignModals(screensAt?: string | null): Element[] {
+  if (typeof document === "undefined") return [];
+  const all = [...document.querySelectorAll(FOREIGN_MODAL)];
+  const floor = screensAt ? tierZ(screensAt) : null;
+  return floor === null ? all : all.filter((d) => pageZ(d) > floor);
+}
+
+/**
+ * The layer takes the keys now (the newest open one, passive cards aside: see the note above), and no modal dialog
+ * outside the kit has opened over `el`. `screensAt` leaves out a screen at or under that tier (`foreignModals`)
+ */
+export function isTopLayer(token: object, el: Element | null, screensAt?: string | null): boolean {
+  if (topToken() !== token) return false;
   if (!el || typeof document === "undefined") return true;
-  const others = document.querySelectorAll(
-    `[role="dialog"][aria-modal="true"]:not([${LAYER_ATTR}]), [role="alertdialog"][aria-modal="true"]:not([${LAYER_ATTR}])`,
-  );
-  for (const other of others) {
+  for (const other of foreignModals(screensAt)) {
     if (el.contains(other) || other.contains(el)) continue;
     if (el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) return false;
   }
@@ -87,8 +149,11 @@ export const answerPress = (e: Event): void => {
 };
 export const pressAnswered = (e: Event): boolean => answered.has(e);
 
-/** How many kit layers are open (the kit page shows it) */
+/** How many kit layers are open (the kit page shows it), passive ones included */
 export const openLayerCount = (): number => stack.length;
+
+/** How many open kit layers hold the page (passive cards left out): while any is, the page's own shortcuts wait */
+export const holdingLayerCount = (): number => stack.reduce<number>((n, t) => (passive.has(t) ? n : n + 1), 0);
 
 /**
  * While `open`, the system Back on a touch screen calls `onBack` (back-gesture.ts) instead of leaving the page, so it

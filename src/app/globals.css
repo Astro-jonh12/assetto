@@ -131,11 +131,17 @@
  * reads badly in Chinese, Korean and Arabic, so the display font's italic stays upright there. Arabic letters join, and
  * letter-spacing pulls them apart. Korean breaks lines between words, not inside them. These sit outside the Tailwind
  * layers so they win over the tracking utilities.
+ *
+ * The tracking comes off everything inside an Arabic element and off an Arabic element itself, so a part marked
+ * lang="ar" (the loading screen, before <html lang> is set) is drawn as the page in Arabic is. Over a page in Arabic it
+ * matches what `html:lang(ar) *` did, at the same weight (one pseudo-class, one type: `:not(html)`), so a part in
+ * another language there (release notes in English) keeps losing its tracking as before.
  */
 :lang(zh), :lang(ko), :lang(ar) {
   font-synthesis-style: none;
 }
-html:lang(ar) * {
+:lang(ar) :not(html),
+:lang(ar):not(html) {
   letter-spacing: normal;
 }
 :lang(ko) {
@@ -215,6 +221,21 @@ html:lang(ar) * {
   --text-lc-caption--line-height: 1.4;
   --text-lc-micro: 11px; /* the menu floor: tags, counts, footnotes */
   --text-lc-micro--line-height: 1.3;
+
+  /*
+   * Display roles: the larger sizes screens kept writing by hand. Size and line height only, like the roles above, so
+   * the face stays with the element (`lc-title text-lc-tile`, `lc-data text-lc-stat`).
+   */
+  --text-lc-row-lg: 16px; /* a large row label: a nav list's entries, a hub row's name */
+  --text-lc-row-lg--line-height: 1.25;
+  --text-lc-tile: 17px; /* a tile's title: a media tile, a choice card's name */
+  --text-lc-tile--line-height: 1.25;
+  --text-lc-stat: 20px; /* a stat's numeral: starts, wins, points in a profile or a summary */
+  --text-lc-stat--line-height: 1;
+  --text-lc-panel: 24px; /* a dialog's or side panel's own title (the screen's panels keep lc-h2) */
+  --text-lc-panel--line-height: 1.1;
+  --text-lc-hero: 44px; /* a hero line: a big place, a code to read out, the screen title's size without its face */
+  --text-lc-hero--line-height: 0.95;
 }
 
 /*
@@ -1145,6 +1166,25 @@ body {
 .lc-st-layer[data-state="enter"][data-stagger] > :focus-within {
   transition: none;
 }
+/*
+ * Glass content (ScreenTransition `glass`). A backdrop blur reads only what lies behind it inside the nearest box with
+ * opacity under 1, so a layer that fades shows its glass unblurred (sharp, then blurred with a jump) for the length of
+ * the fade. Here the layer only moves and each direct child (the glass sheet) fades on its own: an element's own
+ * opacity keeps its blur. Unlayered, as the rules above are, so it outranks them.
+ */
+.lc-st-layer[data-glass][data-state="exit"] {
+  opacity: 1;
+}
+.lc-st-layer[data-glass][data-state="enter"]:not([data-stagger]) > *,
+.lc-st-layer[data-glass][data-state="exit"] > * {
+  transition-property: opacity;
+  transition-duration: calc(var(--transition-duration-lc-base) * var(--lc-motion-time));
+  transition-timing-function: var(--ease-lc);
+}
+.lc-st-layer[data-glass][data-state="exit"] > * {
+  opacity: 0;
+  transition-duration: calc(var(--transition-duration-lc-instant) * var(--lc-motion-time));
+}
 @starting-style {
   .lc-st-layer[data-state="enter"]:not([data-stagger]),
   .lc-st-layer[data-state="enter"][data-stagger] > * {
@@ -1153,6 +1193,13 @@ body {
       calc(var(--lc-st-x) * var(--lc-st-sign) * var(--lc-motion-travel)),
       calc(var(--lc-st-y) * var(--lc-motion-travel))
     );
+  }
+  /* Glass: the layer moves in at full opacity, its children fade */
+  .lc-st-layer[data-state="enter"][data-glass]:not([data-stagger]) {
+    opacity: 1;
+  }
+  .lc-st-layer[data-state="enter"][data-glass]:not([data-stagger]) > * {
+    opacity: 0;
   }
 }
 
@@ -1775,10 +1822,18 @@ html[data-bmc-code] #bmc-iframe {
 
   /*
    * Something arriving in place (a status message): it rises 4 px as it fades in. A fade only under reduced motion; at
-   * once on iOS. (Not `.lc-rise-in`, the podium's 16 px rise in the HUD, above.)
+   * once on iOS. (Not `.lc-rise-in`, the podium's 16 px rise in the HUD, above.) The fade and the move are two
+   * animations, and the move is added to the element's own `translate` (animation-composition), so a translate utility
+   * on the same element (`translate-x-6`, `-translate-y-1/2`) holds all through and nothing jumps at the end. The edge
+   * arrivals (`.lc-arrive-top` and the rest, kit additions below) work the same way.
    */
   .lc-arrive {
-    animation: lc-arrive calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: 4px;
+    animation:
+      lc-fade-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards,
+      lc-arrive-move calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    animation-composition: replace, add;
   }
 
   /*
@@ -1817,7 +1872,8 @@ html[data-bmc-code] #bmc-iframe {
     --i: 6;
   }
   .lc-stagger > :focus-within,
-  .lc-stagger > :focus {
+  .lc-stagger > :focus,
+  .lc-stagger[data-settled] > * {
     animation: none;
   }
 
@@ -1872,6 +1928,7 @@ html[data-bmc-code] #bmc-iframe {
     translate: 0 calc(var(--lc-roll-from, 0.7lh) * var(--lc-motion-travel));
   }
 }
+/* The old single-animation arrival, kept for a caller that names it (`.lc-arrive` itself is now lc-fade-in and lc-arrive-move) */
 @keyframes lc-arrive {
   from {
     opacity: 0;
@@ -1897,6 +1954,147 @@ html[data-bmc-code] #bmc-iframe {
 }
 
 /* ---- end of kit polish ---- */
+
+/*
+ * ---- kit additions (docs/DESIGN.md: what the screens asked for once they were built on the kit) ----
+ * In the components layer like the rest of the kit, so a caller's utilities win; keyframes stay outside it.
+ */
+@layer components {
+  /*
+   * MediaTile's `imageArrive`: a picture still loading waits unseen, then fades in once decoded (an animation, so the
+   * frame's scale transition never stands in its way). One loaded already never waits. Opacity only, so reduced motion
+   * keeps it; iOS and motion off show it at once.
+   */
+  .lc-media-arrive [data-lc-arrive="wait"] {
+    opacity: 0;
+  }
+  .lc-media-arrive [data-lc-arrive="in"] {
+    animation: lc-fade-in calc(var(--transition-duration-lc-slow) * var(--lc-motion-time)) var(--ease-lc) backwards;
+  }
+  :root[data-motion="off"] .lc-media-arrive [data-lc-arrive="in"] {
+    animation: none;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .lc-media-arrive [data-lc-arrive="in"] {
+      animation: none;
+    }
+  }
+
+  /*
+   * A fade at scene length: a whole screen giving way (the loading screen into the session) or a scene's own words. A
+   * transition of opacity, and of scale for a slight push through it: the caller sets `opacity-0` (and a scale) or
+   * puts it on a Presence part (data-state). The exit curve with data-state="exit", or `ease-lc-exit` from the caller.
+   * Reduced motion keeps the fade (a caller's scale should take --lc-motion-travel); iOS changes at once.
+   */
+  .lc-fade-scene {
+    transition-property: opacity, scale;
+    transition-duration: calc(var(--transition-duration-lc-scene) * var(--lc-motion-time));
+    transition-timing-function: var(--ease-lc);
+  }
+  .lc-fade-scene[data-state="exit"] {
+    opacity: 0;
+    transition-timing-function: var(--ease-lc-exit);
+  }
+  @starting-style {
+    .lc-fade-scene[data-state="enter"] {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * Arriving from an edge (a side panel, a bar along the top, a drawer): it moves 10 px in from that side as it fades
+   * in, at base, as a panel entrance does. Start and end follow the writing direction. Like `.lc-arrive`, the move is
+   * added to the element's own translate, so a translate utility holds. `--lc-arrive-distance` sets the travel. A fade
+   * only under reduced motion; at once on iOS.
+   */
+  .lc-arrive-top,
+  .lc-arrive-bottom,
+  .lc-arrive-start,
+  .lc-arrive-end {
+    --lc-arrive-sign: 1;
+    animation:
+      lc-fade-in calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards,
+      lc-arrive-move calc(var(--transition-duration-lc-base) * var(--lc-motion-time)) var(--ease-lc) backwards;
+    animation-composition: replace, add;
+  }
+  .lc-arrive-start:dir(rtl),
+  .lc-arrive-end:dir(rtl) {
+    --lc-arrive-sign: -1;
+  }
+  .lc-arrive-top {
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: calc(-1 * var(--lc-arrive-distance, 10px));
+  }
+  .lc-arrive-bottom {
+    --lc-arrive-x: 0px;
+    --lc-arrive-y: var(--lc-arrive-distance, 10px);
+  }
+  .lc-arrive-start {
+    --lc-arrive-x: calc(-1 * var(--lc-arrive-sign) * var(--lc-arrive-distance, 10px));
+    --lc-arrive-y: 0px;
+  }
+  .lc-arrive-end {
+    --lc-arrive-x: calc(var(--lc-arrive-sign) * var(--lc-arrive-distance, 10px));
+    --lc-arrive-y: 0px;
+  }
+
+  /*
+   * ProgressBar `pulse`: a sign of life where nothing else moves (reduced motion, iOS, a main thread too busy to draw a
+   * frame). The leading edge glows and dims, 2.4 s each way; indeterminate, the still band breathes. Opacity only, so
+   * nothing travels (reduced motion's rule) and the compositor runs it alone; it ignores the motion dials on purpose.
+   */
+  .lc-progress-pulse {
+    opacity: 0.45;
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-progress-pulse 2.4s ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lc-progress-band[data-pulse] {
+      /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+      animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+    }
+  }
+  :root[data-motion="reduce"] .lc-progress-band[data-pulse],
+  :root[data-motion="off"] .lc-progress-band[data-pulse] {
+    /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+    animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .lc-progress-band[data-pulse] {
+      /* ui-allow: off-token-duration a status loop keeps its own timing, as the other loops do */
+      animation: lc-progress-pulse-band 2.4s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes lc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lc-progress-pulse {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+@keyframes lc-progress-pulse-band {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes lc-arrive-move {
+  from {
+    translate: calc(var(--lc-arrive-x, 0px) * var(--lc-motion-travel)) calc(var(--lc-arrive-y, 0px) * var(--lc-motion-travel));
+  }
+}
+
+/* ---- end of kit additions ---- */
 
 /* ---- notifications (src/components/ui: NotificationCentre, PromptPill, Progress, HoldToConfirm) ---- */
 

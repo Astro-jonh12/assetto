@@ -116,16 +116,29 @@ interface Candidate {
 const refused = (el: Element): boolean =>
   el.getAttribute("aria-disabled") === "true" || el.getAttribute("aria-busy") === "true" || (el as HTMLButtonElement).disabled === true;
 
+/** What a control says about a cue it queues itself (HoldToConfirm's steps) */
+export interface QueueUiSoundOptions {
+  /** 0..1: where a value sits in its range, for a cue that follows one (`holdProgress`, `tick`) */
+  value?: number;
+  /** The control it comes from, for the slight pan by its place on the screen */
+  el?: Element | null;
+  /**
+   * The control's own cue, standing for its press: it outranks whatever else that press brings about in the same moment
+   * (a dialog the confirmation closes), as a `data-sound` override does
+   */
+  explicit?: boolean;
+}
+
 /** The live installation's queue, while one listens */
-let enqueue: ((event: UiSoundEvent) => void) | null = null;
+let enqueue: ((event: UiSoundEvent, opts: QueueUiSoundOptions) => void) | null = null;
 
 /**
- * A cue the page cannot show the listener (a message coming into a notification stack): gathered with whatever the
- * gesture that brought it about plays, as the listener's own are (a notify follows the press's cue), and nothing at all
- * while nothing listens: the sound off, no installer, or driving.
+ * A cue the page cannot show the listener (a message coming into a notification stack, a hold-to-confirm's steps):
+ * gathered with whatever the gesture that brought it about plays, as the listener's own are (a notify follows the
+ * press's cue), and nothing at all while nothing listens: the sound off, no installer, or driving.
  */
-export function queueUiSound(event: UiSoundEvent): void {
-  enqueue?.(event);
+export function queueUiSound(event: UiSoundEvent, opts: QueueUiSoundOptions = {}): void {
+  enqueue?.(event, opts);
 }
 
 /** Installs the listeners; returns their removal */
@@ -370,7 +383,9 @@ function install(): () => void {
     const t = now();
     if (t < silentUntil) return;
     if (change === "open") {
-      const isModal = Boolean(surface && (surface.getAttribute("aria-modal") === "true" || /dialog/.test(surface.getAttribute("role") ?? "")));
+      // A card that says it is not modal (Overlay's modal={false}) comes and goes without the dialog's sound
+      const ariaModal = surface?.getAttribute("aria-modal");
+      const isModal = Boolean(surface && (ariaModal === "true" || (ariaModal !== "false" && /dialog/.test(surface.getAttribute("role") ?? ""))));
       if (surface) modal.set(surface, isModal);
       // A list opening (a drop-down) is the press that opened it: its confirm plays
       if (isModal) queue({ event: "open", el: surface, prio: PRIORITY.open });
@@ -397,7 +412,7 @@ function install(): () => void {
   doc.addEventListener("focusin", onFocusIn, capture);
   doc.addEventListener("input", onInput, capture);
   doc.addEventListener("animationstart", onAnimation, capture);
-  enqueue = (event) => queue({ event, el: null, prio: PRIORITY[event] });
+  enqueue = (event, opts) => queue({ event, el: opts.el ?? null, prio: opts.explicit ? EXPLICIT : PRIORITY[event], value: opts.value });
 
   return () => {
     enqueue = null;

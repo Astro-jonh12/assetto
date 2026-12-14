@@ -559,7 +559,8 @@ function FakeMenu({ tell, onTell, onClose }: { tell: boolean; onTell: (v: boolea
   }, [onClose, asking]);
   return createPortal(
     <div className={cx("lc-scrim-menu fixed inset-0 flex items-center justify-center p-6", Z.menu)}>
-      <div role="dialog" aria-label="Settings (a stand-in)" className="flex w-full max-w-xl flex-col gap-4 rounded-lc-sheet border border-white/10 bg-lc-carbon p-6 shadow-lc-pop">
+      {/* Modal, as the real Settings and career screens say they are: the centre tells it from a dialog by its tier */}
+      <div role="dialog" aria-modal="true" aria-label="Settings (a stand-in)" className="flex w-full max-w-xl flex-col gap-4 rounded-lc-sheet border border-white/10 bg-lc-carbon p-6 shadow-lc-pop">
         <h3 className="lc-h2 text-lc-chalk">Settings</h3>
         <p className="lc-hint">A stand-in for a screen on the menu tier. Fire a message from here.</p>
         <div className="flex items-center gap-3">
