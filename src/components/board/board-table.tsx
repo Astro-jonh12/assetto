@@ -9,6 +9,7 @@ import { useTranslations } from "use-intl/react";
 import { Button } from "@/components/ui/Button";
 import { BadgeLegend, DriverBadges } from "@/components/ui/DriverBadges";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { cx } from "@/components/ui/styles";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PlayerTag } from "@/components/ui/badges/PlayerTag";
 import { PositionBadge } from "@/components/ui/badges/PositionBadge";
@@ -329,19 +330,32 @@ export const BoardTable: React.FC<{
  * Rows standing in for a list that is loading, in the rows' own shape: the heading line, then each row's place, its
  * name over a shorter detail line, and the lap time, at the row's height (names of differing lengths, as names are)
  */
-export const BoardSkeleton: React.FC<{ rows?: number; label: string }> = ({ rows = 5, label }) => (
+export const BoardSkeleton: React.FC<{
+  rows?: number;
+  label: string;
+  /** Rows of drivers whose names open their profile (a button's height, and its taller touch target): as tall as those */
+  named?: boolean;
+}> = ({ rows = 5, label, named = false }) => (
   <div role="status" aria-busy="true" aria-label={label} className="flex flex-col">
-    <div aria-hidden className="flex items-center gap-3 border-b border-lc-line px-2 pb-2">
+    {/* The heading row's labels set its height: an empty one of the same type keeps it */}
+    <div aria-hidden className="lc-lbl flex items-center gap-3 border-b border-lc-line px-2 pb-2">
+      <span className="w-0 overflow-hidden">{"\u00a0"}</span>
       <Skeleton shape="line" className="h-2.5 w-8" />
       <Skeleton shape="line" className="h-2.5 w-14" />
       <Skeleton shape="line" className="ms-auto h-2.5 w-8" />
     </div>
     {Array.from({ length: rows }, (_, i) => (
-      <div key={i} aria-hidden className="flex h-13 items-center gap-3 border-b border-white/5 px-2 last:border-b-0">
+      <div key={i} aria-hidden className="flex min-h-13 items-center gap-3 border-b border-white/5 px-2 py-1.5 last:border-b-0">
         <Skeleton className="h-6 w-10 rounded-lc-nub" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Skeleton shape="line" className={NAME_WIDTHS[i % NAME_WIDTHS.length]} />
-          <Skeleton shape="line" className="h-2 w-1/4" />
+        {/* The name's line and the details' line, each as tall as the real row's */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={cx("flex items-center", named ? "h-8 pointer-coarse:h-10" : "h-5")}>
+            <Skeleton shape="line" className={NAME_WIDTHS[i % NAME_WIDTHS.length]} />
+          </span>
+          {/* A pixel less than the row's gap: the real rows' border falls inside their height, this one's below it */}
+          <span className="mt-px flex h-5 items-center">
+            <Skeleton shape="line" className="h-2 w-1/4" />
+          </span>
         </span>
         <Skeleton shape="line" className="h-3.5 w-20" />
       </div>

@@ -584,7 +584,7 @@ export const OnlineBoard: React.FC<OnlineBoardProps> = ({
       ) : null}
 
       {!shown && !failed ? (
-        <BoardSkeleton rows={6} label={tx("loading")} />
+        <BoardSkeleton rows={6} label={tx("loading")} named />
       ) : !shown ? (
         <BoardError onRetry={() => setReload((n) => n + 1)}>{tx("loadFailed")}</BoardError>
       ) : shown.entries.length === 0 && total === 0 ? (
