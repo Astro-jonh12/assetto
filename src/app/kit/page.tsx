@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LibreCorsaLogo } from "@/components/ui/LibreCorsaLogo";
 import { UiSound } from "@/components/ui/sound/UiSound";
+import { AdditionsSection } from "./sections/AdditionsSection";
 import { CoreSection } from "./sections/CoreSection";
 import { LayersSection } from "./sections/LayersSection";
 import { LogoSection } from "./sections/LogoSection";
@@ -27,6 +28,7 @@ const SECTIONS = [
   { id: "symbols", label: "Symbols and badges" },
   { id: "logo", label: "Logo" },
   { id: "tokens", label: "Tokens" },
+  { id: "additions", label: "Additions" },
 ] as const;
 
 /** The UI standard as it is built: every part, size and state on one page. Development only. */
@@ -80,6 +82,9 @@ export default function KitPage() {
         </section>
         <section id="tokens" className="scroll-mt-20">
           <TokensSection />
+        </section>
+        <section id="additions" className="scroll-mt-20">
+          <AdditionsSection />
         </section>
       </main>
     </div>

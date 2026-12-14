@@ -58,6 +58,11 @@ export function InputHint({ keys, pad, label, className }: InputHintProps) {
 export interface PromptPillProps {
   /** The message: one line where it fits */
   children: React.ReactNode;
+  /**
+   * A second, quieter line under the message (what a download is waiting on, where a setting lives). With it the pill
+   * takes the tile's corners; without it nothing changes
+   */
+  detail?: React.ReactNode;
   /** An `<Icon>`; default the tone's own */
   icon?: React.ReactNode;
   tone?: NotificationTone;
@@ -84,6 +89,7 @@ export interface PromptPillProps {
  */
 export function PromptPill({
   children,
+  detail,
   icon,
   tone = "neutral",
   hint,
@@ -99,6 +105,7 @@ export function PromptPill({
   const shown = compact ? [] : actions.slice(0, 2);
   const notNow = !compact && onDismiss && shown.length < 2;
   const run = (a: NotificationAction) => (onAction ? onAction(a) : a.onPress());
+  const hasDetail = detail !== undefined && detail !== null && detail !== false && detail !== "";
   // Too narrow for one line (a phone, a long message), the buttons go under the message and the pill becomes a tile
   const bodyRef = useRef<HTMLSpanElement>(null);
   const actionsRef = useRef<HTMLSpanElement>(null);
@@ -121,7 +128,7 @@ export function PromptPill({
     <div
       className={cx(
         "lc-n-surface relative flex max-w-full min-w-0 flex-wrap items-center shadow-lc-pop",
-        wrapped ? "rounded-lc-tile" : "rounded-lc-action",
+        wrapped || hasDetail ? "rounded-lc-tile" : "rounded-lc-action",
         compact
           ? "min-h-9 gap-x-2.5 gap-y-1 bg-lc-void/88 py-1 ps-3 pe-4 inset-ring inset-ring-white/10"
           : cx(
@@ -135,9 +142,18 @@ export function PromptPill({
         <span aria-hidden className={cx("inline-flex shrink-0", TONE_TEXT[NOTIFICATION_TONE[tone]], compact ? "[&_svg]:size-4" : undefined)}>
           {icon ?? NOTIFICATION_ICON[tone]}
         </span>
-        <span className={cx("min-w-0 leading-snug text-lc-chalk", compact ? "text-lc-ui-sm font-semibold" : "text-lc-ui-sm font-medium sm:text-lc-ui")}>
-          {children}
-        </span>
+        {hasDetail ? (
+          <span className="flex min-w-0 flex-col">
+            <span className={cx("min-w-0 leading-snug text-lc-chalk", compact ? "text-lc-ui-sm font-semibold" : "text-lc-ui-sm font-medium sm:text-lc-ui")}>
+              {children}
+            </span>
+            <span className={cx("min-w-0 text-lc-fog", compact ? "truncate text-lc-caption" : "text-lc-ui-sm leading-snug")}>{detail}</span>
+          </span>
+        ) : (
+          <span className={cx("min-w-0 leading-snug text-lc-chalk", compact ? "text-lc-ui-sm font-semibold" : "text-lc-ui-sm font-medium sm:text-lc-ui")}>
+            {children}
+          </span>
+        )}
         {hint ? <InputHint {...hint} /> : null}
       </span>
       {extra || shown.length || notNow ? (

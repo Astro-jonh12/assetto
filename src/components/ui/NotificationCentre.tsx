@@ -187,6 +187,25 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
   const rich = !quiet && (item.detail !== null || item.progress !== null || actions.length > 1);
   const icon = item.icon ?? NOTIFICATION_ICON[item.tone];
   const run = (a: NotificationAction) => (onAction ? onAction(a) : a.onPress());
+  // Driving, a title too long for one line wraps to two (line-clamp): measured, so the pill can take the tile's corners
+  const quietTitleRef = useRef<HTMLSpanElement>(null);
+  const [quietWraps, setQuietWraps] = useState(false);
+  useLayoutEffect(() => {
+    const el = quietTitleRef.current;
+    if (!quiet || !el) {
+      setQuietWraps(false);
+      return;
+    }
+    const check = () => {
+      const line = parseFloat(getComputedStyle(el).lineHeight) || 18;
+      setQuietWraps(el.offsetHeight > line * 1.5);
+    };
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [quiet, item.title, item.detail]);
   const buttons =
     extra || actions.length || close ? (
       <span className={cx("lc-n-body flex shrink-0 items-center gap-1", rich ? "justify-end" : "ms-1")}>
@@ -203,12 +222,37 @@ export function NotificationCard({ item, quiet = false, extra, onAction, onClose
     ) : null;
 
   if (quiet) {
+    // A second line (the detail, or a title too long for one) opens the pill into the tile's corners
+    const tall = item.detail !== null || quietWraps;
+    const title = (
+      <span
+        ref={quietTitleRef}
+        className={cx(
+          "min-w-0 line-clamp-2 text-lc-ui-sm leading-snug font-semibold text-lc-chalk",
+          item.detail === null ? "lc-n-body" : undefined,
+        )}
+      >
+        {item.title}
+      </span>
+    );
     return (
-      <div className="lc-n-surface relative flex min-h-9 max-w-full items-center gap-2 rounded-lc-action bg-lc-void/88 py-1 ps-3 pe-4 shadow-lc-pop inset-ring inset-ring-white/10">
+      <div
+        className={cx(
+          "lc-n-surface relative flex min-h-9 max-w-full items-center gap-2 bg-lc-void/88 ps-3 pe-4 shadow-lc-pop inset-ring inset-ring-white/10",
+          tall ? "rounded-lc-tile py-1.5" : "rounded-lc-action py-1",
+        )}
+      >
         <span aria-hidden className={cx("inline-flex shrink-0 [&_svg]:size-4", TONE_TEXT[tone])}>
           {icon}
         </span>
-        <span className="lc-n-body min-w-0 truncate text-lc-ui-sm leading-snug font-semibold text-lc-chalk">{item.title}</span>
+        {item.detail === null ? (
+          title
+        ) : (
+          <span className="lc-n-body flex min-w-0 flex-col">
+            {title}
+            <span className="truncate text-lc-caption text-lc-fog">{item.detail}</span>
+          </span>
+        )}
         {item.hint ? <InputHint {...item.hint} className="lc-n-body" /> : null}
         {item.count > 1 ? <Count n={item.count} /> : null}
       </div>
@@ -1126,6 +1170,7 @@ export function NotificationCentre({
                   render={(item, ctx) => (
                     <PromptPill
                       icon={item.icon ?? undefined}
+                      detail={item.detail}
                       tone={item.tone}
                       hint={item.hint}
                       actions={item.actions}
