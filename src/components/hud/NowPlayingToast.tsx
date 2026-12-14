@@ -7,7 +7,7 @@ import { notify } from "@/components/ui/notifications";
 
 /** How long each track's card stays (ms) */
 const SHOW_MS = 4000;
-/** How long a track waits for a place (a full stack, the drive) before it goes unannounced (ms) */
+/** How long a track waits for a place (a full stack) before it goes unannounced (ms) */
 const WAIT_MS = 2000;
 /** One message for the music: a newer track takes the place of the last (in place, not counted as a repeat) */
 const ID = "now-playing";
@@ -15,8 +15,8 @@ const ID = "now-playing";
 /**
  * The music's new track for four seconds: the title, and the composer under it. Each track once (a track picked up
  * again after the grid or a circuit change keeps its announcement); over the menus too. Through the notification centre
- * (docs/DESIGN.md §11) as a low-priority toast: it never waits for a place, and on track (where the HUD's plates leave
- * no room) or in Career it goes unannounced. Draws nothing itself.
+ * (docs/DESIGN.md §11) as a low-priority toast: it never waits long for a place and never pushes another message
+ * out. On track it is the compact line under the HUD's top row; in Career it goes unannounced. Draws nothing itself.
  */
 export function NowPlayingToast({ nowPlaying }: { nowPlaying: NowPlaying | null }) {
   const lastSeq = useRef(0);
@@ -33,6 +33,8 @@ export function NowPlayingToast({ nowPlaying }: { nowPlaying: NowPlaying | null 
       title: nowPlaying.title,
       detail: nowPlaying.composer || undefined,
       duration: SHOW_MS,
+      // On track too, as the compact line: low priority alone would keep it off the drive
+      driving: true,
       // Said as it comes or not at all: a track that waited long would be old news
       ttl: WAIT_MS,
     });
