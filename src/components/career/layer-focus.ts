@@ -11,12 +11,16 @@ export function liveQuery(root: ParentNode | null | undefined, selector: string)
   return null;
 }
 
-/** The default control of what `root` shows now, else its first control, outside any leaving layer */
+/**
+ * The default control of what `root` shows now, else the tab or option chosen last (what made the change, when the new
+ * content has no control of its own), else its first control: never in a leaving layer
+ */
 export function liveDefault(root: HTMLElement | null | undefined, zone?: string): HTMLElement | null {
   if (!root) return null;
   return (
     (zone ? liveQuery(root, `[data-nav-zone="${zone}"] [data-nav-default]`) : null) ??
     liveQuery(root, "[data-nav-default]") ??
+    liveQuery(root, '[role="tab"][aria-selected="true"], [role="radio"][aria-checked="true"]') ??
     focusables(root)[0] ??
     null
   );
