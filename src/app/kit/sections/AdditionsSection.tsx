@@ -14,9 +14,11 @@ import {
   PromptPill,
   ScreenTransition,
   Sheet,
+  Stagger,
   TextField,
   Toggle,
   Tooltip,
+  useSlidingIndicator,
   type FieldEscape,
   type NotificationItem,
 } from "@/components/ui";
@@ -480,6 +482,103 @@ function GlassFade() {
   );
 }
 
+/* ---- Stagger once, and a sliding marker for a group drawn later ------------------------------------------------- */
+
+const ENTRIES = ["Monza", "Spa", "Suzuka", "Imola", "Interlagos", "Silverstone"];
+
+function StaggerOnce() {
+  const [onlyShort, setOnlyShort] = useState(false);
+  const [round, setRound] = useState(0);
+  const shown = ENTRIES.filter((e) => !onlyShort || e.length <= 5);
+  const list = (once: boolean) => (
+    <Stagger key={`${once}-${round}`} as="ul" once={once} aria-label={once ? "Played once" : "Played every time"} className="flex flex-col gap-1">
+      {shown.map((e) => (
+        <li key={e} data-kit-entry={e} className="rounded-lc-row bg-white/4 px-3 py-1.5 text-lc-ui-sm">
+          {e}
+        </li>
+      ))}
+    </Stagger>
+  );
+  return (
+    <Demo
+      name="stagger-once"
+      title="Stagger once"
+      hint="With once, the entries come in as the list mounts and an entry a filter brings back is simply there. Without it, each one brought back rises again."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" data-kit-filter="" onClick={() => setOnlyShort((v) => !v)}>
+          {onlyShort ? "Show all" : "Short names only"}
+        </Button>
+        <Button size="sm" variant="ghost" data-kit-remount="" onClick={() => setRound((n) => n + 1)}>
+          Mount again
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div data-kit-stagger="once" className="flex flex-col gap-1.5">
+          <span className="lc-hint">once</span>
+          {list(true)}
+        </div>
+        <div data-kit-stagger="always" className="flex flex-col gap-1.5">
+          <span className="lc-hint">without</span>
+          {list(false)}
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
+const CHOICES = ["Dry", "Damp", "Wet"];
+
+function LateTrack() {
+  const [shown, setShown] = useState(false);
+  const [choice, setChoice] = useState("Damp");
+  const [long, setLong] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const { indicatorRef, ready } = useSlidingIndicator(trackRef, "[aria-checked=true]", choice, CHOICES.join());
+  return (
+    <Demo
+      name="late-track"
+      title="A sliding marker for a group drawn later"
+      hint="useSlidingIndicator watches the group from when it appears, not only from mount: the marker is placed, and follows a label that grows."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" data-kit-late-show="" onClick={() => setShown((v) => !v)}>
+          {shown ? "Hide the group" : "Draw the group"}
+        </Button>
+        <Button size="sm" variant="ghost" data-kit-late-long="" onClick={() => setLong((v) => !v)}>
+          {long ? "Short label" : "Long label"}
+        </Button>
+      </div>
+      {shown ? (
+        <div ref={trackRef} role="radiogroup" aria-label="Track" data-kit-late-track="" className="relative flex w-fit gap-1 rounded-lc-pill bg-white/4 p-1">
+          <span
+            ref={indicatorRef}
+            aria-hidden
+            data-kit-late-marker=""
+            className={`lc-indicator rounded-lc-pill bg-lc-chalk/15 ${ready ? "" : "invisible"}`}
+          />
+          {CHOICES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={c === choice}
+              data-kit-late-choice={c}
+              onClick={() => setChoice(c)}
+              className={`relative rounded-lc-pill px-4 py-1.5 text-lc-ui-sm ${c === choice && !ready ? "bg-lc-chalk/15" : ""}`}
+            >
+              {c === "Damp" && long ? "Damp, drying from the racing line" : c}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <span className="lc-hint" data-kit-late-ready={String(ready)}>
+        ready: {String(ready)}
+      </span>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -500,6 +599,8 @@ export function AdditionsSection() {
         <DisplayRoles />
         <TileDemo />
         <GlassFade />
+        <StaggerOnce />
+        <LateTrack />
       </div>
     </div>
   );

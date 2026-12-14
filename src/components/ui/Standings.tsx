@@ -1,13 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslations } from "use-intl/react";
 import { PlayerTag } from "./badges/PlayerTag";
 import { Icon } from "./icons/Icon";
 import type { IconName } from "./icons/registry";
 import { Trend } from "./icons/Trend";
 import { CountingNumber, RollingText } from "./NumberMotion";
-import { cx } from "./styles";
+import { cx, DURATION_MS } from "./styles";
 import { useChangedSinceMount } from "./use-changed";
 
 /**
@@ -307,19 +307,34 @@ export interface StaggerProps {
   as?: "div" | "ul" | "ol";
   children: React.ReactNode;
   className?: string;
+  /**
+   * Plays on mount only: once the entries are in, an entry that comes back later (a filter showing it again, a row
+   * added) is simply there, with no rise of its own (`data-settled` on the list, which a list using the class itself
+   * can set too)
+   */
+  once?: boolean;
   /** Anything else for the list element (its role, its label) */
   [key: `aria-${string}`]: string | undefined;
   role?: string;
 }
 
+/** The last entry's reveal is over: the seventh's delay (six quarters of instant), its own base, and an instant's grace */
+const STAGGER_DONE_MS = DURATION_MS.base + (6 * DURATION_MS.instant) / 4 + DURATION_MS.instant;
+
 /**
  * A list whose entries come in one after another when it mounts (`.lc-stagger`): each rises 6 px and fades, 25 ms
  * after the one before, capped at the seventh, so a long list is no slower. The entry holding the focus shows at once.
- * Give it a new `key` to play it again on new content. A fade under reduced motion; at once on iOS.
+ * Give it a new `key` to play it again on new content; `once` keeps an entry that comes back later from playing again. A fade under reduced motion; at once on iOS.
  */
-export function Stagger({ as: Tag = "div", children, className, ...rest }: StaggerProps) {
+export function Stagger({ as: Tag = "div", children, className, once = false, ...rest }: StaggerProps) {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!once) return;
+    const t = window.setTimeout(() => setSettled(true), STAGGER_DONE_MS);
+    return () => window.clearTimeout(t);
+  }, [once]);
   return (
-    <Tag {...rest} className={cx("lc-stagger", className)}>
+    <Tag {...rest} data-settled={once && settled ? "" : undefined} className={cx("lc-stagger", className)}>
       {children}
     </Tag>
   );

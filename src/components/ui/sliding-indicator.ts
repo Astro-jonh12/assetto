@@ -150,10 +150,16 @@ export function useSlidingIndicator(
     }
   }, [place, choice, itemsKey]);
 
+  // The group as last watched, and a count that moves when the group appears, goes or is replaced after mount (a list
+  // drawn once its data has come), so it is watched then too
+  const watched = useRef<HTMLElement | null>(null);
+  const [retrack, setRetrack] = useState(0);
+
   // An option or the group changed size, the display font arrived, or the page turned right to left (the language
   // changed: the options swap sides without changing size): placed again where it belongs, without a glide
   useLayoutEffect(() => {
     const track = trackRef.current;
+    watched.current = track;
     if (!track || typeof ResizeObserver === "undefined") return;
     let live = true;
     // Placed here first (the group mounted in a hidden panel), the next choice glides from here
@@ -174,7 +180,12 @@ export function useSlidingIndicator(
       ro.disconnect();
       turned.disconnect();
     };
-  }, [trackRef, place, itemsKey]);
+  }, [trackRef, place, itemsKey, retrack]);
+
+  // After every commit: a group that was not there when last looked at (or a new one) is watched from now on
+  useLayoutEffect(() => {
+    if (trackRef.current !== watched.current) setRetrack((n) => n + 1);
+  });
 
   return { indicatorRef, ready };
 }

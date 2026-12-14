@@ -1858,7 +1858,8 @@ html[data-bmc-code] #bmc-iframe {
     --i: 6;
   }
   .lc-stagger > :focus-within,
-  .lc-stagger > :focus {
+  .lc-stagger > :focus,
+  .lc-stagger[data-settled] > * {
     animation: none;
   }
 

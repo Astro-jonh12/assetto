@@ -274,14 +274,14 @@ Controls (the kit polish pass):
 |---|---|
 | Tint, edge, halo of a control | `MOTION` (`.lc-ctl`): `fast`, enter curve; off under keyboard and pad |
 | Press | a detent in at `instant` (2.5 % on a button, 3.5 % on the main action, 6 % on an icon button, 1.2 % on a tile or hero, 1.5 % on a pill), let go on the spring at `base` |
-| Chosen marker | glides on the spring at `base` (its size on the enter curve) for a click or a change from outside; lands at once for a key or pad move, under reduced motion and on iOS; placed again without a glide when anything resizes or the page turns right to left; measured in the group's own px with fractions, so it sits exactly at any interface size |
+| Chosen marker | glides on the spring at `base` (its size on the enter curve) for a click or a change from outside; lands at once for a key or pad move, under reduced motion and on iOS; placed again without a glide when anything resizes or the page turns right to left; measured in the group's own px with fractions, so it sits exactly at any interface size; a group drawn after mount (once its data has come) or replaced is watched from when it appears (`useSlidingIndicator`) |
 | Switch knob | travels on the spring; stretches 25 % toward its way while held |
 | Slider thumb | grows 15 % while held; the value rides above it while dragged |
 | Rolling digits | each changed character rolls in 0.7 line, `fast`, up when the value rose (`.lc-roll-in`); a change sooner than `fast` after the last (a held stepper, a dragged slider) just shows |
 | Counting number | counts to the new value over `slow` (`scene` for a results total), easing out; nothing runs while it stands. Its first paint, the server's too, is the value itself: a count from `from` runs only on a client mount with full motion |
 | Meter fill | `slow`, enter curve, never the spring: a reading must not overshoot |
 | Arrivals | `.lc-arrive` (4 px and a fade, `base`) for a status message; `.lc-pop-spring` for a mark a choice makes (a check, the changed dot, a medal earned), never on a screen that opens with it |
-| A list mounting | `.lc-stagger`: each entry rises 6 px and fades at `base`, 25 ms after the one before, capped at the seventh; the entry holding the focus shows at once |
+| A list mounting | `.lc-stagger`: each entry rises 6 px and fades at `base`, 25 ms after the one before, capped at the seventh; the entry holding the focus shows at once. `Stagger once` (or `data-settled` on a list using the class) plays it on mount only, so an entry a filter brings back is simply there |
 | Skeleton | `.lc-sheen`: a faint band crossing on transform, 1.6 s; still under reduced motion, on iOS, and where the caller stills the block (`animate-none`) |
 | Disclosure | the layout snaps open (no height animation) and the revealed rows stagger in |
 
