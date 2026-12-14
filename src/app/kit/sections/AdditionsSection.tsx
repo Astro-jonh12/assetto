@@ -670,6 +670,8 @@ function PulseBars() {
       <div className="grid grid-cols-[8rem_1fr] items-center gap-x-4 gap-y-3">
         <span className="lc-hint">pulse</span>
         <ProgressBar value={0.42} pulse label="Loading the circuit" className="w-full" />
+        <span className="lc-hint">pulse, at the start</span>
+        <ProgressBar value={0} pulse label="Starting the download" className="w-full" />
         <span className="lc-hint">pulse, no measure</span>
         <ProgressBar value="indeterminate" pulse label="Getting ready" className="w-full" />
         <span className="lc-hint">as before</span>

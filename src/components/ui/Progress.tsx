@@ -134,12 +134,12 @@ export function ProgressBar({
             "lc-progress-fill absolute inset-0 rounded-lc-nub",
             TONE_FILL[tone],
             // The leading edge (the track mirrors right to left, so its right is always the end); a pulsing one is its own
-            // element, shown from the start of the work
+            // element just ahead of the fill, so at 0 % it still shows at the track's start
             !pulse && run.to > 0 && run.to < 1 ? "after:absolute after:inset-y-0 after:right-0 after:w-0.5 after:bg-white/45" : undefined,
           )}
           style={{ "--lc-p-from": run.from, "--lc-p-to": run.to, "--lc-p-creep": run.creep } as React.CSSProperties}
         >
-          {pulse && run.to < 1 ? <span data-pulse="" className="lc-progress-pulse absolute inset-y-0 right-0 w-0.5 bg-white" /> : null}
+          {pulse && run.to < 1 ? <span data-pulse="" className="lc-progress-pulse absolute inset-y-0 -right-0.5 w-0.5 bg-white" /> : null}
         </span>
       )}
     </span>
