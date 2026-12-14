@@ -43,8 +43,12 @@ export function useCursorFollowsLayer(root: React.RefObject<HTMLElement | null>,
       if (!lost) return;
       const r = root.current;
       if (!r) return;
-      // Not while a dialog over the screen (not the screen itself, nor one it sits in) has the cursor
-      const over = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((d) => d !== r && !d.contains(r) && !r.contains(d));
+      // Not while a dialog over the screen (not the screen itself, nor one it sits in) has the cursor. A card that does
+      // not hold the page (`aria-modal="false"`: the browser advice, the seat panel, a kit Overlay that is not modal)
+      // never takes the cursor as it opens, so it does not keep the cursor off the new layer
+      const over = [...document.querySelectorAll('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]:not([aria-modal="false"])')].some(
+        (d) => d !== r && !d.contains(r) && !r.contains(d),
+      );
       if (over) return;
       liveDefault(r, zone)?.focus({ preventScroll: true });
     };
