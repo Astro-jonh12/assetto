@@ -300,6 +300,57 @@ function liftVeil(): void {
 }
 
 /**
+ * How far up from the menu's foot the prompts in the notification centre's bottom slot reach (`ids`: the ones shown,
+ * "" for none), in the menu's own px (its zoom taken out), or null until measured. Measured, not guessed: a seat or
+ * stall prompt wraps its actions under its words on a wide screen too, and a long language wraps the words themselves.
+ * Looked at again as the pill changes size, settles from its entrance, or the window changes.
+ */
+function usePromptRoom(rootRef: React.RefObject<HTMLDivElement | null>, ids: string): number | null {
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!ids || !root) return;
+    const items = () => [...document.querySelectorAll<HTMLElement>('ol[data-n-edge="bottom"] > li:not([data-state="exit"])')];
+    const watch = new ResizeObserver(() => measure());
+    const watched = new Set<HTMLElement>();
+    function measure() {
+      const lis = items();
+      for (const li of lis) {
+        if (watched.has(li)) continue;
+        watched.add(li);
+        watch.observe(li);
+      }
+      if (!lis.length || !root) return false;
+      const top = Math.min(...lis.map((li) => li.getBoundingClientRect().top));
+      const box = root.getBoundingClientRect();
+      const zoom = (root as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? (root.offsetHeight ? box.height / root.offsetHeight : 1);
+      setRoom(Math.max(0, Math.ceil((box.bottom - top) / (zoom || 1))));
+      return true;
+    }
+    // The centre draws the pill a frame or so after the store says it shows
+    let raf = 0;
+    let tries = 0;
+    const find = () => {
+      if (measure() || ++tries > 60) return;
+      raf = requestAnimationFrame(find);
+    };
+    find();
+    const settle = (e: TransitionEvent) => {
+      if (e.target instanceof HTMLElement && e.target.matches('ol[data-n-edge="bottom"] > li')) measure();
+    };
+    document.addEventListener("transitionend", settle, true);
+    window.addEventListener("resize", measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      watch.disconnect();
+      document.removeEventListener("transitionend", settle, true);
+      window.removeEventListener("resize", measure);
+    };
+  }, [rootRef, ids]);
+  return ids ? room : null;
+}
+
+/**
  * Esc / Menu: race actions in a rail on the left, the session's panels as tabs on the right.
  * A controller reaches every control; LB / RB switch tabs, B steps back (panel, tabs, rail, resume) and Menu resumes
  * from anywhere.
@@ -648,7 +699,12 @@ export const PauseMenu: React.FC<PauseMenuProps> = (props) => {
   // foot: the menu keeps clear of it, the slot's pill and its margin, while one shows. On a narrow screen the pill wraps
   // its actions under its words, about twice as tall
   const notices = useNotifications();
-  const promptBelow = notices.items.some((n) => n.place === "bottom" && n.status === "shown");
+  const promptIds = notices.items
+    .filter((n) => n.place === "bottom" && n.status === "shown")
+    .map((n) => n.id)
+    .join(" ");
+  const promptBelow = promptIds !== "";
+  const promptRoom = usePromptRoom(rootRef, promptIds);
 
   return (
     <div
@@ -664,6 +720,9 @@ export const PauseMenu: React.FC<PauseMenuProps> = (props) => {
         "pointer-coarse:short:overflow-hidden pointer-coarse:short:pr-[max(1rem,env(safe-area-inset-right))] pointer-coarse:short:pl-[max(1rem,env(safe-area-inset-left))]",
         props.covered && "lc-menu-covered",
       )}
+      // Once measured, the prompt's own height in place of the guess above: a long one (a long language) wraps its words
+      // too, even on a wide screen
+      style={promptBelow && promptRoom !== null ? { paddingBottom: `calc(${promptRoom}px + 1rem)` } : undefined}
     >
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col pointer-coarse:short:min-h-0">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-lc-line pb-4 short:pb-3 pointer-coarse:short:pb-2">
