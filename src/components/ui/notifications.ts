@@ -425,10 +425,12 @@ export function createNotificationStore(options: { clock?: NotificationClock; sl
     let recheck: number | null = null;
     // Messages that may not show now (quiet) go back to waiting, their timers held
     for (const r of recs) if (r.status === "shown" && !allowed(r)) park(r, now);
-    // A waiting shown-once message the player has seen meanwhile (a twin, another tab) is not offered after all
+    // A waiting shown-once message the player has seen meanwhile (a twin, another tab) is not offered after all. Not one
+    // that marked its key itself as it showed (`when: "shown"`) and was parked since (a drive, an urgent message): it is
+    // the one seen, and comes back
     for (const r of [...recs]) {
       const once = onceKeyOf(r.input);
-      if (r.status === "waiting" && once && onceSeen(once)) end(r, "stale", now);
+      if (r.status === "waiting" && !r.onceMarked && once && onceSeen(once)) end(r, "stale", now);
     }
     const places = new Set(recs.map(placeOf));
     for (const place of places) {

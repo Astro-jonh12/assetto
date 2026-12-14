@@ -328,8 +328,24 @@ function PromptsDemo() {
         <Button
           size="sm"
           variant="ghost"
+          onClick={() =>
+            // Marked as it shows: parked by Driving meanwhile, it comes back after the drive
+            notify({
+              slot: "bottom",
+              icon: <Icon name="settings" size="md" />,
+              title: "Hold C to adjust your seat. I'll only say this once.",
+              once: { key: "kit.once-shown-demo", when: "shown" },
+            })
+          }
+        >
+          Shown once, as it shows
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
           onClick={() => {
             clearOnceSeen("kit.once-demo");
+            clearOnceSeen("kit.once-shown-demo");
             setSeen(false);
           }}
         >
