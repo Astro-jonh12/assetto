@@ -49,7 +49,7 @@ import { DEFAULT_RACE_SLOT_S, RACE_COUNTDOWN_MS } from "@/lib/net/race-schedule"
 import { RaceRulesBanner } from "@/components/hud/RaceRulesBadges";
 import { CalibrationChip } from "@/components/hud/CalibrationChip";
 import { weeklyRaceTerms } from "@/lib/sim/session-race-setup";
-import { MultiplayerRace } from "@/lib/sim/race-session";
+import { MultiplayerRace, watchesMpRace } from "@/lib/sim/race-session";
 import { buildResultsFile } from "@/lib/net/results-export";
 import { entryFields, type Entry } from "@/lib/net/entry-list";
 import type { ResultsExporter } from "@/components/hud/ResultsExportDialog";
@@ -115,6 +115,8 @@ import { racePresenceOf, raceRosterOf } from "@/lib/sim/room-ai-roster";
 import type { RaceKind } from "@/lib/sim/race-history";
 import { requestShellSync } from "@/lib/service-worker";
 import { loadStreamerMode, roomFromUrl, stripInviteRoomFromUrl } from "@/lib/net/invite-room";
+import { inviteJoinsAtOnce } from "@/lib/net/invite-join";
+import { shouldAskMpName } from "@/lib/settings/mp-name-prompt";
 import { isBroadcastFeed } from "@/lib/net/broadcast-feed";
 import { BroadcastCard, type BroadcastResult } from "./hud/BroadcastCard";
 import { hasDriveLink, takeCareerLink, takeDriveLink } from "@/lib/home/drive-link";
@@ -133,6 +135,7 @@ import type { SettingsCategory } from "@/components/settings/SettingsScreen";
 import type { RendererStatus, SettingsEnv } from "@/components/settings/env";
 import { applyInterfaceSettings } from "@/lib/settings/ui-prefs";
 import { keyLabel, padButtonLabel, pressPedalText } from "@/lib/input/bindings";
+import { neutralWords } from "@/lib/input/neutral-control";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
 import {
   autoConfigureWheel,
@@ -1447,6 +1450,8 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   }, [settings.realism, getTrackEnv]);
 
   const handleOffTrackGlow = useCallback((on: boolean) => session?.setOffTrackGlow(on), [session]);
+  /** The race results are up: the session quiets the drive and films the car from outside behind them */
+  const handleResultsShown = useCallback((on: boolean) => sessionRef.current?.setResultsShown(on), []);
 
   /** null returns to the car's own FOV */
   const handleCockpitFovChange = useCallback((fovDeg: number | null) => {
@@ -1546,8 +1551,9 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       // A race this host stepped out of earlier is over for it now
       session?.keepRaceBook(null);
       setDirectorCalls([]);
-      // Not on its grid: watching it (a spectator, a host running it from outside, a member who came in after the start)
-      const spectating = watch || (!mp.inScheduledRace && !start.grid.includes(mp.localPeerId));
+      // Not on its grid: watching it (a spectator, a host running it from outside, a member who came in after the start,
+      // a scheduled race's car its server made the grid without)
+      const spectating = watchesMpRace(start, mp.localPeerId, watch);
       const race = new MultiplayerRace(start, track.totalLengthM, mp.localPeerId, profile, roster, { spectating, pitLane: track.pitLane != null });
       race.setRaceFlag(mp.lobby?.raceFlag);
       // Taken up after the lights (a reload, or a spectator coming in late): race control's calls so far come again,
@@ -1555,7 +1561,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       const late = !mp.isHost && !mp.inScheduledRace && race.underWay(mp.raceNowMs());
       if (late && !spectating) race.beginRejoin();
       if (late && !watch) mp.requestRejoin(start.id, !spectating);
-      if (watch) race.announceInfo(tr("game.raceControl.noRejoin"), tr("game.raceControl.noRejoinDetail"));
+      if (watch || (mp.inScheduledRace && spectating)) race.announceInfo(tr("game.raceControl.noRejoin"), tr("game.raceControl.noRejoinDetail"));
       // The car's own penalties under the race director's flag go to the host, which calls them
       race.onFlagPenalty = ({ n, why }) => void mp.sendFlagPenalty(n, why);
       // Who raced what, for the results file: the lobby as the lights came on (players may leave before the flag), with
@@ -2372,10 +2378,14 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       return;
     }
     setPhase("title");
-    if (inviteRoom) {
+    // A driver still on the game's made-up name is asked for one first: the title opens on the Multiplayer panel with
+    // the invite's code in its field (initialPanel, initialRoomCode), the panel asks, and the player presses Join
+    // (net/invite-join.ts; before, the room was joined before the panel could ask)
+    const streamer = loadStreamerMode();
+    if (inviteRoom && inviteJoinsAtOnce({ askName: shouldAskMpName(settingsRef.current.profile), streamer, broadcast })) {
       getMultiplayerManager().joinRoom(inviteRoom);
       // In streamer mode the invite's code leaves the address bar once it is joined
-      if (loadStreamerMode()) stripInviteRoomFromUrl();
+      if (streamer) stripInviteRoomFromUrl();
     }
   }, [session, setPhase, inviteRoom, driveLink, handleTitleStart, broadcast]);
   const handleLoadingDone = useCallback(() => {
@@ -2464,7 +2474,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   // The GPU context is gone: an online race goes on without this car, as when the player leaves it (a guest drops out,
   // a host ends it for everyone rather than leave them waiting on a car that no longer moves)
   useEffect(() => {
-    if (gpuLost) endMpRace(true);
+    if (gpuLost) {
+      getMultiplayerManager().reportLeft({ why: "graphics" });
+      endMpRace(true);
+    }
   }, [gpuLost, endMpRace]);
   /**
    * The way back from a lost context: the circuit mounts again on a new canvas, with Low saved first when asked. A
@@ -2599,6 +2612,26 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const showGpuToast = useCallback(
     (text: string) => notify({ key: "webgpu-fallback", tone: "caution", title: wrapping(text), announce: text, duration: 8000 }),
     [],
+  );
+  /** The car the car browser was left on, taken (below): a done thing the player asked for, on the notification centre */
+  const showCarChangedToast = useCallback(
+    (text: string) => notify({ id: "car-changed", tone: "success", title: wrapping(text), announce: text, duration: 8000 }),
+    [],
+  );
+  /**
+   * The title's car browser left with another car picked and Choose car never pressed (menu/browser-leave.ts): the car
+   * is changed as the button would have, and a toast says so. Said only when it did change (an online race or a
+   * scheduled race's question can refuse it)
+   */
+  const handleLeaveWithCar = useCallback(
+    (next: CarId) => {
+      // (a career round's car is the round's: the menus' own car change is off there too)
+      if (career.driving) return;
+      handleChangeCar(next);
+      if (carIdRef.current !== next) return;
+      showCarChangedToast(tr("game.simulator.carChangedTo", { name: carById(next).title }));
+    },
+    [handleChangeCar, showCarChangedToast, career.driving]
   );
   /**
    * The browser is why it runs slowly (browser-advice.ts): said once per device, in the title menu or the pause menu,
@@ -2901,6 +2934,12 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     mp.onRaceResult = (result) => {
       if (session) mpRaceOf(session.race)?.applyResult(result);
     };
+    // Taken out of the room by its host: said at once where the player is, and the Multiplayer panel (whose dialog
+    // says why and what to do, `status.left`) is where the title menu opens next
+    mp.onKicked = () => {
+      showMpCarNotice(tr("game.connection.kickedByHost"));
+      setTitleInitialPanel("multiplayer");
+    };
     mp.onSteward = (msg) => {
       const race = raceFor(msg.id);
       if (!race) return;
@@ -2959,6 +2998,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       mp.onRaceAbort = undefined;
       mp.onRaceFinish = undefined;
       mp.onRaceResult = undefined;
+      mp.onKicked = undefined;
       mp.onSteward = undefined;
       mp.onDirectorCall = undefined;
       mp.onFlagRequest = undefined;
@@ -3371,6 +3411,15 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       pitLimiter: first(k.pitLimiter),
     };
   }, [settings.keys]);
+  /** The free camera's button on the controller and on the wheel, for the HUD's notice while it is on (none by default) */
+  const freeCameraButtons = useMemo(() => {
+    const pad = settings.padButtons.freeCamera;
+    const wheel = settings.wheel.buttons.freeCamera;
+    return {
+      controller: pad === null || pad === undefined ? null : padButtonLabel(pad),
+      wheel: wheel ? neutralWords().wheelButton(wheel) : null,
+    };
+  }, [settings.padButtons.freeCamera, settings.wheel.buttons.freeCamera]);
   /** The replay bar's HUD switch: the followed car's readout, kept with the HUD settings */
   const handleToggleReplayHud = useCallback(
     () => handleChangeSettings((prev) => ({ ...prev, hud: { ...prev.hud, replayHud: !prev.hud.replayHud } })),
@@ -3901,6 +3950,10 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     careerDrive: career.driving,
     onHostP2PRoom: handleHostP2PRoom,
     onJoinP2PRoom: handleJoinP2PRoom,
+    // The Multiplayer panel's own (both menus spread these props onto it): the name it asks for before hosting or
+    // joining, named here rather than left to `displayPanel.onRenameDriver`; `carId` above is the car its lobby's
+    // Change car list starts on
+    onRenameDriver: renameFromSettings,
     onCreateManualOffer: handleCreateManualOffer,
     onAcceptManualOffer: handleAcceptManualOffer,
     onAcceptManualAnswer: handleAcceptManualAnswer,
@@ -4116,6 +4169,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           showLaunchHint={launchHint}
           launchHintText={launchHintText}
           hudToggleButton={settings.padButtons.hud === null ? undefined : padButtonLabel(settings.padButtons.hud)}
+          freeCameraButtons={freeCameraButtons}
           wheelUncalibrated={
             // Whatever the input set up says (#276: steering bound by itself, the input left on Keyboard): the HUD shows
             // it only while the wheel is what drives
@@ -4123,6 +4177,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           }
           onCycleCamera={cycleCamera}
           onOffTrackGlow={handleOffTrackGlow}
+          onResultsShown={handleResultsShown}
           inviteRoom={inviteRoom}
           cockpitFovDeg={cockpitFovInUse}
           cockpitFovDefaultDeg={carCockpitFov}
@@ -4342,6 +4397,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
           showroomPanels={carPanels}
           onShowroomPanels={handleShowroomPanels}
           initialRoomCode={inviteRoom ?? ""}
+          onLeaveWithCar={handleLeaveWithCar}
           // The scheduled race's car rule: its lobby is not passed as a room's, but its car browser refuses the same cars
           carRule={inScheduledRace ? (lobby?.settings ?? null) : null}
           // Back where the player was when a race entry or a room moved the game to another circuit (the scene reloads)

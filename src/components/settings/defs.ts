@@ -559,6 +559,7 @@ export const keyboardFeel: RowDef[] = [
     ...kb("steerRiseS"),
   }),
   slider({ id: "steerReturnS", get label() { return rt("steerReturnS.label"); }, advanced: true, min: 0.05, max: 1, step: 0.01, format: ms, ...kb("steerReturnS") }),
+  slider({ id: "steerSensitivity", get label() { return rt("steerSensitivity.label"); }, hint: () => rt("steerSensitivity.hint"), min: 0.5, max: 1.5, step: 0.05, format: (v) => `${v.toFixed(2)}x`, ...kb("steerSensitivity") }),
   slider({ id: "halfThrottle", get label() { return rt("halfThrottle.label"); }, advanced: true, min: 0.2, max: 0.9, step: 0.01, format: pct, ...kb("halfThrottle") }),
   slider({ id: "halfBrake", get label() { return rt("halfBrake.label"); }, advanced: true, min: 0.2, max: 0.9, step: 0.01, format: pct, ...kb("halfBrake") }),
 ];
@@ -1366,6 +1367,27 @@ export const raceEventCards = toggle({
   get label() { return rt("raceEventCards.label"); },
   hint: () => rt("raceEventCards.hint"),
   ...hud("raceEventCards"),
+});
+/** Race control's notices at the top centre: their size, and which of them show (components/hud/race-messages.ts) */
+export const noticeSize = choice("segmented", {
+  id: "noticeSize",
+  get label() { return rt("noticeSize.label"); },
+  hint: () => rt("noticeSize.hint"),
+  options: () => [
+    { id: "full", label: rt("noticeSize.options.full") },
+    { id: "compact", label: rt("noticeSize.options.compact") },
+  ],
+  ...hud("noticeSize"),
+});
+export const raceMessages = choice("segmented", {
+  id: "raceMessages",
+  get label() { return rt("raceMessages.label"); },
+  hint: () => rt("raceMessages.hint"),
+  options: () => [
+    { id: "all", label: rt("raceMessages.options.all") },
+    { id: "penalties", label: rt("raceMessages.options.penalties") },
+  ],
+  ...hud("raceMessages"),
 });
 export const boardWidget = choice("segmented", {
   id: "boardWidget",

@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import { flushSync } from "react-dom";
 import type { PauseMenuProps } from "@/components/hud/PauseMenu";
 import type { VehicleModelId } from "@/types/f1";
-import { carById, carClass, carSkinSwatchBackground } from "@/lib/cars/car-registry";
+import { carById, carClass, carSkinSwatchBackground, type CarId } from "@/lib/cars/car-registry";
 import { carSkinFor } from "@/lib/cars/car-skins";
 import { vehicleModelSpec, vehicleModelsFor } from "@/lib/cars/vehicle-models";
 import { isVehicleRestricted } from "@/lib/sim/multiplayer-sync";
@@ -54,6 +54,7 @@ const noSubscription = () => () => {};
 const ModsPanel = dynamic(() => import("./ModsPanel").then((m) => m.ModsPanel), { ssr: false });
 import { modsAvailable, modsState } from "@/lib/mods/mod-loader";
 import { CarBrowser } from "./CarBrowser";
+import { SoftwareRenderNotice } from "./SoftwareRenderNotice";
 import { TrackOutline } from "./circuit-outline";
 import { ConditionsPanel } from "./ConditionsPanel";
 import { RaceSetupPanel } from "./RaceSetupPanel";
@@ -147,6 +148,8 @@ export function resumeTitleOnRace(trackId: string): void {
 }
 
 export interface TitleMenuProps extends PauseMenuProps {
+  /** The car browser was left with another car picked and Choose car never pressed (CarBrowser `onLeaveWithCar`) */
+  onLeaveWithCar?: (car: CarId) => void;
   firstRun: boolean;
   onDrive: () => void;
   /** Starts the AI race (from the race setup panel's Start race) */
@@ -1040,6 +1043,12 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
     if (from) focusRail(from);
   };
 
+  /** The phone's "Main menu" button above an open panel: the menu itself, wherever the panel was opened from */
+  const toMainMenu = () => {
+    returnToRef.current = null;
+    closePanel();
+  };
+
   const pads = useGamepads();
   const pad = usePlayerPad(pads);
   const lobbyPlayers = props.lobby?.players.length ?? 0;
@@ -1609,6 +1618,11 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
             </MarkedRail>
 
             <section ref={panelRef} className="min-h-0 min-w-0 scroll-mt-4" data-nav-zone="panel" aria-label={panelTitle}>
+              {/* Below lg (phones) the side menu is hidden while a panel is open: the way back to it, and to its
+                  other entries (playtest: Multiplayer was not found from an open panel), is said plainly above the panel */}
+              <Button variant="secondary" size="md" data-nav-skip="" icon={<Icon name="back" className="rtl:-scale-x-100" />} onClick={toMainMenu} className="mb-3 lg:hidden">
+                {t("mainMenu")}
+              </Button>
               {/* One sheet after another in the same column: the new one is there at once, the old fades over it. Each
                   takes its own width from the column's start, so the column itself never changes */}
               <ScreenTransition id={panel} direction={panelMove} index={railIndex(panel)} layerClassName="flex flex-col items-start">
@@ -1683,6 +1697,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
                       lobbyRestriction={lobbyCarRestriction}
                       raceEntered={props.races?.entry.state === "joined" || props.races?.entry.state === "joining"}
                       onLeaveRace={props.races?.onLeave}
+                      onLeaveWithCar={props.onLeaveWithCar}
                     />
                   ) : null}
                   {panel === "garage" ? (
@@ -1757,6 +1772,8 @@ export const TitleMenu: React.FC<TitleMenuProps> = (props) => {
             </nav>
 
             <div className="flex w-full max-w-[380px] flex-col gap-3">
+            {/* Drawing on the CPU (hardware acceleration off in the browser): said here until it is closed */}
+            <SoftwareRenderNotice spot="title" />
             <RetiredAppNotice spot="title" className="max-lg:hidden" />
             {props.supportCard ? (
               <SupportCard offer={props.supportCard} className="w-full" />

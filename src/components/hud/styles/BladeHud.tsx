@@ -27,7 +27,7 @@ import {
   speedUnit,
   tyreHeatColor,
 } from "../hud-format";
-import { aeroReadout } from "../aero-label";
+import { aeroReadout, carHasDrs } from "../aero-label";
 import { InputTrace, type InputSample } from "../InputTrace";
 import { PedalBars, pedalsOf } from "../PedalBars";
 import { ersButtons } from "../ers-buttons";
@@ -370,7 +370,7 @@ const SpeedCell: React.FC<{ t: CarTelemetry; w: Words }> = ({ t, w }) => {
   const aero = aeroReadout(t);
   // The flaps' state, while there is something to say: open, or armed or queued for the zone ahead (a car without the
   // channel still has flaps, and only reports them open)
-  const showAero = (!t.f12026 || t.f12026.hasDrs) && t.overtakingRules !== "none" && (aero.open || aero.armed || aero.queued);
+  const showAero = carHasDrs(t) && (aero.open || aero.armed || aero.queued);
   return (
     <div className={`${CELL} items-end pr-[22px]!`} aria-label={w.speed}>
       <Rule />

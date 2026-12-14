@@ -64,7 +64,7 @@ import {
   TILT_LINEARITY_MAX,
   TILT_LINEARITY_MIN,
 } from "@/lib/input/touch-input";
-import { KB_STEER_RETURN_S, KB_STEER_RISE_S } from "@/lib/input/keyboard-steer";
+import { KB_STEER_RETURN_S, KB_STEER_RISE_S, KB_STEER_SENSITIVITY_DEFAULT, KB_STEER_SENSITIVITY_MAX, KB_STEER_SENSITIVITY_MIN } from "@/lib/input/keyboard-steer";
 import { FREE_LOOK_RANGE_MAX, FREE_LOOK_RANGE_MIN } from "@/lib/input/free-look";
 import { HELMET_CAM_STRENGTH_MAX, HELMET_CAM_STRENGTH_MIN } from "@/lib/render/head-motion";
 import { GYRO_LOCK_MAX_DEG, GYRO_LOCK_MIN_DEG, GYRO_SENSITIVITY_MAX, GYRO_SENSITIVITY_MIN } from "@/lib/input/gyro-steer";
@@ -82,7 +82,7 @@ import { isDrivingCameraMode } from "@/lib/render/camera-modes";
 import { parseCameraNudges, type CameraNudges } from "@/lib/settings/camera-nudges";
 import { AI_SKILL_DEFAULT } from "@/lib/sim/ai-tuning";
 import { DEFAULT_DEVICE_ASSIST_TUNING, sanitizeAssistTuning, type DeviceAssistTuning } from "@/lib/sim/steering-assist";
-import { DEFAULT_HUD_PRESET, parseHudPreset, type HudPreset } from "@/lib/settings/hud-layouts";
+import { DEFAULT_HUD_PRESET, parseHudPreset, phoneScreen, type HudPreset } from "@/lib/settings/hud-layouts";
 import { keepHiddenPhoneTyres, parseHudParts, type HudParts } from "@/lib/settings/hud-parts";
 import { parseTouchParts, type TouchParts } from "@/lib/settings/touch-parts";
 import { DEFAULT_GT_SIM_HUD, parseGtSimHud, type GtSimHudSettings } from "@/lib/settings/gt-sim-hud";
@@ -345,6 +345,8 @@ export interface KeyboardTuning extends DeviceAssistTuning {
   /** Steering ramp to the speed limit and back to centre (s) */
   steerRiseS: number;
   steerReturnS: number;
+  /** Steering sensitivity: how quickly a held key steers in, × each car's own curve (0.5..1.5, keyboard-steer.ts) */
+  steerSensitivity: number;
   /** Throttle while the half-throttle key is held with throttle (0.2..0.9) */
   halfThrottle: number;
   /** Brake while the half-brake key is held (0.2..0.9) */
@@ -430,6 +432,17 @@ export interface HudSettings {
   fullPodium: boolean;
   /** In an offline AI race: the broadcast's driver cards (winner, new leader, fastest lap, pit stop, retired) and battle strip */
   raceEventCards: boolean;
+  /**
+   * Race control's notices at the top centre (track limits, flags, penalties): as designed, or each as one slim line
+   * with no detail line under it. Compact by default on a phone-sized screen (`defaultHudSettings`)
+   */
+  noticeSize: NoticeSize;
+  /**
+   * Which of those notices show: all of them, or only what costs or asks something (penalties, warnings, the blue
+   * flag, a disqualification); "penalties" hides the yellow and green flags' notes, "Track clear" and the plain
+   * off-track state (components/hud/race-messages.ts)
+   */
+  raceMessages: RaceMessagesChoice;
   /** The GT-Like layout's own parts and choices (gt-like-hud.ts) */
   gtLike: GtLikeSettings;
   /** The ACC-Like layout's own switches: each of its elements, and its list (relative or standings) */
@@ -437,6 +450,11 @@ export interface HudSettings {
   /** The TinyPedal layout's own modular widget switches, list mode, and radar size (tinypedal-hud.ts) */
   tinyPedal: TinyPedalHudSettings;
 }
+
+export type NoticeSize = "full" | "compact";
+export const NOTICE_SIZES: readonly NoticeSize[] = ["full", "compact"];
+export type RaceMessagesChoice = "all" | "penalties";
+export const RACE_MESSAGES_CHOICES: readonly RaceMessagesChoice[] = ["all", "penalties"];
 
 export type BoardWidgetMode = "lapEnd" | "open" | "closed";
 export const BOARD_WIDGET_MODES: readonly BoardWidgetMode[] = ["lapEnd", "open", "closed"];
@@ -673,6 +691,7 @@ export const DEFAULT_KEYBOARD_TUNING: KeyboardTuning = {
   brakeRiseS: 0.17,
   steerRiseS: KB_STEER_RISE_S,
   steerReturnS: KB_STEER_RETURN_S,
+  steerSensitivity: KB_STEER_SENSITIVITY_DEFAULT,
   halfThrottle: 0.5,
   halfBrake: 0.5,
   exitAssist: true,
@@ -698,6 +717,7 @@ export const KEYBOARD_FEEL_FIELDS = [
   "brakeRiseS",
   "steerRiseS",
   "steerReturnS",
+  "steerSensitivity",
   "halfThrottle",
   "halfBrake",
 ] as const satisfies readonly (keyof KeyboardTuning)[];
@@ -751,10 +771,22 @@ export const DEFAULT_HUD_SETTINGS: HudSettings = {
   preRaceShow: true,
   fullPodium: true,
   raceEventCards: true,
+  // What the page is prerendered with; a phone-sized screen's default is compact (defaultHudSettings)
+  noticeSize: "full",
+  raceMessages: "all",
   gtLike: DEFAULT_GT_LIKE_SETTINGS,
   gtSim: DEFAULT_GT_SIM_HUD,
   tinyPedal: DEFAULT_TINYPEDAL_HUD,
 };
+
+/**
+ * This screen's HUD defaults: DEFAULT_HUD_SETTINGS, with race control's notices compact on a phone-sized screen, where
+ * they sit over the road ahead (playtest: the banners blocked the view). What a first visit, a save from before the
+ * setting, a reset and the row's default mean in the browser
+ */
+export function defaultHudSettings(): HudSettings {
+  return phoneScreen() ? { ...DEFAULT_HUD_SETTINGS, noticeSize: "compact" } : DEFAULT_HUD_SETTINGS;
+}
 
 export const DEFAULT_CONTENT_LIBRARY: ContentLibrary = {
   favorites: { cars: [], circuits: [] },
@@ -990,11 +1022,12 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
 };
 
 /**
- * DEFAULT_PLAYER_SETTINGS with this device's graphics (defaultGraphicsSettings): what a first visit, a reset or a
- * row's default means in the browser. The other groups are the shared defaults themselves, so copy before editing.
+ * DEFAULT_PLAYER_SETTINGS with this device's graphics (defaultGraphicsSettings) and this screen's HUD
+ * (defaultHudSettings): what a first visit, a reset or a row's default means in the browser. The other groups are the
+ * shared defaults themselves, so copy before editing.
  */
 export function defaultPlayerSettings(): PlayerSettings {
-  return { ...DEFAULT_PLAYER_SETTINGS, graphics: defaultGraphicsSettings() };
+  return { ...DEFAULT_PLAYER_SETTINGS, graphics: defaultGraphicsSettings(), hud: defaultHudSettings() };
 }
 
 type Obj = Record<string, unknown>;
@@ -1241,6 +1274,7 @@ function parseKeyboardTuning(v: unknown): KeyboardTuning {
     brakeRiseS: num(v.brakeRiseS, 0, 1, d.brakeRiseS),
     steerRiseS: num(v.steerRiseS, 0.05, 1, d.steerRiseS),
     steerReturnS: num(v.steerReturnS, 0.05, 1, d.steerReturnS),
+    steerSensitivity: num(v.steerSensitivity, KB_STEER_SENSITIVITY_MIN, KB_STEER_SENSITIVITY_MAX, d.steerSensitivity),
     halfThrottle: num(v.halfThrottle, 0.2, 0.9, d.halfThrottle),
     halfBrake: num(v.halfBrake, 0.2, 0.9, d.halfBrake),
     exitAssist: bool(v.exitAssist, d.exitAssist),
@@ -1251,7 +1285,8 @@ function parseKeyboardTuning(v: unknown): KeyboardTuning {
 }
 
 function parseHud(v: unknown): HudSettings {
-  const d = DEFAULT_HUD_SETTINGS;
+  // A save from before a screen-dependent setting takes this screen's default (compact notices on a phone)
+  const d = defaultHudSettings();
   if (!isObj(v)) return structuredClone(d);
   return {
     // Older saves: "full" (the old default) moves to the new default, "engineer" to Telemetry; a layout this build
@@ -1284,6 +1319,8 @@ function parseHud(v: unknown): HudSettings {
     preRaceShow: bool(v.preRaceShow, d.preRaceShow),
     fullPodium: bool(v.fullPodium, d.fullPodium),
     raceEventCards: bool(v.raceEventCards, d.raceEventCards),
+    noticeSize: oneOf(v.noticeSize, NOTICE_SIZES, d.noticeSize),
+    raceMessages: oneOf(v.raceMessages, RACE_MESSAGES_CHOICES, d.raceMessages),
     gtLike: parseGtLikeSettings(v.gtLike),
     gtSim: parseGtSimHud(v.gtSim),
     tinyPedal: parseTinyPedalHud(v.tinyPedal),

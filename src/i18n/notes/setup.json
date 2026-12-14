@@ -168,6 +168,8 @@
   "wheel.title": "Card title: the steering wheel (the device you hold), not a car's road wheel.",
   "wheel.noWheel": "Card description while no wheel is connected.",
   "wheel.needsWheel": "Why a row is greyed out while no wheel is connected.",
+  "wheel.startupMode": "Short status badge above the steering calibration: the wheel base is still in the mode it starts in before its maker's driver switches it to its real model.",
+  "wheel.startupModeLine": "Beside the 'Start-up mode' badge: what that means and what to do. {device}: the name the wheel shows in that mode, e.g. 'Thrustmaster FFB Wheel'.",
   "wheel.type": "Setting: the kind of wheel base.",
   "wheel.directDrive": "Wheel type: the motor turns the wheel directly (no belts or gears).",
   "wheel.directDriveDetail": "Raw and unfiltered = the steering signal is used as it is.",
