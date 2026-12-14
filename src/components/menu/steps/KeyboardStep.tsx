@@ -11,13 +11,11 @@ import {
   keyLabel,
   keyLayoutBindings,
   matchKeyLayout,
-  ORIGINAL_MFD_DIALS,
   originalDialLabel,
   rebindKey,
   RESERVED_CODES,
   type KeyAction,
   type KeyLayout,
-  type MfdDialKey,
 } from "@/lib/input/bindings";
 import { useKeyLayout } from "@/lib/input/use-key-layout";
 import { Button, ConfirmDialog, Disclosure, IconButton, OptionTile, OptionTileGroup, SettingRow, Tooltip } from "@/components/ui";
@@ -38,32 +36,26 @@ export const keyWord = (code: string | undefined) => (code && ARROW_WORDS[code])
 /** A bound key's name in the table: an MFD dial's original key as the character the MFD reads it by (− = , .) */
 const boundWord = (action: KeyAction, code: string) => originalDialLabel(action, code) ?? keyWord(code);
 
-/** The MFD's original dial keys in the order they were always listed: − = , . */
-const ORIGINAL_DIAL_ORDER: readonly MfdDialKey[] = ["mfdDown", "mfdUp", "mfdPrev", "mfdNext"];
-
 /** The four keys that drive in the W A S D layout, as printed on this keyboard ("ZQSD" on AZERTY) */
 const wasdLetters = () => ["KeyW", "KeyA", "KeyS", "KeyD"].map(keyLabel).join("");
 
 /**
- * The ready-made layouts (#561): W A S D and the arrows both driving (every player's until now), W A S D with the MFD on
- * the arrows, or the arrows with the MFD on W A S D. A pick replaces every key binding: straight away from one layout
- * to another (picking the first one again undoes it), after a question when the player has keys of their own. Not one
- * of the card's rows, so the card's Reset and Delete on a row never go round the question.
+ * The two layouts (#561): W A S D with the MFD on the arrows, or the arrows with the MFD on W A S D. A pick replaces
+ * every key binding: straight away from one layout to the other, after a question when the player has keys of their own
+ * (a save from before the layouts too, which reads as Custom). Not one of the card's rows, so the card's Reset and
+ * Delete on a row never go round the question.
  */
 function KeyLayoutRow() {
   const tx = useTranslations("setup.keyBindings");
   const { settings, update } = useSettingsEnv();
   const [asking, setAsking] = useState<KeyLayout | null>(null);
   // The dialog is drawn as it last was while it goes
-  const [asked, setAsked] = useState<KeyLayout>("both");
+  const [asked, setAsked] = useState<KeyLayout>("wasd");
   const current = matchKeyLayout(settings.keys);
   const letters = wasdLetters();
-  const title = (id: KeyLayout) => (id === "both" ? tx("layoutBoth", { keys: letters }) : id === "wasd" ? letters : tx("layoutArrows"));
-  // Where the MFD's dials are: the original ones in the order they were always listed (− = , .)
-  const mfdOn = (id: KeyLayout) =>
-    id === "wasd"
-      ? tx("layoutMfdOnArrows")
-      : tx("layoutMfdOn", { keys: id === "both" ? ORIGINAL_DIAL_ORDER.map((d) => ORIGINAL_MFD_DIALS[d].chars[0]).join(" ") : letters });
+  const title = (id: KeyLayout) => (id === "wasd" ? letters : tx("layoutArrows"));
+  // Where the MFD's dials are
+  const mfdOn = (id: KeyLayout) => (id === "wasd" ? tx("layoutMfdOnArrows") : tx("layoutMfdOn", { keys: letters }));
   const apply = (id: KeyLayout) => update((s) => ({ ...s, keys: keyLayoutBindings(id) }));
   const pick = (id: KeyLayout) => {
     if (current !== null) {
@@ -76,7 +68,7 @@ function KeyLayoutRow() {
   return (
     <>
       <SettingRow label={tx("layout")} hint={current === null ? tx("customLayout") : undefined} hintLive="polite" stacked>
-        <OptionTileGroup aria-label={tx("layout")} columns={3} className="w-full">
+        <OptionTileGroup aria-label={tx("layout")} columns={2} className="w-full">
           {KEY_LAYOUT_IDS.map((id) => (
             <OptionTile key={id} checked={id === current} onSelect={() => pick(id)} title={title(id)} description={mfdOn(id)} />
           ))}

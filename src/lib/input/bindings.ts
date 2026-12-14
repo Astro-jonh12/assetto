@@ -199,11 +199,16 @@ export const PAD_ACTIONS: readonly { id: PadAction; label: string }[] = [
   { id: "mpsPreset4", get label() { return t("game.padActions.mpsPreset4"); } },
 ];
 
+/**
+ * A new player's keys, and what Reset returns to: the WASD layout (KEY_LAYOUTS), driving on W A S D with the MFD under
+ * the right hand on the arrows. Saves from before the layouts (#561) drove on both and had the MFD on − = , .: they keep
+ * those keys as they were (parseKeys), shown as Custom until the player picks a layout.
+ */
 export const DEFAULT_KEY_BINDINGS: KeyBindings = {
-  throttle: ["KeyW", "ArrowUp"],
-  brake: ["KeyS", "ArrowDown"],
-  steerLeft: ["KeyA", "ArrowLeft"],
-  steerRight: ["KeyD", "ArrowRight"],
+  throttle: ["KeyW"],
+  brake: ["KeyS"],
+  steerLeft: ["KeyA"],
+  steerRight: ["KeyD"],
   boostHold: ["Space", "ShiftLeft", "ShiftRight"],
   boostLatch: ["KeyB"],
   // The one free key by the left hand (EA's M is the mute here)
@@ -232,15 +237,14 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   // Space is the boost, and every letter has a job: Tab, under the left hand beside the WASD keys, free while driving
   handbrake: ["Tab"],
   replay: ["KeyT"],
-  mfdPage: ["Insert", "KeyI"],
+  // Enter beside the arrows (I as before; Insert is not on every keyboard)
+  mfdPage: ["Enter", "KeyI"],
   mfd: ["KeyO"],
-  // The keys the MFD read on its own before its dials were bindings (#561): − = pick a row, , . change it. "." is the
-  // visor tear-off's too, as it always was: a dial on its original key is read by the character typed, beside the
-  // key's other job (ORIGINAL_MFD_DIALS)
-  mfdUp: ["Equal"],
-  mfdDown: ["Minus"],
-  mfdPrev: ["Comma"],
-  mfdNext: ["Period"],
+  // The MFD's dials on the arrows: up / down pick a row, left / right change it (#561)
+  mfdUp: ["ArrowUp"],
+  mfdDown: ["ArrowDown"],
+  mfdPrev: ["ArrowLeft"],
+  mfdNext: ["ArrowRight"],
   hud: ["KeyH"],
   // Beside the HUD's own key, away from L (which restarts the lap)
   board: ["KeyJ"],
@@ -311,37 +315,24 @@ export const originalDialLabel = (action: KeyAction, code: string): string | und
   isMfdDialKey(action) && ORIGINAL_MFD_DIALS[action].code === code ? ORIGINAL_MFD_DIALS[action].chars[0] : undefined;
 
 /**
- * Ready-made keyboard layouts (#561), one per hand position, offered in Controls > Keyboard and in first-run setup.
- * `both` is the layout every player had before them, and a new player's: W A S D and the arrows both drive, the MFD on
- * − = , . (Reset goes back to it). `wasd` drives on W A S D with the MFD under the right hand on the arrows; `arrows`
- * drives on the arrows with the MFD under the left hand on W A S D. The rest stays where `both` has it wherever it
- * can, so moving between them changes only what the hands' places ask for:
+ * The two keyboard layouts (#561), one per hand position, offered in Controls > Keyboard and in first-run setup.
+ * `wasd` (the default) drives on W A S D with the MFD under the right hand on the arrows; `arrows` drives on the arrows
+ * with the MFD under the left hand on W A S D. Everything else is in the same place in both, so moving between them
+ * changes only what the hands' places ask for:
  *
- * - The MFD's pages: Enter beside the arrows (I too, as before), R beside W A S D; never a Shift, as five quick taps of
- *   one bring up Windows' Sticky Keys. Its open / close: O as before, or 3 above W A S D. Never Ctrl (with W under a
- *   hand, Ctrl + W closes the tab), never Alt (Alt + a key moves the cockpit view), never a key the game keeps (Esc, /,
- *   [ ], Page Up / Down).
+ * - The MFD's pages: Enter (and I) beside the arrows, R beside W A S D; never a Shift, as five quick taps of one bring
+ *   up Windows' Sticky Keys. Its open / close: O, or 3 above W A S D. Never Ctrl (with W under a hand, Ctrl + W closes
+ *   the tab), never Alt (Alt + a key moves the cockpit view), never a key the game keeps (Esc, /, [ ], − =, Page Up /
+ *   Down).
  * - Arrows: the racing line leaves R for I (free once the MFD's pages leave it).
  * - Gears (Q / E), half throttle and half brake (F / G), DRS (X), overtake (Z), the handbrake (Tab) and the boost
- *   (Space, either Shift) stay where they were: on W A S D the left hand drives with them under the same fingers, on
- *   the arrows it has nothing else to do but them and the MFD.
+ *   (Space, either Shift) stay under the left hand: on W A S D it drives with them under the same fingers, on the
+ *   arrows it has nothing else to do but them and the MFD.
  */
-export type KeyLayout = "both" | "wasd" | "arrows";
+export type KeyLayout = "wasd" | "arrows";
 
 export const KEY_LAYOUTS: Record<KeyLayout, KeyBindings> = {
-  both: DEFAULT_KEY_BINDINGS,
-  wasd: {
-    ...DEFAULT_KEY_BINDINGS,
-    throttle: ["KeyW"],
-    brake: ["KeyS"],
-    steerLeft: ["KeyA"],
-    steerRight: ["KeyD"],
-    mfdPage: ["Enter", "KeyI"],
-    mfdUp: ["ArrowUp"],
-    mfdDown: ["ArrowDown"],
-    mfdPrev: ["ArrowLeft"],
-    mfdNext: ["ArrowRight"],
-  },
+  wasd: DEFAULT_KEY_BINDINGS,
   arrows: {
     ...DEFAULT_KEY_BINDINGS,
     throttle: ["ArrowUp"],
@@ -1011,8 +1002,8 @@ export function keyLabel(code: string | undefined): string {
 }
 
 /**
- * code → action lookup for the key handlers. A key an MFD dial shares with another control (the original layout's ".",
- * the visor tear-off's too) is that control's here: the MFD reads its dial by the character typed (dialForCharacter)
+ * code → action lookup for the key handlers. A key an MFD dial shares with another control (a save from before #561
+ * has "." for MFD right and the visor tear-off) is that control's here: the MFD reads its dial by the character typed (dialForCharacter)
  */
 export function buildKeyLookup(bindings: KeyBindings): Map<string, KeyAction> {
   const map = new Map<string, KeyAction>();
@@ -1030,7 +1021,7 @@ export function buildKeyLookup(bindings: KeyBindings): Map<string, KeyAction> {
 /**
  * Binds `code` to `action`'s `slot`. A key already used elsewhere moves here, and the
  * binding it replaces moves to where that key was (a swap), so no action silently loses its key. A replaced key another
- * action also has (the original layout's ".", shared by a dial and the tear-off) stays with that one instead of moving
+ * action also has (the "." a save from before #561 shares between a dial and the tear-off) stays with that one instead of moving
  * on, so the swap never leaves two controls on one key.
  */
 export function rebindKey(bindings: KeyBindings, action: KeyAction, slot: number, code: string): KeyBindings {
