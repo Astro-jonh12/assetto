@@ -37,6 +37,10 @@ export type KeyAction =
   | "replay"
   | "mfdPage"
   | "mfd"
+  | "mfdUp"
+  | "mfdDown"
+  | "mfdPrev"
+  | "mfdNext"
   | "hud"
   | "board"
   | "gtSimList"
@@ -127,6 +131,11 @@ export const KEY_ACTIONS: readonly { id: KeyAction; label: string }[] = [
   { id: "replay", get label() { return t("game.keyActions.replay"); } },
   { id: "mfdPage", get label() { return t("game.keyActions.mfdPage"); } },
   { id: "mfd", get label() { return t("game.keyActions.mfd"); } },
+  // The MFD's dials, as the pad's D-pad works them: up / down pick a row, left / right change it (#561)
+  { id: "mfdUp", get label() { return t("game.keyActions.mfdUp"); } },
+  { id: "mfdDown", get label() { return t("game.keyActions.mfdDown"); } },
+  { id: "mfdPrev", get label() { return t("game.keyActions.mfdPrev"); } },
+  { id: "mfdNext", get label() { return t("game.keyActions.mfdNext"); } },
   { id: "hud", get label() { return t("game.keyActions.hud"); } },
   { id: "board", get label() { return t("game.keyActions.board"); } },
   // The ACC-Like HUD layout's list: keyboard only, as every pad button has a job already
@@ -225,6 +234,13 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   replay: ["KeyT"],
   mfdPage: ["Insert", "KeyI"],
   mfd: ["KeyO"],
+  // The keys the MFD read on its own before its dials were bindings (#561): − = pick a row, , . change it. "." is the
+  // visor tear-off's too, as it always was: a dial on its original key is read by the character typed, beside the
+  // key's other job (ORIGINAL_MFD_DIALS)
+  mfdUp: ["Equal"],
+  mfdDown: ["Minus"],
+  mfdPrev: ["Comma"],
+  mfdNext: ["Period"],
   hud: ["KeyH"],
   // Beside the HUD's own key, away from L (which restarts the lap)
   board: ["KeyJ"],
@@ -255,6 +271,103 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
 
 /** Keys that cannot be bound: Esc opens the menu, "/" starts the /boost command */
 export const RESERVED_CODES: ReadonlySet<string> = new Set(["Escape", "Slash"]);
+
+/** The MFD's four dials on the keyboard, named as the pad's D-pad actions (HUD_TOGGLE_EVENT has an event for each) */
+export const MFD_DIAL_KEYS = ["mfdUp", "mfdDown", "mfdPrev", "mfdNext"] as const satisfies readonly KeyAction[];
+export type MfdDialKey = (typeof MFD_DIAL_KEYS)[number];
+const MFD_DIAL_KEY_SET: ReadonlySet<KeyAction> = new Set(MFD_DIAL_KEYS);
+export const isMfdDialKey = (action: KeyAction): action is MfdDialKey => MFD_DIAL_KEY_SET.has(action);
+
+/**
+ * Each dial's original key, and the characters the MFD read for it before its dials were bindings (#561): it matched
+ * the character typed (KeyboardEvent.key), shifted or not, on whatever key the player's layout prints it, alongside
+ * whatever else that key did ("." also tears the visor off). While a dial keeps its original key, that key is read
+ * the same way still (dialForCharacter, in the MFD), so nobody's dials move on an AZERTY or a QWERTZ keyboard; any
+ * other key a dial has is read by its position, as every other binding is, through the drive's key handler.
+ */
+export const ORIGINAL_MFD_DIALS: Record<MfdDialKey, { code: string; chars: readonly string[] }> = {
+  mfdUp: { code: "Equal", chars: ["=", "+"] },
+  mfdDown: { code: "Minus", chars: ["-", "_"] },
+  mfdPrev: { code: "Comma", chars: [",", "<"] },
+  mfdNext: { code: "Period", chars: [".", ">"] },
+};
+
+/** Whether a dial reads this key by its position: a key the dial has that is not its original one */
+const dialByCode = (keys: KeyBindings, dial: MfdDialKey, code: string) =>
+  code !== ORIGINAL_MFD_DIALS[dial].code && (keys[dial] ?? []).includes(code);
+
+/**
+ * The dial a typed character works: one whose original key it is, while that dial still has its original key. Null
+ * when the key pressed works a dial by its position already (the drive's key handler takes that one), so no press
+ * ever steps two dials or one twice.
+ */
+export function dialForCharacter(keys: KeyBindings, key: string, code: string): MfdDialKey | null {
+  if (MFD_DIAL_KEYS.some((dial) => dialByCode(keys, dial, code))) return null;
+  return MFD_DIAL_KEYS.find((dial) => ORIGINAL_MFD_DIALS[dial].chars.includes(key) && (keys[dial] ?? []).includes(ORIGINAL_MFD_DIALS[dial].code)) ?? null;
+}
+
+/** The character a dial's original key is shown as (it is read as that character, wherever the layout prints it) */
+export const originalDialLabel = (action: KeyAction, code: string): string | undefined =>
+  isMfdDialKey(action) && ORIGINAL_MFD_DIALS[action].code === code ? ORIGINAL_MFD_DIALS[action].chars[0] : undefined;
+
+/**
+ * Ready-made keyboard layouts (#561), one per hand position, offered in Controls > Keyboard and in first-run setup.
+ * `both` is the layout every player had before them, and a new player's: W A S D and the arrows both drive, the MFD on
+ * − = , . (Reset goes back to it). `wasd` drives on W A S D with the MFD under the right hand on the arrows; `arrows`
+ * drives on the arrows with the MFD under the left hand on W A S D. The rest stays where `both` has it wherever it
+ * can, so moving between them changes only what the hands' places ask for:
+ *
+ * - The MFD's pages: Enter beside the arrows (I too, as before), R beside W A S D; never a Shift, as five quick taps of
+ *   one bring up Windows' Sticky Keys. Its open / close: O as before, or 3 above W A S D. Never Ctrl (with W under a
+ *   hand, Ctrl + W closes the tab), never Alt (Alt + a key moves the cockpit view), never a key the game keeps (Esc, /,
+ *   [ ], Page Up / Down).
+ * - Arrows: the racing line leaves R for I (free once the MFD's pages leave it).
+ * - Gears (Q / E), half throttle and half brake (F / G), DRS (X), overtake (Z), the handbrake (Tab) and the boost
+ *   (Space, either Shift) stay where they were: on W A S D the left hand drives with them under the same fingers, on
+ *   the arrows it has nothing else to do but them and the MFD.
+ */
+export type KeyLayout = "both" | "wasd" | "arrows";
+
+export const KEY_LAYOUTS: Record<KeyLayout, KeyBindings> = {
+  both: DEFAULT_KEY_BINDINGS,
+  wasd: {
+    ...DEFAULT_KEY_BINDINGS,
+    throttle: ["KeyW"],
+    brake: ["KeyS"],
+    steerLeft: ["KeyA"],
+    steerRight: ["KeyD"],
+    mfdPage: ["Enter", "KeyI"],
+    mfdUp: ["ArrowUp"],
+    mfdDown: ["ArrowDown"],
+    mfdPrev: ["ArrowLeft"],
+    mfdNext: ["ArrowRight"],
+  },
+  arrows: {
+    ...DEFAULT_KEY_BINDINGS,
+    throttle: ["ArrowUp"],
+    brake: ["ArrowDown"],
+    steerLeft: ["ArrowLeft"],
+    steerRight: ["ArrowRight"],
+    racingLine: ["KeyI"],
+    mfdPage: ["KeyR"],
+    mfd: ["Digit3"],
+    mfdUp: ["KeyW"],
+    mfdDown: ["KeyS"],
+    mfdPrev: ["KeyA"],
+    mfdNext: ["KeyD"],
+  },
+};
+export const KEY_LAYOUT_IDS = Object.keys(KEY_LAYOUTS) as KeyLayout[];
+
+/** A layout's keys, as a copy the player's own rebinding can change */
+export const keyLayoutBindings = (layout: KeyLayout): KeyBindings => structuredClone(KEY_LAYOUTS[layout]);
+
+/** The ready-made layout these keys are, or null once the player has bound a key of their own */
+export function matchKeyLayout(keys: KeyBindings): KeyLayout | null {
+  return (
+    KEY_LAYOUT_IDS.find((id) => KEY_ACTIONS.every(({ id: action }) => (keys[action] ?? []).join() === KEY_LAYOUTS[id][action].join())) ?? null
+  );
+}
 
 /** Standard-mapping controller buttons (Xbox layout names) */
 export type PadButtonBindings = Record<PadAction, number | null>;
@@ -897,12 +1010,18 @@ export function keyLabel(code: string | undefined): string {
   return named[code] ?? code;
 }
 
-/** code → action lookup for the key handlers */
+/**
+ * code → action lookup for the key handlers. A key an MFD dial shares with another control (the original layout's ".",
+ * the visor tear-off's too) is that control's here: the MFD reads its dial by the character typed (dialForCharacter)
+ */
 export function buildKeyLookup(bindings: KeyBindings): Map<string, KeyAction> {
   const map = new Map<string, KeyAction>();
-  for (const { id } of KEY_ACTIONS) {
-    for (const code of bindings[id] ?? []) {
-      if (code && !map.has(code)) map.set(code, id);
+  for (const dials of [false, true]) {
+    for (const { id } of KEY_ACTIONS) {
+      if (isMfdDialKey(id) !== dials) continue;
+      for (const code of bindings[id] ?? []) {
+        if (code && !map.has(code)) map.set(code, id);
+      }
     }
   }
   return map;
@@ -910,14 +1029,17 @@ export function buildKeyLookup(bindings: KeyBindings): Map<string, KeyAction> {
 
 /**
  * Binds `code` to `action`'s `slot`. A key already used elsewhere moves here, and the
- * binding it replaces moves to where that key was (a swap), so no action silently loses its key.
+ * binding it replaces moves to where that key was (a swap), so no action silently loses its key. A replaced key another
+ * action also has (the original layout's ".", shared by a dial and the tear-off) stays with that one instead of moving
+ * on, so the swap never leaves two controls on one key.
  */
 export function rebindKey(bindings: KeyBindings, action: KeyAction, slot: number, code: string): KeyBindings {
   if (RESERVED_CODES.has(code)) return bindings;
   const next: KeyBindings = Object.fromEntries(
     Object.entries(bindings).map(([k, v]) => [k, [...v]])
   ) as KeyBindings;
-  const previous = next[action][slot];
+  const held = next[action][slot];
+  const previous = held && !KEY_ACTIONS.some(({ id }) => id !== action && (bindings[id] ?? []).includes(held)) ? held : undefined;
   for (const { id } of KEY_ACTIONS) {
     const idx = next[id].indexOf(code);
     if (idx === -1) continue;
