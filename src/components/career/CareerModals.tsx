@@ -27,7 +27,7 @@ import { keepRacingTarget } from "./career-view";
 import { KeepRacingLinks } from "./KeepRacingLinks";
 import { useLatched } from "./use-latched";
 import { focusOnHover } from "@/components/menu/useFocusNav";
-import { AchievementTile, Button, Card, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
+import { AchievementTile, Button, Card, CountingNumber, MedalBadge, MediaTile, Modal, Overlay, Tooltip, Well, cx } from "@/components/ui";
 import type { IconName } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/Badge";
 import { PositionBadge } from "@/components/ui/badges";
@@ -223,7 +223,13 @@ const SeasonDebriefModal: React.FC<{
             <SeriesCarThumb carId={record.car} />
           </div>
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="lc-body m-0 text-lc-chalk">{heroLine}</p>
+            {/* A podium season earns its medal: it springs in once as the season ends (still, opened from the history) */}
+            <div className="flex min-w-0 items-center gap-3">
+              {record.position >= 1 && record.position <= 3 && outcome !== "over" ? (
+                <MedalBadge place={record.position as 1 | 2 | 3} size="md" fresh={!isArchive} />
+              ) : null}
+              <p className="lc-body m-0 min-w-0 text-lc-chalk">{heroLine}</p>
+            </div>
             {promotedDrivers.length > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="lc-hint me-1">{tx("promotedAlongsideTitle")}</span>
@@ -247,7 +253,10 @@ const SeasonDebriefModal: React.FC<{
         <div className="flex shrink-0 flex-col items-start gap-0.5 sm:items-end">
           <span className="lc-hint">{tx("seasonScoreTotal")}</span>
           {/* ui-allow: text-arbitrary a figure sized as a stat value; the text roles stop at 14 px */}
-          <span className="lc-data text-[26px] leading-none text-lc-chalk">{format.number(record.score)}</span>
+          <span className="lc-data text-[26px] leading-none text-lc-chalk">
+            {/* The season's total counts up once as it ends (the dialog's own pace: Continue never waits on it) */}
+            {isArchive ? format.number(record.score) : <CountingNumber value={record.score} from={0} duration="scene" />}
+          </span>
         </div>
       </Well>
 
