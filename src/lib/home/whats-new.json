@@ -20,8 +20,8 @@
       "Graphics: switched-off mirrors show dark glass, a mirror switch no longer rebuilds the whole render plan, and a warning stays up while the browser is drawing on the CPU.",
       "Translated all new text into the 12 other languages."
     ],
-    "commits": 302,
-    "lastSha": "029166e5625b148a8b040fee9a0d71eadcff32ae"
+    "commits": 304,
+    "lastSha": "03dfdc8f8d1617f742547d4f274bb21725fc1df6"
   },
   {
     "date": "2026-12-11",
