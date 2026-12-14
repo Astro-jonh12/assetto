@@ -74,6 +74,12 @@ export interface TooltipProps {
   describe?: boolean;
   /** A tap toggles it (an info button that does nothing else); otherwise pressing the control hides it */
   tapToShow?: boolean;
+  /**
+   * Shows only while the text in this element is cut short (an ellipsis, a line clamp) or hidden (a label kept for
+   * screen readers only, an icon rail): the full name of a tab or a tile, never a repeat of words already in view.
+   * Measured as it would show
+   */
+  onlyWhenCut?: React.RefObject<HTMLElement | null>;
   /** The control: one element that takes a ref and passes on pointer, focus and key handlers */
   children: React.ReactElement<TriggerProps>;
 }
@@ -100,7 +106,14 @@ function both<E>(own: ((e: E) => void) | undefined, ours: (e: E) => void) {
  * In place of `title`, which a pad or a touch screen never shows. The words are also the control's description for a
  * screen reader. Wraps one element: `<Tooltip content="Reset"><IconButton … /></Tooltip>`.
  */
-export function Tooltip({ content, side = "top", describe = true, tapToShow = false, children }: TooltipProps) {
+/** The element's text is cut short or not drawn at all */
+function isCut(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
+  if (el.getClientRects().length === 0) return true;
+  return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+}
+
+export function Tooltip({ content, side = "top", describe = true, tapToShow = false, onlyWhenCut, children }: TooltipProps) {
   const child = isValidElement(children) ? children : null;
   const has = content !== undefined && content !== null && content !== false && content !== "";
   const id = useId();
@@ -137,8 +150,11 @@ export function Tooltip({ content, side = "top", describe = true, tapToShow = fa
     setShown(null);
   }, []);
   self.current ??= { hide };
+  const cutRef = useRef(onlyWhenCut);
+  cutRef.current = onlyWhenCut;
   const show = useCallback(() => {
     if (visible.current) return;
+    if (cutRef.current && !isCut(cutRef.current.current)) return;
     if (showing && showing !== self.current) showing.hide();
     const at: Shown = grouped() ? "open" : "enter";
     showing = self.current;

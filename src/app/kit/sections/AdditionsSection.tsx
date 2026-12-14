@@ -4,7 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Button,
   ConfirmDialog,
+  MediaTile,
   Modal,
+  NavList,
   NotificationCard,
   NotificationSlot,
   notify,
@@ -12,6 +14,7 @@ import {
   PromptPill,
   Sheet,
   TextField,
+  Tooltip,
   type FieldEscape,
   type NotificationItem,
 } from "@/components/ui";
@@ -351,6 +354,92 @@ function DisplayRoles() {
   );
 }
 
+/* ---- MediaTile: names, preview, pictures that arrive ------------------------------------------------------------ */
+
+const PICTURE = "/home/hero-960.webp";
+
+function TileDemo() {
+  const [preview, setPreview] = useState("spa");
+  const [arrival, setArrival] = useState(0);
+  const [refTag, setRefTag] = useState("none yet");
+  const [tab, setTab] = useState("assists");
+  const tagOf = (el: HTMLElement | null) => {
+    if (el) setRefTag(el.tagName.toLowerCase());
+  };
+  const picture = (src: string) => <img src={src} alt="" className="object-cover" />;
+  return (
+    <Demo
+      name="media-tile"
+      title="MediaTile: cut names, preview, arriving pictures"
+      hint="A name the tile cuts short shows in full in a tooltip (no native title). previewed is a restrained marker, apart from the cursor and chosen. imageArrive fades a picture in once decoded and shows a cached one at once. The tile takes a ref, so a Tooltip can wrap it."
+    >
+      <div className="grid grid-cols-3 gap-3">
+        <div data-kit-tile="cut">
+          <MediaTile
+            media={picture(PICTURE)}
+            title="Autodromo Nazionale di Monza, Grand Prix circuit"
+            meta="5.79 km, 11 turns"
+            previewed={preview === "monza"}
+            onSelect={() => setPreview("monza")}
+          />
+        </div>
+        <div data-kit-tile="previewed">
+          <MediaTile media={picture(PICTURE)} title="Spa" meta="7.00 km" previewed={preview === "spa"} onSelect={() => setPreview("spa")} />
+        </div>
+        <div data-kit-tile="chosen">
+          <MediaTile media={picture(PICTURE)} title="Suzuka" meta="5.81 km" chosen previewed={preview === "suzuka"} onSelect={() => setPreview("suzuka")} />
+        </div>
+        <div data-kit-tile="arrive">
+          <MediaTile
+            imageArrive
+            media={picture(arrival ? `${PICTURE}?arrive=${arrival}` : PICTURE)}
+            title="A new picture"
+            meta={arrival ? `Loaded ${arrival} times` : "Cached: at once"}
+            onSelect={() => setArrival((n) => n + 1)}
+          />
+        </div>
+        <div data-kit-tile="wrapped">
+          <Tooltip content="I unlock this once you finish the GT4 cup">
+            <MediaTile
+              tooltip={false}
+              media={picture(PICTURE)}
+              title="Nordschleife"
+              meta="Locked"
+              onSelect={() => {}}
+              controlProps={{ ref: tagOf, "data-kit-wrapped": "" }}
+            />
+          </Tooltip>
+        </div>
+        <div className="flex flex-col justify-center gap-1">
+          <span className="lc-hint">Press the fourth tile for a picture that is not cached.</span>
+          <Button size="sm" variant="ghost" data-kit-cached="" onClick={() => setArrival(0)}>
+            The cached one
+          </Button>
+          <span className="lc-hint" data-kit-ref={refTag}>
+            controlProps ref: {refTag}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="lc-hint">NavList as an icon rail: each name in a tooltip, not a native title.</span>
+        <div data-kit-rail="" className="w-fit">
+          <NavList
+            iconRail
+            aria-label="Settings sections"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "assists", label: "Driving aids", icon: <Icon name="wheel" /> },
+              { id: "camera", label: "Cameras", icon: <Icon name="camera" /> },
+              { id: "graphics", label: "Graphics", icon: <Icon name="graphics" /> },
+            ]}
+          />
+        </div>
+      </div>
+    </Demo>
+  );
+}
+
 /* ---- The section ------------------------------------------------------------------------------------------------ */
 
 export function AdditionsSection() {
@@ -369,6 +458,7 @@ export function AdditionsSection() {
         <FieldEscapeDemo />
         <SlotPosition />
         <DisplayRoles />
+        <TileDemo />
       </div>
     </div>
   );

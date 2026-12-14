@@ -1913,6 +1913,40 @@ html[data-bmc-code] #bmc-iframe {
 
 /* ---- end of kit polish ---- */
 
+/*
+ * ---- kit additions (docs/DESIGN.md: what the screens asked for once they were built on the kit) ----
+ * In the components layer like the rest of the kit, so a caller's utilities win; keyframes stay outside it.
+ */
+@layer components {
+  /*
+   * MediaTile's `imageArrive`: a picture still loading waits unseen, then fades in once decoded (an animation, so the
+   * frame's scale transition never stands in its way). One loaded already never waits. Opacity only, so reduced motion
+   * keeps it; iOS and motion off show it at once.
+   */
+  .lc-media-arrive [data-lc-arrive="wait"] {
+    opacity: 0;
+  }
+  .lc-media-arrive [data-lc-arrive="in"] {
+    animation: lc-fade-in calc(var(--transition-duration-lc-slow) * var(--lc-motion-time)) var(--ease-lc) backwards;
+  }
+  :root[data-motion="off"] .lc-media-arrive [data-lc-arrive="in"] {
+    animation: none;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .lc-media-arrive [data-lc-arrive="in"] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes lc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- end of kit additions ---- */
+
 /* ---- notifications (src/components/ui: NotificationCentre, PromptPill, Progress, HoldToConfirm) ---- */
 
 /* The classes sit in the components layer, so a caller's utilities win; keyframes stay outside it */
