@@ -268,8 +268,10 @@ async function main() {
       resolveFetch = resolve;
     });
 
+    // The whole load (`?earlycircuit=0`): three's loader parses as the bytes arrive, so a late model is parsed and must
+    // be disposed. With early bytes a disposed load is not parsed at all (case 2b)
     (globalThis as { window?: unknown }).window = {
-      location: { search: '', href: 'http://localhost/' },
+      location: { search: '?earlycircuit=0', href: 'http://localhost/?earlycircuit=0' },
     };
     const OrigRequest = globalThis.Request;
     globalThis.Request = class PatchedRequest extends OrigRequest {
@@ -324,6 +326,70 @@ async function main() {
     } finally {
       THREE.BufferGeometry.prototype.dispose = origGeoDispose;
       THREE.Material.prototype.dispose = origMatDispose;
+      if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
+      else (globalThis as { window?: unknown }).window = prevWindow;
+      globalThis.Request = prevRequest;
+      globalThis.fetch = prevFetch;
+    }
+  }
+
+  // 2b. Early bytes (deferModel where a fetch's priority is honoured): the circuit disposed after its bytes started but
+  // before its parse gate opened. The gate opens on dispose, so the load settles (and lets go of the KTX2 loader it took
+  // when the bytes started) instead of waiting for ever; nothing is parsed or attached for the disposed circuit
+  {
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    const prevFetch = globalThis.fetch;
+    const prevRequest = globalThis.Request;
+    let resolveFetch!: (res: Response) => void;
+    let fetched = 0;
+    const fetchPromise = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    (globalThis as { window?: unknown }).window = {
+      location: { search: '', href: 'http://localhost/' },
+    };
+    const OrigRequest = globalThis.Request;
+    globalThis.Request = class PatchedRequest extends OrigRequest {
+      constructor(input: RequestInfo | URL, init?: RequestInit) {
+        const resolved = typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input;
+        super(resolved, init);
+      }
+    };
+    globalThis.fetch = (async () => {
+      fetched++;
+      return fetchPromise;
+    }) as typeof fetch;
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const origParse = GLTFLoader.prototype.parse;
+    let parsed = 0;
+    GLTFLoader.prototype.parse = function (...args: Parameters<typeof origParse>) {
+      parsed++;
+      return origParse.apply(this, args);
+    };
+
+    try {
+      const track = makeSyntheticTrack('/tracks/test_circuit.gltf');
+      const built = buildCircuitScene(track, { deferModel: true });
+      const glbGroup = built.sceneGroup.getObjectByName('CircuitGlbGroup') as THREE.Group;
+      check('early bytes: this runtime takes the early way', built.modelBytesEarly);
+      built.startModelBytes();
+      await new Promise((r) => setTimeout(r, 0));
+      check('early bytes: the bytes start before the gate opens', fetched >= 1, `${fetched}`);
+      built.dispose();
+      let settledRoot = false;
+      void built.trackRoot.then(() => {
+        settledRoot = true;
+      });
+      resolveFetch(new Response(minimalGlbBuffer(), { status: 200, headers: { 'content-type': 'model/gltf-binary' } }));
+      await new Promise((r) => setTimeout(r, 80));
+      check('early bytes disposed before the gate: the model is not parsed', parsed === 0, `${parsed}`);
+      check('early bytes disposed before the gate: nothing attached to glbGroup', glbGroup.children.length === 0, `${glbGroup.children.length}`);
+      check('early bytes disposed before the gate: trackRoot does not resolve', !settledRoot);
+      built.startModelLoad();
+      await new Promise((r) => setTimeout(r, 20));
+      check('early bytes disposed before the gate: startModelLoad after dispose starts nothing', parsed === 0 && fetched === 1, `${parsed} ${fetched}`);
+    } finally {
+      GLTFLoader.prototype.parse = origParse;
       if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
       else (globalThis as { window?: unknown }).window = prevWindow;
       globalThis.Request = prevRequest;
