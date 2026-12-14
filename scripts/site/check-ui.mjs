@@ -54,7 +54,15 @@ const offTokenDurations = (value) => {
   }
   return out;
 };
-const RE_DURATION_CLASS = /(?<![\w-])(?:[\w-]+:)*duration-(\d+|\[[^\]]+\])(?![\w-])/;
+const RE_DURATION_CLASS = /(?<![\w-])(?:[\w-]+:)*duration-(\d+|\[[^\]]+\])(?![\w-])/g;
+/**
+ * A duration utility with a raw value the scale should carry (`duration-150`, `duration-[180ms]`), over the same range
+ * as a `transition:` string: not a kill switch of 1 ms or less, not past the scene step
+ */
+const offTokenDurationClass = (line) => {
+  for (const m of line.matchAll(RE_DURATION_CLASS)) if (offTokenDurations(m[1].startsWith("[") ? m[1].slice(1, -1) : `${m[1]}ms`).length) return true;
+  return false;
+};
 
 const RULES = [
   {
@@ -132,9 +140,9 @@ const RULES = [
       if (isSkin(f)) return false;
       if (f.endsWith(".css")) {
         const decl = /^\s*(?:transition|transition-duration|animation|animation-duration)\s*:\s*([^;]*)/.exec(line);
-        return (decl !== null && offTokenDurations(decl[1]).length > 0) || (/@apply\b/.test(line) && RE_DURATION_CLASS.test(line));
+        return (decl !== null && offTokenDurations(decl[1]).length > 0) || (/@apply\b/.test(line) && offTokenDurationClass(line));
       }
-      if (RE_DURATION_CLASS.test(line)) return true;
+      if (offTokenDurationClass(line)) return true;
       for (const m of line.matchAll(/\b(?:transition|animation)(?:Duration)?\s*:\s*(["'`])([^"'`]*)\1/g))
         if (offTokenDurations(m[2]).length) return true;
       return false;
