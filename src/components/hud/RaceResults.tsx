@@ -206,10 +206,7 @@ const RaceResultsView: React.FC<RaceResultsProps> = ({ race, trackName, onClose,
   const [revealed, setRevealed] = useState(seen);
   useEffect(() => {
     if (!open || revealed) return;
-    const land = () => {
-      revealedRace = key;
-      setRevealed(true);
-    };
+    const land = () => setRevealed(true);
     const t = window.setTimeout(land, DURATION_MS.scene);
     window.addEventListener("keydown", land, true);
     window.addEventListener("pointerdown", land, true);
@@ -218,7 +215,12 @@ const RaceResultsView: React.FC<RaceResultsProps> = ({ race, trackName, onClose,
       window.removeEventListener("keydown", land, true);
       window.removeEventListener("pointerdown", land, true);
     };
-  }, [open, revealed, key]);
+  }, [open, revealed]);
+  // Kept up with the table once the reveal has played: a penalty or the official classification arriving while the card
+  // is open changes the run, and a return from Pause after it must still find the card seen
+  useEffect(() => {
+    if (revealed) revealedRace = key;
+  }, [revealed, key]);
 
   // Tab stays inside the card while it is open
   useEffect(() => {
