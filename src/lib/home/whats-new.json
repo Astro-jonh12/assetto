@@ -19,7 +19,9 @@
       "Results, podium and replays: the drive goes quiet and the HUD clears behind the results, parked podium cars stand on flat ground fully at rest, replays show the followed car's own DRS with no racing line, and the trackside TV cameras keep a clear view.",
       "Graphics: switched-off mirrors show dark glass, a mirror switch no longer rebuilds the whole render plan, and a warning stays up while the browser is drawing on the CPU.",
       "Translated all new text into the 12 other languages."
-    ]
+    ],
+    "commits": 299,
+    "lastSha": "05bed415883a015e33951e318c50c360321ebe19"
   },
   {
     "date": "2026-12-11",
