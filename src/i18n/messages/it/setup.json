@@ -147,7 +147,6 @@
     "capturing": "Premi un tasto. Esc annulla; si interrompe dopo {seconds} s",
     "escPauses": "Esc apre sempre il menu di pausa.",
     "layout": "Layout tasti",
-    "layoutBoth": "{keys} e frecce",
     "layoutArrows": "Frecce",
     "layoutMfdOn": "MFD su {keys}",
     "layoutMfdOnArrows": "MFD sulle frecce",

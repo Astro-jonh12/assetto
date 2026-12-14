@@ -147,7 +147,6 @@
     "capturing": "Pulsa una tecla. Esc cancela; se detiene tras {seconds} s",
     "escPauses": "Esc siempre abre el menú de pausa.",
     "layout": "Disposición de teclas",
-    "layoutBoth": "{keys} y flechas",
     "layoutArrows": "Flechas",
     "layoutMfdOn": "MFD en {keys}",
     "layoutMfdOnArrows": "MFD en las flechas",

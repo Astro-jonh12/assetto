@@ -147,7 +147,6 @@
     "capturing": "Tekan tombol. Esc untuk batal; berhenti setelah {seconds} s",
     "escPauses": "Esc selalu membuka menu jeda.",
     "layout": "Tata letak tombol",
-    "layoutBoth": "{keys} dan panah",
     "layoutArrows": "Panah",
     "layoutMfdOn": "MFD di {keys}",
     "layoutMfdOnArrows": "MFD di tombol panah",

@@ -147,7 +147,6 @@
     "capturing": "Drücke eine Taste. Esc bricht ab; endet nach {seconds} s",
     "escPauses": "Esc öffnet immer das Pausenmenü.",
     "layout": "Tastenlayout",
-    "layoutBoth": "{keys} und Pfeile",
     "layoutArrows": "Pfeile",
     "layoutMfdOn": "MFD auf {keys}",
     "layoutMfdOnArrows": "MFD auf den Pfeilen",

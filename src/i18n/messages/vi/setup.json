@@ -147,7 +147,6 @@
     "capturing": "Nhấn một phím. Esc để hủy; tự dừng sau {seconds} s",
     "escPauses": "Phím Esc luôn mở menu tạm dừng.",
     "layout": "Bố cục phím",
-    "layoutBoth": "{keys} và mũi tên",
     "layoutArrows": "Mũi tên",
     "layoutMfdOn": "MFD dùng {keys}",
     "layoutMfdOnArrows": "MFD dùng phím mũi tên",

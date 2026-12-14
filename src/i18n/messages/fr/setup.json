@@ -147,7 +147,6 @@
     "capturing": "Appuyez sur une touche. Esc annule ; arrêt après {seconds} s",
     "escPauses": "Esc ouvre toujours le menu pause.",
     "layout": "Disposition des touches",
-    "layoutBoth": "{keys} et flèches",
     "layoutArrows": "Flèches",
     "layoutMfdOn": "MFD sur {keys}",
     "layoutMfdOnArrows": "MFD sur les flèches",

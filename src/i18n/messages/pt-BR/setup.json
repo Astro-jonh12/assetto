@@ -147,7 +147,6 @@
     "capturing": "Pressione uma tecla. Esc cancela; para após {seconds} s",
     "escPauses": "Esc sempre abre o menu de pausa.",
     "layout": "Layout de teclas",
-    "layoutBoth": "{keys} e setas",
     "layoutArrows": "Setas",
     "layoutMfdOn": "MFD em {keys}",
     "layoutMfdOnArrows": "MFD nas setas",

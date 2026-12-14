@@ -147,7 +147,6 @@
     "capturing": "Bir tuşa bas. Esc iptal eder; {seconds} s sonra durur",
     "escPauses": "Esc her zaman duraklatma menüsünü açar.",
     "layout": "Tuş düzeni",
-    "layoutBoth": "{keys} ve oklar",
     "layoutArrows": "Oklar",
     "layoutMfdOn": "MFD: {keys}",
     "layoutMfdOnArrows": "MFD: ok tuşları",

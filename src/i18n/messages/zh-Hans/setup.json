@@ -147,7 +147,6 @@
     "capturing": "请按下按键。按 Esc 取消；{seconds} s 后自动停止",
     "escPauses": "Esc 键固定用于开启暂停菜单。",
     "layout": "按键配置",
-    "layoutBoth": "{keys} 与方向键",
     "layoutArrows": "方向键",
     "layoutMfdOn": "MFD 使用 {keys}",
     "layoutMfdOnArrows": "MFD 使用方向键",
