@@ -536,15 +536,30 @@ export function currentPhysicsByCar(base: number): Record<VehicleModelId, number
   return Object.fromEntries(VEHICLE_MODEL_IDS.map((v) => [v, revisionOnBoard(base, v)])) as Record<VehicleModelId, number>;
 }
 
+/** A car id or revision as it may stand in SQL text: the build's own ids and whole numbers, never a request's */
+const SQL_CAR_ID_RE = /^[a-z0-9_-]+$/;
+
 /**
  * The rows of every car at its revision on the board of base revision `base` on a circuit: a WHERE clause and its
- * binds (after the circuit and event)
+ * binds (after the circuit and event).
+ *
+ * The cars and revisions are written into the SQL, not bound: they come from this build's car list, and D1 refuses a
+ * statement with more than 100 bound values. Bound, 30 cars took 90, so a driver's place on the all-cars board (the
+ * clause twice) failed every time ("too many SQL variables", Dec 2026). `physics IN (...)` lets the board order's index
+ * seek each car's revision instead of reading every revision, event and realism of each car on the circuit; the
+ * CASE keeps each car to its own revision.
  */
 export function currentPhysicsWhere(base: number): { sql: string; binds: unknown[] } {
   const current = Object.entries(currentPhysicsByCar(base));
+  for (const [v, p] of current) {
+    if (!SQL_CAR_ID_RE.test(v) || !Number.isInteger(p)) throw new Error(`car id not fit for SQL: ${v}`);
+  }
+  const revisions = [...new Set(current.map(([, p]) => p))].sort((a, b) => a - b);
   return {
-    sql: `vehicle IN (${current.map(() => "?").join(", ")}) AND physics = CASE vehicle ${current.map(() => "WHEN ? THEN ?").join(" ")} END`,
-    binds: [...current.map(([v]) => v), ...current.flat()],
+    sql:
+      `vehicle IN (${current.map(([v]) => `'${v}'`).join(", ")}) AND physics IN (${revisions.join(", ")}) ` +
+      `AND physics = CASE vehicle ${current.map(([v, p]) => `WHEN '${v}' THEN ${p}`).join(" ")} END`,
+    binds: [],
   };
 }
 
