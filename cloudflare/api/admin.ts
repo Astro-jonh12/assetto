@@ -562,8 +562,13 @@ const MAX_AWARD_BODY_BYTES = 2048;
 export async function adminListAwards(db: D1Database, url: URL): Promise<Answer> {
   const q = url.searchParams.get("q") ?? undefined;
   const all = url.searchParams.get("all") === "1";
-  const result = await orNull(() => listAwards(db, { all, q }));
-  if (result === null) {
+  let result: Awaited<ReturnType<typeof listAwards>>;
+  try {
+    result = await listAwards(db, { all, q });
+  } catch (err) {
+    // Only a database without the table is "not ready": any other fault (the database busy) said "needs migration
+    // 0008" on a database that had it for weeks, and hid the real error. Those go up as a fault, shown as one
+    if (!/no such table/i.test(err instanceof Error ? err.message : String(err))) throw err;
     const body: AdminAwardsBody = { ok: true, awards: [], drivers: [], ready: false };
     return { status: 200, body };
   }

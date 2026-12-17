@@ -990,7 +990,7 @@ export async function handleApi(request: Request, env: Env, url: URL, inject: Ap
         return json(answer.body, answer.status, origin);
       } catch (err) {
         console.error("admin awards list failed:", err instanceof Error ? err.message : "error");
-        return notFound(origin);
+        return busy(origin);
       }
     }
     if (path === "/api/admin/awards" && request.method === "POST" && env.BOARD_DB) {
