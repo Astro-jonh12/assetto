@@ -63,6 +63,7 @@ import { recordUsage, rollUpUsage } from "./usage";
 import { adminLinkSupporter, adminSupportReach, handleWebhook, recordSupportPress, setSupporterCredit, supporterCode, supporterCredits, supportProgress } from "./support";
 import { circuitStats, driversToDate, popularRanks, publicStats, siteTotals } from "./stats";
 import { sharedRows } from "./shared-answers";
+import { summarizeUsage } from "./usage-summary";
 import { accountProviders, accountsOn, handleAccounts, isAccountsPath, type AccountsDeps } from "./accounts";
 import { adminClearDriverCareers, adminDeleteCareer, careerDetail, listCareers, submitCareer } from "./career-board";
 import type { AccountProvider } from "../../src/lib/account/api-types";
@@ -401,8 +402,8 @@ export async function routeRaceSocket(races: DurableObjectNamespace, request: Re
 }
 
 /**
- * The Worker's hourly cron (wrangler.jsonc `triggers`): rolls up waiting usage reports into `usage_extra` (usage.ts)
- * and prunes expired `lap_posts` and aged `steward_incidents` off the request hot paths. Nothing to do without D1.
+ * The Worker's hourly cron (wrangler.jsonc `triggers`): rolls up waiting usage reports into `usage_extra` (usage.ts),
+ * fills the usage summaries' finished days and trims old raw usage rows (usage-summary.ts), and prunes expired `lap_posts` and aged `steward_incidents` off the request hot paths. Nothing to do without D1.
  */
 const INCIDENT_RETENTION_MS = 60 * 86_400_000;
 
@@ -412,6 +413,12 @@ export async function handleScheduled(env: Env, nowMs = Date.now()): Promise<voi
     await rollUpUsage(env.BOARD_DB);
   } catch (err) {
     console.error("usage roll-up", err);
+  }
+  try {
+    // After the roll-up, so the day's rows are all in when a finished day is summarized
+    await summarizeUsage(env.BOARD_DB, nowMs);
+  } catch (err) {
+    console.error("usage summaries", err);
   }
   try {
     await pruneLapPosts(env.BOARD_DB, nowMs);

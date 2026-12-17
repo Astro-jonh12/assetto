@@ -6,6 +6,7 @@
  * part whose table or column is not there yet (an older database) reads as null or zero, and the rest still answers. About thirty reads,
  * run side by side after one that asks whether the usage rows count laps yet.
  */
+import { summaryThrough, usageDays, type UsageSummary } from "./usage-summary";
 import trackIndex from "../../public/tracks/index.json";
 import { checkAwardInput, grantAward, listAwards, revokeAward, type AdminAward } from "./awards";
 import { deleteDriverLaps, deleteLaps, driverNameKey } from "./board";
@@ -277,32 +278,40 @@ export async function adminStats(deps: AdminDeps, url: URL): Promise<Answer> {
   const LAPS = lapsCounted ? "SUM(laps)" : "0";
   const withLaps = (r: { id: unknown; sessions?: unknown; minutes?: unknown; laps?: unknown }): LapsGroup => ({ id: String(r.id), ...total(r), laps: num(r.laps) });
 
-  const grouped = async (column: "vehicle"): Promise<LapsGroup[]> =>
-    (
-      await all<{ id: string; sessions: number; minutes: number; laps: number }>(
-        `SELECT ${column} AS id, SUM(sessions) AS sessions, SUM(minutes) AS minutes, ${LAPS} AS laps FROM usage_daily WHERE day >= ? GROUP BY ${column} ORDER BY minutes DESC LIMIT ${TOP}`,
-        from,
-      )
-    ).map(withLaps);
+  // Finished days from their summaries (migration 0026), the days after from the raw rows
+  const through = await busyRetried(() => summaryThrough(db));
+  const usageOf = (grouping: UsageSummary, lo: string, hi = "") => usageDays(grouping, through, LAPS, lo, hi);
 
-  // Four reads of the usage rows, not eight (each one reads every row of the range, ~20k a day by Dec 2026): the totals,
+  // Four reads of the usage rows, not eight (each raw read takes every row of its days, ~20k a day by Dec 2026): the totals,
   // the days, the circuits and the modes are added up below from one read by day, circuit and mode, and the countries
   // from one by day and country
   const usage = () => inTurn([
-    () => first<{ sessions: number; minutes: number }>(
-      "SELECT SUM(sessions) AS sessions, SUM(minutes) AS minutes FROM usage_daily WHERE day >= ? AND day < ?",
-      before,
-      from,
-    ),
-    () => all<{ day: string; trackId: string; mode: string; sessions: number; minutes: number; laps: number }>(
-      `SELECT day, track_id AS trackId, mode, SUM(sessions) AS sessions, SUM(minutes) AS minutes, ${LAPS} AS laps FROM usage_daily WHERE day >= ? GROUP BY day, track_id, mode ORDER BY day`,
-      from,
-    ),
-    () => all<{ day: string; id: string; sessions: number; minutes: number; laps: number }>(
-      `SELECT day, country AS id, SUM(sessions) AS sessions, SUM(minutes) AS minutes, ${LAPS} AS laps FROM usage_daily WHERE day >= ? GROUP BY day, country ORDER BY day`,
-      from,
-    ),
-    () => grouped("vehicle"),
+    () => {
+      const d = usageOf("track_mode", before, from);
+      return first<{ sessions: number; minutes: number }>(`SELECT SUM(sessions) AS sessions, SUM(minutes) AS minutes FROM (${d.sql})`, ...d.binds);
+    },
+    () => {
+      const d = usageOf("track_mode", from);
+      return all<{ day: string; trackId: string; mode: string; sessions: number; minutes: number; laps: number }>(
+        `SELECT day, track_id AS trackId, mode, sessions, minutes, laps FROM (${d.sql}) ORDER BY day`,
+        ...d.binds,
+      );
+    },
+    () => {
+      const d = usageOf("country", from);
+      return all<{ day: string; id: string; sessions: number; minutes: number; laps: number }>(
+        `SELECT day, country AS id, sessions, minutes, laps FROM (${d.sql}) ORDER BY day`,
+        ...d.binds,
+      );
+    },
+    async () => {
+      const d = usageOf("vehicle", from);
+      const rows = await all<{ id: string; sessions: number; minutes: number; laps: number }>(
+        `SELECT vehicle AS id, SUM(sessions) AS sessions, SUM(minutes) AS minutes, SUM(laps) AS laps FROM (${d.sql}) GROUP BY vehicle ORDER BY minutes DESC LIMIT ${TOP}`,
+        ...d.binds,
+      );
+      return rows.map(withLaps);
+    },
     () => orNull(() =>
       all<{ name: string; value: string; sessions: number; minutes: number }>(
         "SELECT name, value, SUM(sessions) AS sessions, SUM(minutes) AS minutes FROM usage_extra WHERE day >= ? GROUP BY name, value ORDER BY minutes DESC",
