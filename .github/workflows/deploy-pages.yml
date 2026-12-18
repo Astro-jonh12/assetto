@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.repository == 'librecorsa/librecorsa'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
