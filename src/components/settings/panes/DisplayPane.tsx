@@ -103,6 +103,11 @@ export function GraphicsTab() {
   const tx = useTranslations("settings.display.graphics");
   // VR runs on WebGL only: on Ultra (the WebGPU renderer) it is not offered, rather than rebuilding the session on
   // WebGL first (the headset's request needs the click itself, which a rebuild of a few seconds would outlast)
+  const tracker = env.vrBoxTracker;
+  const box = tracker?.session;
+  const support = box?.availability();
+  const available = env.settings.screens.mode === "single" &&
+    (support === "permission-required" || support === "probe-required");
   const vrOff = !env.vrSupported ? tx("vrOff") : env.vrNeedsWebGL ? tx("vrUltra") : null;
   // Ultra's upscaling is Ultra's own (WebGPU's temporal resolve): the row shows only while Ultra is chosen
   const ultraChosen = env.settings.graphics.quality === "ultra" && env.ultraAvailable;
@@ -131,6 +136,25 @@ export function GraphicsTab() {
       ]}
       first
     >
+      <SettingRow
+        label="VR Box · 3DoF"
+        hintLive="polite"
+        hint={!available ? tx("boxNeeds") : box?.state === "error" ? tx("boxError") :
+          box?.state === "active" ? tx("boxActive") : box?.state === "suspended" ? tx("boxResume") :
+          box?.busy ? tx("boxWait") : tx("boxHint")}
+      >
+        {(!box?.busy || box.state === "suspended") && (
+          <Button size="sm" variant="secondary" disabled={!available} onClick={() => void tracker?.start()}>
+            {box?.state === "suspended" ? tx("boxResume") : tx("boxStart")}
+          </Button>
+        )}
+        {box?.state === "active" && (
+          <Button size="sm" variant="secondary" onClick={() => tracker?.recenter()}>{tx("boxCenter")}</Button>
+        )}
+        {box?.busy && (
+          <Button size="sm" variant="secondary" onClick={() => tracker?.stop()}>{tx("boxStop")}</Button>
+        )}
+      </SettingRow>
       <SettingRow
         label={tx("vr")}
         disabled={vrOff !== null}

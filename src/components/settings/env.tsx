@@ -38,6 +38,7 @@ export interface SettingsEnv {
   vrSupported?: boolean;
   /** The session draws on WebGPU (Ultra): VR stays on WebGL, so it is not offered until the preset is High or lower */
   vrNeedsWebGL?: boolean;
+  vrBoxTracker?: import("@/lib/vr-box/vr-box-tracker").VrBoxTracker;
   vrActive?: boolean;
   /** Ultra (beta) can be offered: a desktop with WebGPU whose WebGPU hasn't failed lately */
   ultraAvailable?: boolean;

@@ -6,7 +6,18 @@ type Reading = Pick<DeviceOrientationEvent, "alpha" | "beta" | "gamma">;
 // Each request owns a unique token. A late permission or calibration callback
 // from an earlier request must never revive a cancelled presentation.
 export class VrBoxSession {
-  private phase: VrBoxState = "off";
+  private current: VrBoxState = "off";
+  private readonly observers = new Set<() => void>();
+  subscribe = (notify: () => void) => {
+    this.observers.add(notify);
+    return () => { this.observers.delete(notify); };
+  };
+  snapshot = () => this.current;
+  private get phase() { return this.current; }
+  private set phase(value: VrBoxState) {
+    this.current = value;
+    for (const notify of this.observers) notify();
+  }
   private token?: symbol;
   private reason?: VrBoxFailure;
   private disposed = false;
@@ -33,8 +44,9 @@ export class VrBoxSession {
     const status = this.availability();
     if (status !== "permission-required" && status !== "probe-required") return;
     this.reason = undefined;
+    this.token = Symbol();
     this.phase = status === "permission-required" ? "requesting" : "waiting-sensor";
-    return this.token = Symbol();
+    return this.token;
   }
 
   permission(token: symbol, granted: boolean) {
@@ -72,9 +84,9 @@ export class VrBoxSession {
   }
 
   exit() {
-    this.phase = "off";
     this.token = undefined;
     this.reason = undefined;
+    this.phase = "off";
   }
 
   dispose() {

@@ -363,6 +363,8 @@ import { pitBoxIndex } from "@/lib/sim/pit/ai-pit";
 import { createPitBoxVisual } from "@/lib/render/pit-box-visual";
 import { createPitGuideVisual } from "@/lib/render/pit-guide-visual";
 import { pitGuideWanted } from "@/lib/sim/pit/pit-guide";
+import { VrBoxCamera } from "@/lib/vr-box/vr-box-camera";
+import { VrBoxTracker } from "@/lib/vr-box/vr-box-tracker";
 import { VrBoxSession } from "@/lib/vr-box/vr-box-state";
 import { VrPresenter } from "@/lib/vr/vr-presenter";
 import { isXboxBrowser } from "@/lib/browser-support";
@@ -1259,6 +1261,7 @@ export class DriveSession {
    */
   readonly onWebGPU: boolean;
   readonly vrBox: VrBoxSession;
+  readonly vrBoxTracker: VrBoxTracker;
   /** Asks the headset for a VR session (one request at a time; none on WebGPU) */
   readonly enterVr: () => void;
   /** Ends the headset session (the page's pause menu takes over) */
@@ -4421,6 +4424,8 @@ export class DriveSession {
     });
     scene.add(vr.rig);
     this.vrBox = new VrBoxSession(() => disposed || this.snapshot.vr !== "off" || vr.busy || renderer.xr.isPresenting, onWebGPU);
+    this.vrBoxTracker = new VrBoxTracker(this.vrBox, settings.vrBox.tracking);
+    const headView = new VrBoxCamera();
     this.enterVr = () => {
       // One request at a time: a second click while the headset is being asked does nothing
       if (disposed || this.snapshot.vr !== "off" || vr.busy || this.vrBox.busy) return;
@@ -7734,7 +7739,7 @@ export class DriveSession {
         : undefined;
       // Phone tilt (phone-tilt.ts): a phone clamped in a controller steers it by its own tilt, with the touch tilt's
       // range, curve, dead zone, invert and straight ahead; the reader asks for it only while a controller drives
-      const phoneTiltOn = settings.padTuning.phoneTilt && !renderer.xr.isPresenting;
+      const phoneTiltOn = settings.padTuning.phoneTilt && !this.vrBox.busy && !renderer.xr.isPresenting;
       phoneTilt.setWanted(phoneTiltOn);
       if (phoneTiltOn && settings.touch !== phoneTiltTouch) {
         const t = settings.touch;
@@ -10161,7 +10166,7 @@ export class DriveSession {
           const pad = lookPad(pads, settingsNow.device);
           if (pad) {
             const b = freeLookBusy;
-            const steer = settingsNow.padTuning.phoneTilt ? "tilt" : settingsNow.padTuning.steerStick;
+            const steer = settingsNow.padTuning.phoneTilt && !this.vrBox.busy ? "tilt" : settingsNow.padTuning.steerStick;
             if (b.sources !== settingsNow.padTuning.pedalSources || b.wheel !== settingsNow.wheel || b.padId !== pad.id || b.steer !== steer) {
               b.sources = settingsNow.padTuning.pedalSources;
               b.wheel = settingsNow.wheel;
@@ -10235,10 +10240,12 @@ export class DriveSession {
         resultsOrbitWas = resultsFilmed;
         // The camera effects at speed: the views on the car (and the chase cameras if asked), never in a headset, on three
         // screens or in the shows; all zero leaves every view and the post chain as they were
+        const tracked = !inVr && !inMenu && !showCamera && !screensNow &&
+          headView.sample(mode, this.vrBoxTracker);
         const feelSettings = settingsNow.cameraFeel;
         cameraFeelFrame(
           feelSettings,
-          { mode, speedKmh: camCar.telemetry.speedKmh, inVr, triple: screensNow !== null, menu: inMenu || showCamera },
+          { mode, speedKmh: camCar.telemetry.speedKmh, inVr: inVr || tracked, triple: screensNow !== null, menu: inMenu || showCamera },
           camFeel
         );
         postFx.setSpeedFx?.(camFeel.vignette, camFeel.radialBlur, feelSettings.vignette > 0 || feelSettings.radialBlur > 0);
@@ -10254,7 +10261,7 @@ export class DriveSession {
           onboardFovShift,
           headMovement: settingsNow.hud.headMovement,
           driving,
-          inVr,
+          inVr: inVr || tracked,
           freeInput: mode === "free" ? freeCamInput : undefined,
           freeMinY,
           freeLook,
@@ -10272,6 +10279,7 @@ export class DriveSession {
               }
             : null,
         });
+        if (tracked) headView.apply(camera);
         // Road detail blur (surface-detail.ts surfaceMotion): the camera's travel along the ground since the last drawn
         // frame; a cut (a camera change, a replay scrub) or the setting off draws the detail as always
         if (settingsNow.graphics.roadDetailBlur && !inMenu) {
@@ -11240,7 +11248,7 @@ export class DriveSession {
     };
     const clipLoop = (nowMs: number) => {
       const workStartMs = performance.now();
-      drawLoop(nowMs);
+      try { drawLoop(nowMs); } finally { headView.restore(); }
       // The page's own work on a drawn driving frame, for the automatic quality's CPU reading (desktop)
       if (lastDrawMs === nowMs && appPhaseNow === "driving" && !touchGraphics) frameWork.add(nowMs, performance.now() - workStartMs);
       clipFrame(nowMs);
@@ -11281,6 +11289,7 @@ export class DriveSession {
       unsubscribeAssets();
       window.clearInterval(assetWatchdog);
       renderer.setAnimationLoop(null);
+      this.vrBoxTracker.stop();
       this.vrBox.dispose();
       vr.dispose();
       wakeLock.dispose();

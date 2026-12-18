@@ -356,6 +356,9 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
   const nameplatesRef = useRef<OverheadNameplatesSink | null>(null);
   /** The drive on the mounted circuit: the scene, the car and the frame loop (created once the container exists) */
   const [session, setSession] = useState<DriveSession | null>(null);
+  const boxState = useSyncExternalStore(session?.vrBox.subscribe ?? (() => () => {}),
+    session?.vrBox.snapshot ?? (() => "off"), () => "off");
+  const boxBusy = boxState !== "off" && boxState !== "error";
   const sessionRef = useRef<DriveSession | null>(null);
   sessionRef.current = session;
   /** The browser gave this page no WebGL context: only a page reload (or a browser restart) can bring it back */
@@ -3996,7 +3999,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
       onChangeSettings: handleChangeSettings,
       onRenameDriver: renameFromSettings,
       // VR stays on WebGL: a session on WebGPU (Ultra) offers none
-      vrSupported: vrSupported && !session?.onWebGPU,
+      vrSupported: vrSupported && !boxBusy && !session?.onWebGPU,
       vrActive: vrState === "on",
       onEnterVr: () => session?.enterVr(),
       onOpenSeatPanel: phase === "driving" ? () => session?.openSeatPanel() : undefined,
@@ -4067,7 +4070,8 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
     vehicleModel,
     vehicleLabel,
     carFovDeg: carCockpitFov,
-    vrSupported,
+    vrBoxTracker: session?.vrBoxTracker,
+    vrSupported: vrSupported && !boxBusy,
     vrNeedsWebGL: Boolean(session?.onWebGPU),
     vrActive: vrState === "on",
     onEnterVr: () => session?.enterVr(),
@@ -4350,7 +4354,7 @@ export const LibreCorsaSimulator: React.FC<LibreCorsaSimulatorProps> = ({ trackI
             touchVisible && vrState !== "on"
               ? {
                   layout: settings.touch.layout,
-                  tiltSteer: settings.touch.tiltSteer,
+                  tiltSteer: settings.touch.tiltSteer && !boxBusy,
                   tiltRangeDeg: settings.touch.tiltRangeDeg,
                   tiltLinearity: settings.touch.tiltLinearity,
                   tiltDeadZoneDeg: settings.touch.tiltDeadZoneDeg,
