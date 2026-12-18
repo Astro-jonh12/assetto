@@ -68,8 +68,13 @@ export const modsSwitchedOff = (): boolean => {
 /** Dev-only index of repository test fixtures served outside `public/` (`next.config.ts` in `next dev` only) */
 const DEV_FOLDER_INDEX_PATH = "/mods/_dev.json";
 
+// Only these bundled fixtures may load on the authenticated preview. Keep the
+// general Mods panel, catalogues and browser-installed packages loopback-only.
+const privatePreview = () =>
+  typeof window !== "undefined" && window.location.origin === "https://assetto.jmspace11.workers.dev";
+
 export async function readFolderIndex(indexPath = FOLDER_INDEX_PATH): Promise<FolderIndexResult> {
-  if (!modsAvailable()) return { status: "missing" };
+  if (!modsAvailable() && !(privatePreview() && indexPath === FOLDER_INDEX_PATH)) return { status: "missing" };
   const abort = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -183,15 +188,17 @@ export async function readPackages(): Promise<LoadedPackage[]> {
 
 async function readAll(): Promise<{ packages: ReadPackage[]; folderFailed: boolean }> {
   const [local, folderRes, devFolderRes] = await Promise.all([
-    modsStorageAvailable() ? readInstalled() : Promise.resolve([]),
+    modsAvailable() && modsStorageAvailable() ? readInstalled() : Promise.resolve([]),
     readFolderIndexWithRetry(),
     process.env.NODE_ENV === "development"
       ? readFolderIndex(DEV_FOLDER_INDEX_PATH)
       : Promise.resolve<FolderIndexResult>({ status: "missing" }),
   ]);
-  const folder = folderRes.entries;
+  const folder = privatePreview()
+    ? folderRes.entries.filter(({ id }) => id === "test.pad" || id === "test.pontiac-1958")
+    : folderRes.entries;
   const devFolder = devFolderRes.status === "ok" ? devFolderRes.entries : [];
-  const off = disabledPackages();
+  const off = privatePreview() ? new Set<string>() : disabledPackages();
   const known = modDefinitions();
   const packages: ReadPackage[] = [];
   const seen = new Set<string>();
@@ -252,8 +259,7 @@ async function load(): Promise<{ state: ModsState; folderFailed: boolean }> {
  * can recover.
  */
 export function loadMods(): Promise<ModsState> {
-  // On the web nothing is read: not the browser's storage, not a folder
-  if (!modsAvailable()) return Promise.resolve(state);
+  if (!modsAvailable() && !privatePreview()) return Promise.resolve(state);
   if (!loading) {
     const attempt = load()
       .then(({ state: next, folderFailed }) => {

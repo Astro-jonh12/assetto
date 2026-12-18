@@ -20,6 +20,11 @@ export default {
     const url = new URL(request.url);
     if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers });
     if (/^\/(api|admin|__migrate)(\/|$)/.test(url.pathname)) return new Response(null, { status: 404, headers });
+    // The static home page only knows about built-in circuits. /play loads the preview packages.
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      url.pathname = "/play";
+      return new Response(null, { status: 302, headers: { ...headers, Location: url.href } });
+    }
     const clean = new Request(request);
     clean.headers.delete("Authorization");
     clean.headers.delete("Cookie");
