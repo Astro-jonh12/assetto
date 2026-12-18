@@ -36,7 +36,8 @@ export default function PrivacyPage() {
       <SiteSection id="browser" title="What stays in your browser">
         <p className={READ}>
           Your settings, controls, car setups, saved laps, race history, careers and driver name are kept in your browser’s
-          own storage on your device. So is a driver key: a random code that proves a name on the lap boards is yours.
+          own storage on your device. VR Box lens and tracking preferences stay on this device. They do not include
+          sensor readings or permission status. Your browser also stores a driver key: a random code that proves a name on the lap boards is yours.
           None of it leaves your device except as described below, and clearing this site’s data in your browser
           removes all of it. Telemetry out, if you switch it on, goes only to the bridge program running on your own
           computer, which passes it to that computer or to a device on your own network.

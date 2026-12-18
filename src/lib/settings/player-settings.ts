@@ -2,6 +2,8 @@
  * The player's saved controls and driving preferences (localStorage, `bugesera.*` keys).
  * Everything is validated on load: a corrupt or partial save falls back field by field to the defaults.
  */
+import type { VrBoxSettings } from "@/lib/vr-box/vr-box-types";
+import { parseVrBoxSettings } from "@/lib/vr-box/vr-box-settings";
 import { DEFAULT_SCREEN_SETTINGS, parseScreenSettings, type ScreenSettings } from "@/lib/display/screen-layout";
 import { DEFAULT_RACE_SETUP, parseRaceSetup, type RaceSetup } from "@/lib/sim/race-setup";
 import { TC_SCALE } from "@/lib/sim/tc-levels";
@@ -179,6 +181,7 @@ export interface PlayerSettings {
   /** Units, UI scale, colour palette and how much of Settings is shown (Settings > Display > Interface) */
   ui: InterfaceSettings;
   /** One screen or three, and where the screens stand round the driver (Settings > Display > Screens) */
+  vrBox: VrBoxSettings;
   screens: ScreenSettings;
   /** Live-tuner Multi-Position Switch (MPS) preset profiles bound to wheel rotaries, hotkeys or MFD buttons */
   tunerPresets: LiveTunerPreset[];
@@ -1018,6 +1021,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   library: DEFAULT_CONTENT_LIBRARY,
   audio: DEFAULT_AUDIO_SETTINGS,
   ui: DEFAULT_INTERFACE_SETTINGS,
+  vrBox: parseVrBoxSettings(),
   screens: DEFAULT_SCREEN_SETTINGS,
   // On the TC and ABS scales, as a loaded preset is stamped (`sanitizeLiveTunerPresets`): the defaults read back as they are
   tunerPresets: DEFAULT_LIVE_TUNER_PRESETS.map((p) => ({ ...p, patch: { ...p.patch }, tcScale: TC_SCALE, absScale: ABS_SCALE })),
@@ -1029,7 +1033,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
  * shared defaults themselves, so copy before editing.
  */
 export function defaultPlayerSettings(): PlayerSettings {
-  return { ...DEFAULT_PLAYER_SETTINGS, graphics: defaultGraphicsSettings(), hud: defaultHudSettings() };
+  return { ...DEFAULT_PLAYER_SETTINGS, vrBox: parseVrBoxSettings(), graphics: defaultGraphicsSettings(), hud: defaultHudSettings() };
 }
 
 type Obj = Record<string, unknown>;
@@ -1538,6 +1542,7 @@ export function parsePlayerSettings(raw: unknown): PlayerSettings {
     library: parseLibrary(raw.library),
     audio: parseAudio(raw.audio),
     ui: parseInterface(raw.ui),
+    vrBox: parseVrBoxSettings(raw.vrBox),
     screens: parseScreenSettings(raw.screens),
     tunerPresets: sanitizeLiveTunerPresets(raw.tunerPresets),
   };

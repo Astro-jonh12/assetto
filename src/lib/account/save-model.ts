@@ -200,6 +200,7 @@ export const SETTINGS_SPLIT = {
   graphics: "device",
   touch: "device",
   // Screen sizes, distances and angles are this rig's
+  vrBox: "device",
   screens: "device",
   // Driving
   assistPreset: "account",

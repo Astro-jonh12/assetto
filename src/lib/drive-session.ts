@@ -363,6 +363,7 @@ import { pitBoxIndex } from "@/lib/sim/pit/ai-pit";
 import { createPitBoxVisual } from "@/lib/render/pit-box-visual";
 import { createPitGuideVisual } from "@/lib/render/pit-guide-visual";
 import { pitGuideWanted } from "@/lib/sim/pit/pit-guide";
+import { VrBoxSession } from "@/lib/vr-box/vr-box-state";
 import { VrPresenter } from "@/lib/vr/vr-presenter";
 import { isXboxBrowser } from "@/lib/browser-support";
 import { isStandaloneHeadset, mobileClassGpu } from "@/lib/vr/headset";
@@ -1257,6 +1258,7 @@ export class DriveSession {
    * headset's request needs.
    */
   readonly onWebGPU: boolean;
+  readonly vrBox: VrBoxSession;
   /** Asks the headset for a VR session (one request at a time; none on WebGPU) */
   readonly enterVr: () => void;
   /** Ends the headset session (the page's pause menu takes over) */
@@ -4418,9 +4420,10 @@ export class DriveSession {
       },
     });
     scene.add(vr.rig);
+    this.vrBox = new VrBoxSession(() => disposed || this.snapshot.vr !== "off" || vr.busy || renderer.xr.isPresenting, onWebGPU);
     this.enterVr = () => {
       // One request at a time: a second click while the headset is being asked does nothing
-      if (disposed || this.snapshot.vr !== "off" || vr.busy) return;
+      if (disposed || this.snapshot.vr !== "off" || vr.busy || this.vrBox.busy) return;
       if (onWebGPU) {
         console.warn("[vr] VR runs on WebGL: choose High or lower to enter VR");
         return;
@@ -11278,6 +11281,7 @@ export class DriveSession {
       unsubscribeAssets();
       window.clearInterval(assetWatchdog);
       renderer.setAnimationLoop(null);
+      this.vrBox.dispose();
       vr.dispose();
       wakeLock.dispose();
       haptics.stop();
