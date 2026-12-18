@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useTranslations } from "use-intl/react";
-import { Button, ConfirmDialog, SettingRow, StatusBanner } from "@/components/ui";
+import { Button, ConfirmDialog, SettingRow, Slider, StatusBanner } from "@/components/ui";
 import { Badge } from "@/components/ui/Badge";
 import { KeyCap } from "@/components/ui/prompts";
 import { isTouchDevice } from "@/lib/input/touch-input";
@@ -155,6 +155,18 @@ export function GraphicsTab() {
           <Button size="sm" variant="secondary" onClick={() => tracker?.stop()}>{tx("boxStop")}</Button>
         )}
       </SettingRow>
+      {box?.busy && <>
+        <SettingRow label={tx("boxIpd")}>
+          <Slider min={45} max={80} defaultValue={64} unit=" mm" value={env.settings.vrBox.optics.ipdMm}
+            onChange={(ipdMm) => env.update(s => ({ ...s, vrBox: {
+              ...s.vrBox, optics: { ...s.vrBox.optics, ipdMm },
+            } }))} />
+        </SettingRow>
+        <SettingRow label={tx("boxFov")}>
+          <Slider min={40} max={120} defaultValue={90} unit="°" value={env.settings.vrBox.verticalFovDeg}
+            onChange={(verticalFovDeg) => env.update(s => ({ ...s, vrBox: { ...s.vrBox, verticalFovDeg } }))} />
+        </SettingRow>
+      </>}
       <SettingRow
         label={tx("vr")}
         disabled={vrOff !== null}

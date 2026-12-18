@@ -363,6 +363,7 @@ import { pitBoxIndex } from "@/lib/sim/pit/ai-pit";
 import { createPitBoxVisual } from "@/lib/render/pit-box-visual";
 import { createPitGuideVisual } from "@/lib/render/pit-guide-visual";
 import { pitGuideWanted } from "@/lib/sim/pit/pit-guide";
+import { VrBoxStereo } from "@/lib/vr-box/vr-box-stereo";
 import { VrBoxCamera } from "@/lib/vr-box/vr-box-camera";
 import { VrBoxTracker } from "@/lib/vr-box/vr-box-tracker";
 import { VrBoxSession } from "@/lib/vr-box/vr-box-state";
@@ -4426,6 +4427,7 @@ export class DriveSession {
     this.vrBox = new VrBoxSession(() => disposed || this.snapshot.vr !== "off" || vr.busy || renderer.xr.isPresenting, onWebGPU);
     this.vrBoxTracker = new VrBoxTracker(this.vrBox, settings.vrBox.tracking);
     const headView = new VrBoxCamera();
+    const stereo = new VrBoxStereo();
     this.enterVr = () => {
       // One request at a time: a second click while the headset is being asked does nothing
       if (disposed || this.snapshot.vr !== "off" || vr.busy || this.vrBox.busy) return;
@@ -9795,6 +9797,7 @@ export class DriveSession {
 
       // The menus film the car from outside, whatever the player's camera is
       const inVr = renderer.xr.isPresenting;
+      let tracked = false;
       // In a headset always the driver's seat: a camera that moves the head for the player makes them sick
       // The race results are up over the drive: its sound fades, and outside a headset the car is filmed from outside
       const resultsBackdrop = resultsBackdropOn({ shown: resultsShown, driving: !inMenu, replaying, watching });
@@ -10240,7 +10243,7 @@ export class DriveSession {
         resultsOrbitWas = resultsFilmed;
         // The camera effects at speed: the views on the car (and the chase cameras if asked), never in a headset, on three
         // screens or in the shows; all zero leaves every view and the post chain as they were
-        const tracked = !inVr && !inMenu && !showCamera && !screensNow &&
+        tracked = !inVr && !inMenu && !showCamera && settingsNow.screens.mode === "single" && !screensNow &&
           headView.sample(mode, this.vrBoxTracker);
         const feelSettings = settingsNow.cameraFeel;
         cameraFeelFrame(
@@ -10846,7 +10849,7 @@ export class DriveSession {
         );
         // Water on the glass in front of the driver: the windscreen from the cockpit and over the wheel, the visor
         // from the driver's eye in an open car (never in VR, whose frame skips the post chain)
-        const onboardGlass = !inVr && (view.driverEye || view.anchor === "overWheel");
+        const onboardGlass = !inVr && !tracked && (view.driverEye || view.anchor === "overWheel");
         const waterMode: WaterMode = !onboardGlass
           ? "off"
           : carHasClosedCockpit(rainCockpitCarId)
@@ -10931,7 +10934,7 @@ export class DriveSession {
         }
         const wingMirrorsActive = Boolean(wingMirrors?.found && wingMirrors.coversSides && (!wingMirrors.outside || carMirrorsHeld));
         const vmOn =
-          driving &&
+          driving && !tracked &&
           !inVr &&
           !podium.playing &&
           container.clientWidth >= 640 &&
@@ -11013,7 +11016,7 @@ export class DriveSession {
           startupMonitor?.begin();
           // The sun's cached static shadows: this view (not triple screens) and the player's car, which casts only into
           // the cascades its shadow reaches (a trackside camera can see it far off)
-          staticShadowFrame.armedFor = screensNow ? null : camera;
+          staticShadowFrame.armedFor = screensNow || tracked ? null : camera;
           staticShadowFrame.mover = carRig.root;
           trackState.render(renderer, drawDtS);
           offroadMap?.render(renderer, drawDtS);
@@ -11022,7 +11025,9 @@ export class DriveSession {
           const unlive = liveMirrors?.showLiveForWarmUp();
           if (garageUp) showroomGarage.begin(carRig.root);
           try {
-            postFx.render(drawDtS);
+            // The single-view composer would overwrite both halves and share temporal history.
+            if (tracked) stereo.render(renderer, scene, camera, settingsNow.vrBox);
+            else postFx.render(drawDtS);
           } finally {
             showroomGarage.end();
             unlive?.();
@@ -11031,7 +11036,7 @@ export class DriveSession {
           setPassScope("mirrors");
           try {
             // Top centre of the centre screen of three, or of the 32:9 frame the HUD sizes its bezel by
-            virtualMirror.draw(screensNow ? screensNow.rects[1] : (uiFrame() ?? undefined));
+            if (!tracked) virtualMirror.draw(screensNow ? screensNow.rects[1] : (uiFrame() ?? undefined));
           } finally {
             setPassScope(null);
           }
@@ -11057,7 +11062,7 @@ export class DriveSession {
         }
         const nameplates = host.nameplatesRef?.current;
         if (nameplates) {
-          if (!inMenu && !inVr && !podium.playing && !preRaceShow.playing && settingsNow.hud.showPlayerNames && fxPeers.length > 0) {
+          if (!inMenu && !inVr && !tracked && !podium.playing && !preRaceShow.playing && settingsNow.hud.showPlayerNames && fxPeers.length > 0) {
             const localBestLapMs = physics.telemetry.qualifying ? physics.telemetry.qualifying.bestMs : physics.telemetry.bestLapTimeMs;
             nameplates.update(
               nameplateProjector.project(fxPeers, camera, container.clientWidth, container.clientHeight, {
